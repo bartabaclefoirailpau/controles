@@ -1588,12 +1588,27 @@ var JSEM = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'same
 function plJ0(iso) { var p = iso.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); }
 function plIso(d) { return d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate(); }
 function plAff(d) { return JSEM[d.getDay()] + ' ' + (d.getDate() < 10 ? '0' : '') + d.getDate() + '/' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1); }
-// Prochain contrôle théorique : après le dernier contrôle réellement fait (ce qui a été fait décale le planning)
+// Tempo fixe : les jours de contrôle sont ceux fixés par les gérants (PLAN). Un contrôle fait en avance ou en retard
+// vaut pour le créneau le plus proche ; les créneaux suivants ne bougent pas.
+function plSlotNext(pl, d) {
+  var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  if (pl.every === 7) { do { x.setDate(x.getDate() + 1); } while (pl.j.indexOf(x.getDay()) < 0); }
+  else x.setDate(x.getDate() + pl.every);
+  return x;
+}
+function plCovered(pl, lastIso) {
+  var L = plJ0(lastIso), best = null, bd = 99;
+  for (var k = -7; k <= 7; k++) {
+    var c = new Date(L.getFullYear(), L.getMonth(), L.getDate() + k);
+    if (pl.j.indexOf(c.getDay()) >= 0 && Math.abs(k) < bd) { bd = Math.abs(k); best = c; }
+  }
+  return best;
+}
 function plNext(id, lastIso) {
   var pl = PLAN[id]; if (!pl) return null;
   var now = new Date(), auj = new Date(now.getFullYear(), now.getMonth(), now.getDate()), d;
-  if (lastIso) { d = plJ0(lastIso); d.setDate(d.getDate() + (pl.every === 7 ? 1 : pl.every)); } else d = new Date(auj);
-  for (var i = 0; i < 20 && pl.j.indexOf(d.getDay()) < 0; i++) d.setDate(d.getDate() + 1);
+  if (lastIso) d = plSlotNext(pl, plCovered(pl, lastIso));
+  else { d = new Date(auj); for (var i = 0; i < 20 && pl.j.indexOf(d.getDay()) < 0; i++) d.setDate(d.getDate() + 1); }
   return {d: d, retard: d < auj, auj: d.getTime() === auj.getTime(), lib: pl.lib};
 }
 function plRet(n) { var now = new Date(), auj = new Date(now.getFullYear(), now.getMonth(), now.getDate()); return Math.max(0, Math.round((auj - n.d) / 86400000)); }
@@ -1686,18 +1701,14 @@ function hiCal() {
 
 // ---------- Planning des contrôles en calendrier (gérants) : prévu, fait, en retard
 var PL = null, PC = {fdj: '#c2185b', boissons: '#0277bd', cbd: '#2e7d32', confiserie: '#ef6c00', fumeurs: '#6d4c41', vape: '#7b3fa0', tabac: '#8A6440'}, PN = {fdj: 'FDJ / jeux', boissons: 'Soft (boissons)', cbd: 'CBD', confiserie: 'Confiserie', fumeurs: 'Fumeurs (briquet, filtres, tubes)', vape: 'E-liquide + puff', tabac: 'Tabac'};
-function plNextFrom(id, d0) {
-  var pl = PLAN[id], d = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + (pl.every === 7 ? 1 : pl.every));
-  for (var i = 0; i < 20 && pl.j.indexOf(d.getDay()) < 0; i++) d.setDate(d.getDate() + 1);
-  return d;
-}
+function plNextFrom(id, d0, auj) { var pl = PLAN[id], d = plSlotNext(pl, d0); while (auj && d < auj) d = plSlotNext(pl, d); return d; }
 function plEvents(last, fin) {
   var ev = {}, now = new Date(), auj = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   Object.keys(PLAN).forEach(function (id) {
     var n = plNext(id, last[id] || ''), d = n.d, late = n.retard, k = 0;
     while (d <= fin && k++ < 80) {
       var iso = plIso(d); (ev[iso] = ev[iso] || []).push({id: id, late: late, j: late ? plRet({d: d}) : 0});
-      d = plNextFrom(id, late ? auj : d); late = false;
+      d = plNextFrom(id, d, late ? auj : null); late = false;
     }
   });
   return ev;
