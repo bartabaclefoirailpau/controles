@@ -175,6 +175,7 @@ function pgStart(id) {
 }
 function pgStop() { clearInterval(CL.pgt); CL.pg = null; }
 var INFO = {
+  presse: ['Invendus Pyrénées Presse', 'À déclarer à chaque retour d’invendus : pour chaque titre, le nombre d’exemplaires reçus et le nombre d’invendus. Cela permet de vérifier l’avoir du distributeur.'],
   stock: ['Stock fin de mois', 'À faire le dernier jour du mois : fûts, CO2, café, sucres et déca. En cours : part restante du fût ou du paquet entamé (0,5 = moitié). Neuves : nombre d’unités neuves. Mettre 0 si rien.'],
   cloture: ['Contrôle de caisse', 'À faire à chaque changement d’équipe et à la clôture du soir. Suivez les étapes dans l’ordre : chaque étape compare les tickets entre eux. Si une ligne est rouge, relisez le ticket indiqué. Après la préparation, vous photographiez chaque document : l’application lit les chiffres toute seule. Une étape ne se débloque que si tous ses contrôles sont verts. Les rapports FDJ et Nickel cumulent la journée : l’application ajoute les clôtures déjà enregistrées aujourd’hui.'],
   surprise: ['Contrôle surprise', 'Réservé aux gérants. À faire à tout moment : sur place avec les tickets, ou avec les photos envoyées par un employé. Mêmes tickets que la clôture (ticket X, TPE, FDJ, Nickel), mais le tiroir est compté fond de caisse compris. Le rapport PDF est envoyé par e-mail.'],
@@ -200,7 +201,7 @@ function go(v) {
   $('sub').textContent = i ? i[0] : 'Choisissez le contrôle à effectuer';
   $('info').style.display = i ? 'block' : 'none'; $('info').textContent = i ? i[1] : '';
   $('back').style.display = i && (v === 'stock' || v === 'tabac' || v === 'ctrl' || v === 'cloture') ? 'block' : 'none'; $('back2').style.display = i ? 'block' : 'none';
-  if (v === 'stock') stockView(); else if (v === 'tabac') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'rep') repStart(); else home();
+  if (v === 'stock') stockView(); else if (v === 'tabac') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'rep') repStart(); else home();
   window.scrollTo(0, 0);
 }
 
@@ -209,6 +210,7 @@ function home() {
   var t = '<button class="tile" onclick="go(\'cloture\')"><b>Contrôle de caisse</b><span>Changement d’équipe ou clôture du soir : ticket X, TPE, FDJ, cash back, Nickel puis comptage. Le calcul se fait tout seul.</span></button>';
   if (!x) t += '<button class="tile" onclick="go(\'stock\')"><b>Stock fin de mois</b><span>Fûts, café, sucres et déca : saisir les quantités du dernier jour du mois.</span></button>' +
     '<button class="tile" onclick="go(\'ctrl\')"><b>Contrôle de stock</b><span id="ct_sub">Tabac, boissons, vape, CBD, articles fumeurs, FDJ, confiserie : écarts entre Strator et le comptage, rapport et validation.</span></button>' +
+    '<button class="tile" onclick="go(\'presse\')"><b>Invendus presse</b><span>Déclarer les invendus Pyrénées Presse : titres reçus et invendus du jour.</span></button>' +
     '<button class="tile" onclick="go(\'hist\')"><b>Mes contrôles</b><span>Retrouver les contrôles faits et validés, par date et par type, avec leur rapport.</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'rep\')"><b>Reporting</b><span>Tous les chiffres et contrôles de la semaine ou du mois, retards, conseils : sans ouvrir le PC.</span></button>';
   if (gr) t += '<button class="tile" onclick="window.open(\'https://sites.google.com/view/simulateurfoirail\', \'_blank\', \'noopener\')"><b>Simulateur prix & marges</b><span>Simuler une hausse de prix ou une baisse d’achat, et voir quoi renégocier. Réservé à Nasim et Wuissem (connexion Google).</span></button>';
@@ -533,6 +535,67 @@ function pauseSync() {
   }).withFailureHandler(function () {}).pauseLire({employe: B.user.nom, pin: B.user.pin});
 }
 document.addEventListener('visibilitychange', function () { if (document.hidden && DRM && B && B.user) { drSave(); drPush(); } });
+
+// ---------- Invendus Pyrénées Presse (v2.3)
+var PR = null;
+function prIso(d) { return d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate(); }
+function presseStart() {
+  ldRun('Chargement des titres…', ['Demande envoyée', 'Lecture des titres']);
+  PR = {titres: [], rows: {}, autres: [], date: prIso(new Date()), lire: null};
+  google.script.run.withSuccessHandler(function (t) {
+    PR.titres = t.titres || [];
+    google.script.run.withSuccessHandler(function (l) { PR.lire = l; ldDone(presseView); }).withFailureHandler(function () { PR.lire = {recent: [], synth: []}; ldDone(presseView); }).presseLire({employe: B.user.nom, pin: B.user.pin});
+  }).withFailureHandler(function (e) { $('view').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; }).presseTitres({employe: B.user.nom, pin: B.user.pin});
+}
+function prJour() { var d = new Date(PR.date + 'T12:00:00'), j = d.getDay(); return j === 0 ? 7 : j; }
+function prLignes() {
+  var tit = PR.titres.filter(function (t) { return t.jours.indexOf(prJour()) >= 0; }).map(function (t) { return t.t; });
+  return tit.concat(PR.autres);
+}
+function presseView() {
+  var h = '<p class="lg">Employé : <b>' + esc(B.user.aff) + '</b></p><label class="fl" for="pr_d">Date de parution des journaux</label><input id="pr_d" type="date" max="' + prIso(new Date()) + '" value="' + PR.date + '" onchange="prDate(this.value)">';
+  var j = prJour(), lib = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][j];
+  h += '<p class="lg">Titres prévus ce ' + lib + ' (liste modifiable dans l’onglet « Presse titres »). Pour un autre titre, utilisez « Ajouter un titre ».</p><div id="pr_rows"></div>';
+  h += '<button class="bs2" onclick="prAjout()">➕ Ajouter un titre</button><div id="pr_msg"></div><button id="pr_save" disabled onclick="prSave()">Enregistrer les invendus</button>';
+  if (PR.lire && PR.lire.recent && PR.lire.recent.length) h += '<h2>Dernières déclarations</h2>' + PR.lire.recent.map(function (x) { return '<div class="li2"><span>' + esc(x.d.split('-').reverse().join('/')) + ' · ' + esc(x.t) + '<small class="mu">' + esc(x.emp) + '</small></span><b>' + x.i + ' invendus / ' + x.r + ' reçus</b></div>'; }).join('');
+  if (PR.lire && PR.lire.gerant && PR.lire.synth && PR.lire.synth.length) h += '<h2>28 derniers jours · gérants</h2>' + PR.lire.synth.map(function (x) { var pc = x.r ? Math.round(x.i / x.r * 100) : 0; return '<div class="li2"><span>' + esc(x.t) + '<small class="mu">' + x.j + ' jour(s) déclaré(s) · ' + x.r + ' reçus · ' + x.i + ' invendus</small></span><b>' + pc + ' % invendus</b></div>'; }).join('') + '<p class="lg">Comparez ces totaux à l’avoir du distributeur : si son crédit est inférieur aux invendus déclarés, il y a un écart à réclamer.</p>';
+  $('view').innerHTML = h; prRows();
+}
+function prDate(v) { if (!v) return; PR.date = v; PR.autres = PR.autres.filter(function (t) { return PR.rows[t]; }); presseView(); }
+function prRows() {
+  var L = prLignes(), h = '';
+  if (!L.length) h = '<div class="msg">Aucun titre prévu ce jour-là : ajoutez un titre.</div>';
+  L.forEach(function (t, i) {
+    var v = PR.rows[t] || {r: '', i: ''}, au = PR.autres.indexOf(t) >= 0;
+    h += '<div class="line"><b>' + esc(t) + '</b>' + (au ? ' <button class="x" onclick="prRetire(' + i + ')">Retirer</button>' : '') + '<div class="in"><label>Reçus<input type="number" inputmode="numeric" min="0" step="1" value="' + esc(v.r) + '" oninput="prSet(' + i + ',\'r\',this.value)"></label><label>Invendus<input type="number" inputmode="numeric" min="0" step="1" value="' + esc(v.i) + '" oninput="prSet(' + i + ',\'i\',this.value)"></label></div></div>';
+  });
+  $('pr_rows').innerHTML = h; prCheck();
+}
+function prSet(i, k, v) { var t = prLignes()[i]; PR.rows[t] = PR.rows[t] || {r: '', i: ''}; PR.rows[t][k] = v; prCheck(); }
+function prAjout() { var n = prompt('Nom du titre (ex : Sud Ouest Dimanche)'); if (n && n.trim()) { n = n.trim().slice(0, 60); if (prLignes().indexOf(n) < 0) PR.autres.push(n); prRows(); } }
+function prRetire(i) { var t = prLignes()[i]; PR.autres = PR.autres.filter(function (x) { return x !== t; }); delete PR.rows[t]; prRows(); }
+function prCheck() {
+  var ok = false, err = '';
+  prLignes().forEach(function (t) {
+    var v = PR.rows[t]; if (!v || (v.r === '' && v.i === '')) return;
+    var r = Number(v.r), i = Number(v.i);
+    if (v.r === '' || v.i === '' || !(r >= 0) || !(i >= 0) || Math.round(r) !== r || Math.round(i) !== i) { err = t + ' : renseignez les reçus et les invendus (nombres entiers).'; return; }
+    if (i > r) { err = t + ' : plus d’invendus que de reçus.'; return; }
+    ok = true;
+  });
+  var m = $('pr_msg'); if (m) m.innerHTML = err ? '<div class="msg">' + esc(err) + '</div>' : '';
+  var b = $('pr_save'); if (b) b.disabled = !ok || !!err;
+}
+function prSave() {
+  var b = $('pr_save'); b.disabled = true; b.textContent = 'Enregistrement…';
+  var lignes = [];
+  prLignes().forEach(function (t) { var v = PR.rows[t]; if (v && v.r !== '' && v.i !== '') lignes.push({titre: t, recus: Number(v.r), invendus: Number(v.i)}); });
+  google.script.run.withSuccessHandler(function (r) {
+    PR.rows = {}; PR.autres = [];
+    google.script.run.withSuccessHandler(function (l) { PR.lire = l; presseView(); $('pr_msg').innerHTML = '<div class="msg" style="background:#d4edda">Invendus enregistrés (' + r.nb + ' titre' + (r.nb > 1 ? 's' : '') + ').</div>'; }).withFailureHandler(function () { presseView(); }).presseLire({employe: B.user.nom, pin: B.user.pin});
+  }).withFailureHandler(function (e) { b.disabled = false; b.textContent = 'Enregistrer les invendus'; $('pr_msg').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; })
+  .presseSauver({employe: B.user.nom, pin: B.user.pin, date: PR.date, lignes: lignes});
+}
 // ---------- Brouillon de la clôture / du contrôle de caisse (gardé sur l'appareil, 36 h)
 var CLK = 'foirail_brouillon_cloture_v1';
 function clDrGet() { try { var d = JSON.parse(localStorage.getItem(CLK) || 'null'); if (d && B && B.user && d.emp === B.user.nom && Date.now() - d.ts < 129600000) return d; } catch (e) {} return null; }
@@ -1820,9 +1883,10 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '2.2';
+var APP_VERSION = '2.3';
 var APP_DATE = '28 novembre 2026';
 var APP_NOTES = [
+  {v: '2.3', d: '28 novembre 2026', t: ['Nouveau : « Invendus presse » (Pyrénées Presse). Pour chaque titre : exemplaires reçus et invendus, par date de parution. Les gérants voient le total et le taux d’invendus sur 28 jours pour le comparer à l’avoir du distributeur.']},
   {v: '2.2', d: '28 novembre 2026', t: ['Mes contrôles : la couverture (références comptées / total, en %) s’affiche aussi pour les contrôles de stock par famille (FDJ, boissons, vape, CBD, fumeurs, confiserie).']},
   {v: '2.1', d: '28 novembre 2026', t: ['Mes contrôles : « Voir le détail du contrôle » ouvre le rapport dans l’appli (retour à la même place), et chaque contrôle tabac affiche sa couverture en %.']},
   {v: '2.0', d: '28 novembre 2026', t: ['Contrôles de stock (tabac et toutes les familles) : il faut compter toutes les références en stock (réel à 0 si le produit n’existe plus). Avancement par famille, bouton « Ajouter les restantes », et « Mettre en pause » : on reprend plus tard, sur n’importe quel téléphone, sans validation. Les gérants voient les contrôles en pause et leur avancement. Chaque contrôle enregistré affiche sa couverture (références comptées / total, en %) sur l’écran des contrôles de stock.']},
