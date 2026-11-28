@@ -461,6 +461,40 @@ var DRK = 'foirail_brouillon_v1', DRM = '', DRF = false, DRRES = null, DRL = nul
 function drGet() { try { var d = JSON.parse(localStorage.getItem(DRK) || 'null'); if (d && B && B.user && d.emp === B.user.nom && Date.now() - d.ts < 86400000) return d; } catch (e) {} return null; }
 function drClear() { try { localStorage.removeItem(DRK); } catch (e) {} }
 function drPut(d) { try { d.ts = Date.now(); d.emp = B.user.nom; localStorage.setItem(DRK, JSON.stringify(d)); } catch (e) {} }
+// ---------- Brouillon de la clôture / du contrôle de caisse (gardé sur l'appareil, 36 h)
+var CLK = 'foirail_brouillon_cloture_v1';
+function clDrGet() { try { var d = JSON.parse(localStorage.getItem(CLK) || 'null'); if (d && B && B.user && d.emp === B.user.nom && Date.now() - d.ts < 129600000) return d; } catch (e) {} return null; }
+function clDrClear() { try { localStorage.removeItem(CLK); } catch (e) {} }
+function clDrSave() {
+  if (!CL || done || !B || !B.user) return;
+  try {
+    var keep = {};
+    ['step', 'c', 'v', 'doc', 'man', 'err', 'fails', 'reads', 'ov', 'ovpin', 'picn', 'ovKey', 'rep', 'rd', 'sm', 'src', 'photos', 'pics'].forEach(function (k) { if (CL[k] !== undefined) keep[k] = CL[k]; });
+    var vide = !Object.keys(CL.v || {}).filter(function (k) { return k !== 'cl_mode' && CL.v[k] !== ''; }).length && !Object.keys(CL.pics || {}).length && !(CL.photos || []).length;
+    if (vide) { clDrClear(); return; }
+    var d = {emp: B.user.nom, ts: Date.now(), data: keep};
+    try { localStorage.setItem(CLK, JSON.stringify(d)); }
+    catch (e) { delete keep.pics; keep.photos = []; try { localStorage.setItem(CLK, JSON.stringify(d)); } catch (e2) {} }
+  } catch (e) {}
+}
+function clDrDesc(d) {
+  var t = new Date(d.ts).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}), v = d.data.v || {};
+  return (d.data.sm ? 'Contrôle surprise' : 'Contrôle de caisse') + (v.cl_cre ? ' · ' + esc(v.cl_cre) : '') + ' · étape ' + ((d.data.step || 0) + 1) + ' sur 7 · dernière saisie à ' + t;
+}
+function clDrPrompt() {
+  var d = clDrGet();
+  $('sub').textContent = 'Contrôle en cours'; $('info').style.display = 'none'; $('back').style.display = 'block'; $('back2').style.display = 'block';
+  $('view').innerHTML = '<div class="line"><b>Vous avez un contrôle de caisse en cours</b><p class="lg">' + clDrDesc(d) + '</p><p class="lg">Vos saisies ont été gardées sur cet appareil : rien n’est perdu. Les photos déjà lues sont conservées.</p></div>' +
+    '<button onclick="clDrGo()">Continuer le contrôle</button><button class="bs2" onclick="go(\'home\')">Mettre en veille</button><button class="bs2" onclick="clDrZero()">Repartir de zéro</button>';
+  window.scrollTo(0, 0);
+}
+function clDrGo() {
+  var d = clDrGet(); if (!d || !CL) { clStep(); return; }
+  Object.keys(d.data).forEach(function (k) { CL[k] = d.data[k]; });
+  CL.busy = ''; CL.step = Math.min(6, Math.max(0, CL.step || 0));
+  clStep();
+}
+function clDrZero() { if (!confirm('Effacer les saisies du contrôle de caisse en cours ?')) return; clDrClear(); clStep(); }
 function drSave(force) {
   if (!DRM || !B || !B.user || (done && !force)) return;
   try {
@@ -477,8 +511,9 @@ function drDesc(d) {
   return x + ' · dernière saisie à ' + t;
 }
 function drBanner() {
-  var d = drGet(); if (!d) return '';
-  return '<div class="line" style="border-color:#8A6440"><b>Contrôle en cours</b><p class="lg">' + drDesc(d) + '</p><button onclick="drGo()">Continuer</button><button class="bs2" onclick="drZero(\'home\')">Repartir de zéro</button></div>';
+  var c = clDrGet(), cb = c ? '<div class="line" style="border-color:#8A6440"><b>Contrôle de caisse en cours</b><p class="lg">' + clDrDesc(c) + '</p><button onclick="go(\'cloture\')">Continuer</button><button class="bs2" onclick="if(confirm(\'Effacer les saisies du contrôle de caisse en cours ?\')){clDrClear();go(\'home\')}">Repartir de zéro</button></div>' : '';
+  var d = drGet(); if (!d) return cb;
+  return cb + '<div class="line" style="border-color:#8A6440"><b>Contrôle en cours</b><p class="lg">' + drDesc(d) + '</p><button onclick="drGo()">Continuer</button><button class="bs2" onclick="drZero(\'home\')">Repartir de zéro</button></div>';
 }
 function drPrompt(v) {
   var d = drGet();
@@ -1033,7 +1068,7 @@ var CL_STEPS = ['Préparation', 'Carte bancaire', 'FDJ', 'Cash back', 'Nickel', 
 
 function clotureStart() {
   ldRun('Ouverture du contrôle de caisse…', ['Demande envoyée', 'Lecture des clôtures du jour', 'Préparation du contrôle']);
-  google.script.run.withSuccessHandler(function (r) { ldDone(function () { CL = {info: r, step: 0, c: [1, 2], v: {}, photos: [], doc: {}, man: {}, err: {}, fails: {}, reads: {}, ov: {}, ovpin: {}, pics: {}, picn: {}, busy: '', ovKey: '', rep: null, rd: {}, sm: false, src: ''}; CL.v.cl_mode = 'direct'; clStep(); }); })
+  google.script.run.withSuccessHandler(function (r) { ldDone(function () { CL = {info: r, step: 0, c: [1, 2], v: {}, photos: [], doc: {}, man: {}, err: {}, fails: {}, reads: {}, ov: {}, ovpin: {}, pics: {}, picn: {}, busy: '', ovKey: '', rep: null, rd: {}, sm: false, src: ''}; CL.v.cl_mode = 'direct'; if (clDrGet()) clDrPrompt(); else clStep(); }); })
     .withFailureHandler(function (e) { $('view').textContent = 'Erreur : ' + e.message; }).getCloture();
 }
 function cv(id) { var n = num(CL.v[id] === undefined ? '' : CL.v[id]); return (n !== null && /^x\d(jeux|loto|rcb|rnk)$/.test(id)) ? Math.abs(n) : n; }
@@ -1398,7 +1433,7 @@ function clOv(s) {
 }
 function clIdOk() { var v = CL.v; if (CL.sm) return !!(CL.src && (CL.src === 'place' || v.sm_from) && CL.c.length && clPrepOk()); return !!(v.cl_type && v.cl_cre && v.cl_ent && v.cl_ent !== B.user.nom && CL.c.length && clPrepOk() && (v.cl_mode !== 'reprise' || (v.cl_date && CL.rep))); }
 function clCheck() {
-  var s = CL.step, cs = clChecks();
+  var s = CL.step, cs = clChecks(); clDrSave();
   if ($('ck')) $('ck').innerHTML = cs.filter(function (c) { return c.step === s || s === 6; }).map(ckHtml).join('');
   if (s === 5 && $('stk')) $('stk').innerHTML = CL.c.map(function (n) {
     var esp = clRes(n).att, mis = misSoFar(n), reste = esp === null ? null : r2(esp - mis);
@@ -1447,7 +1482,7 @@ function clSave() {
   });
   if (CL.sm) {
     google.script.run.withSuccessHandler(function (r) {
-      done = true; b.style.display = 'none';
+      done = true; clDrClear(); b.style.display = 'none';
       $('msg').innerHTML = '<div class="msg" style="background:#d4edda">Contrôle surprise enregistré : ' + r.nb + ' caisse(s), total compté ' + eur(r.total) + ', écart total ' + eur(r.ecart) + ' · ' + r.statut + (r.photos ? ', ' + r.photos + ' photo(s) rangée(s).' : '.') + '</div>' + mailMsg(r) +
         (r.alertes.length ? '<div class="msg" style="background:#f8d7da">Alertes notées : ' + esc(r.alertes.join(' ; ')) + '</div>' : '') + '<button onclick="go(\'home\')">Retour au menu</button>';
     }).withFailureHandler(function (e) { b.textContent = 'Enregistrer le contrôle'; check(); $('msg').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; })
@@ -1460,7 +1495,7 @@ function clSave() {
     return;
   }
   google.script.run.withSuccessHandler(function (r) {
-    done = true; b.style.display = 'none';
+    done = true; clDrClear(); b.style.display = 'none';
     $('msg').innerHTML = '<div class="msg" style="background:#d4edda">Clôture enregistrée : ' + r.nb + ' caisse(s), recette totale ' + eur(r.recette) + ', écart total ' + eur(r.ecart) + ' · ' + r.statut + (r.photos ? ', ' + r.photos + ' photo(s) rangée(s).' : '.') + '</div>' +
       mailMsg(r) + (r.alertes.length ? '<div class="msg" style="background:#f8d7da">Alertes notées : ' + esc(r.alertes.join(' ; ')) + '</div>' : '') + '<button onclick="go(\'home\')">Retour au menu</button>';
   }).withFailureHandler(function (e) { b.textContent = 'Enregistrer la clôture'; check(); $('msg').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; })
@@ -1675,9 +1710,10 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '1.8';
-var APP_DATE = '21 novembre 2026';
+var APP_VERSION = '1.9';
+var APP_DATE = '28 novembre 2026';
 var APP_NOTES = [
+  {v: '1.9', d: '28 novembre 2026', t: ['Contrôle de caisse et clôture : les saisies et les photos lues sont gardées sur le téléphone. Si l’écran se met en veille ou si l’appli se recharge, on retrouve son contrôle (« Continuer » ou « Repartir de zéro »), comme au contrôle de stock.']},
   {v: '1.8', d: '23 novembre 2026', t: ['Contrôle boissons : les boissons vendues au même prix en caisse (à emporter 2,20 €, Coca-Cola PET, PET à 3 €, énergisantes, Schweppes, Pago) se comptent en une seule ligne.', 'FDJ : option « jeux offerts » activable par les gérants jeu par jeu ; les tickets offerts ne comptent plus comme un écart.', 'Contrôle de jeux : le contrôle de Marc du 20/11 est remplacé par celui de Wendy.']},
   {v: '1.7', d: '21 novembre 2026', t: ['Retour au menu principal disponible dans tous les modules. Reporting, planning : « À jour » seulement si le contrôle est fait ET validé dans Strator ; sinon « À valider » ou « À faire » avec la date prévue.', 'Rapports de contrôle : même mise en page que les rapports de clôture. Contrôles de la période de test (avant le 17/11, sauf le 10/11) : grisés dans les calendriers, gardés en archive, ignorés pour les dates.', 'Gérants : la bannière « à vérifier » affiche des bulles avec le montant total et par famille.', 'Gérants : nouvelle tuile Reporting (semaine, semaine dernière, mois) avec impacts, caisse, retards et conseils. Un récap est envoyé par e-mail chaque lundi à midi.', 'Un contrôle en retard affiche « En retard de 2 j » avec une couleur de plus en plus vive.', 'Gérants : planning des contrôles en calendrier (prévu, fait, en retard).', 'Le contrôle tabac est maintenant dans le bloc « Contrôle de stock », avec sa date de dernier et de prochain contrôle.', 'Nouveau : « Mes contrôles ». Chaque contrôle fait et validé est retrouvable par date, avec un code couleur par type et le rapport PDF en un clic.', 'Les gérants voient tous les contrôles (ou seulement les leurs) et la date du dernier contrôle de chaque type.', 'Un contrôle fait sans l’application peut être déclaré (qui, quand, pourquoi) : il apparaît dans l’historique et les gérants reçoivent un rapport.', 'En cas d’erreur, on peut déclarer une correction sur n’importe quel contrôle : elle est tracée à côté et les gérants sont prévenus.', 'Choix des familles : date du dernier contrôle et date théorique du prochain (lundi et vendredi FDJ, mercredi soft, mardi CBD/confiserie/fumeurs et jeudi vape tous les 15 jours), recalculée selon ce qui a été fait.']},
   {v: '1.6', d: '20 novembre 2026', t: ['Accueil gérant : bannière « contrôle à vérifier » et compteur dans l’onglet, avec notification quand l’appli est ouverte.', 'Validation : seules les références avec écart sont à valider, les jeux à 0/0 ne sont plus listés, et un contrôle sans écart se valide en un clic.', 'Un rapport PDF pour chaque contrôle (tabac, caisse, surprise, stock), classé dans Drive et tracé dans le Sheet.', 'Puffs regroupés par modèle (une ligne par modèle, tous goûts confondus) avec le bon prix de vente.', 'Contrôle en cours : reprise automatique après une veille, nouvel article en haut de la liste, champs vides ignorés, écart 0 accepté.', 'Contrôle surprise : toutes les caisses ne sont plus obligatoires.']},
