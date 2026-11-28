@@ -445,7 +445,7 @@ function calc() {
 function save() {
   var b = $('save'); b.disabled = true; b.textContent = 'Enregistrement…';
   google.script.run.withSuccessHandler(function (r) {
-    done = true; drClear(); DRM = ''; b.style.display = 'none';
+    done = true; couvPush('tabac'); drClear(); DRM = ''; b.style.display = 'none';
     $('msg').innerHTML = '<div class="msg" style="background:#d4edda">Déclaration enregistrée : ' + r.nb + ' référence(s), impact ' + eur(r.impact) + '.</div><button onclick="go(\'home\')">Retour au menu</button>';
   }).withFailureHandler(function (e) { b.textContent = 'Enregistrer la déclaration'; check(); $('msg').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; })
   .enregistrer({employe: B.user.nom, pin: B.user.pin, extraNom: B.user.extra || '', type: $('typ').value, creneau: $('cre').value, effectif: $('eff').value, lignes: L.filter(function (l) { return val(l); }).map(function (l) { return {id: l.c[0], theo: String(l.theo).replace(',', '.'), reel: String(l.reel).replace(',', '.')}; })});
@@ -478,6 +478,13 @@ function pgDraw() {
     '<div style="height:8px;background:#e6dfd2;border-radius:4px;margin:6px 0"><i style="display:block;height:8px;width:' + pc + '%;background:' + (PG.ok ? '#2E7D32' : '#8A6440') + ';border-radius:4px"></i></div>' +
     PG.fam.map(function (f, i) { var r = f[2] - f[1]; return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;padding:3px 0"><span>' + (r ? '' : '✓ ') + esc(f[0]) + ' · <b>' + f[1] + ' / ' + f[2] + '</b></span>' + (r ? '<button class="bs2" style="margin:0;padding:4px 8px;font-size:12px" onclick="pgAdd(' + i + ')">Ajouter les ' + r + ' restantes</button>' : '') + '</div>'; }).join('') +
     '<p class="lg" style="margin:6px 0 0">' + (PG.ok ? 'Tout est compté : vous pouvez enregistrer.' : 'Il reste ' + (PG.total - PG.counted) + ' référence(s) à compter. Si un produit n’existe plus, mettez un réel à 0. Vous pouvez aussi mettre en pause et reprendre plus tard.') + '</p></div>';
+}
+function couvPush(groupe) { try { if (PG && PG.total) google.script.run.withSuccessHandler(function () {}).withFailureHandler(function () {}).couvSauver({employe: B.user.nom, pin: B.user.pin, groupe: groupe, comptees: PG.counted, total: PG.total}); } catch (e) {} }
+function couvTxt(k, dateIso) {
+  var c = STK.couv && STK.couv[k]; if (!STK.couv) return '';
+  if (!c || !c.t) return '<br>Couverture : <b style="color:#8a6440">non enregistrée</b> (contrôle antérieur à la v2.0 : à considérer comme partiel)';
+  var pc = Math.round(c.c / c.t * 100);
+  return '<br>Couverture : <b style="color:' + (pc >= 100 ? '#2E7D32' : '#c62828') + '">' + c.c + ' / ' + c.t + ' références (' + pc + ' %)</b>' + (pc >= 100 ? '' : ' · contrôle partiel');
 }
 function pgAdd(i) {
   var f = PG.fam[i]; if (!f) return;
@@ -653,7 +660,7 @@ function ctrlStart() {
   var dr = DRRES; DRRES = null;
   if (STK.emp !== B.user.nom) STK = {emp: B.user.nom, hub: null, sel: {}, done: [], queue: [], cur: null, cat: {}, meta: null};
   ldRun('Chargement du contrôle de stock…', ['Demande envoyée', 'Lecture des derniers contrôles', 'Préparation de l’écran']);
-  google.script.run.withSuccessHandler(function (h) { STK.hub = h; google.script.run.withSuccessHandler(function (r) { STK.last = r.last || {}; if (DRM === 'ctrl' && $('ct_go')) ctrlHub(); }).withFailureHandler(function () { STK.last = {}; if (DRM === 'ctrl' && $('ct_go')) ctrlHub(); }).getHistoriqueControles(stkP({extraNom: ''})); if (dr && dr.kind === 'ctrl') drRestoreStk(dr, h); ldDone(dr && dr.kind === 'ctrl' && dr.cur && STK.queue.length ? ctrlNext : ctrlHub); }).withFailureHandler(stkErr).getStockHub(stkP());
+  google.script.run.withSuccessHandler(function (h) { STK.hub = h; google.script.run.withSuccessHandler(function (r) { STK.last = r.last || {}; google.script.run.withSuccessHandler(function (q) { STK.couv = (q && q.last) || {}; if (DRM === 'ctrl' && $('ct_go')) ctrlHub(); }).withFailureHandler(function () { STK.couv = null; }).couvLire({employe: B.user.nom, pin: B.user.pin}); if (DRM === 'ctrl' && $('ct_go')) ctrlHub(); }).withFailureHandler(function () { STK.last = {}; if (DRM === 'ctrl' && $('ct_go')) ctrlHub(); }).getHistoriqueControles(stkP({extraNom: ''})); if (dr && dr.kind === 'ctrl') drRestoreStk(dr, h); ldDone(dr && dr.kind === 'ctrl' && dr.cur && STK.queue.length ? ctrlNext : ctrlHub); }).withFailureHandler(stkErr).getStockHub(stkP());
 }
 function ctrlHub() {
   var h = STK.hub, gr = (B.gerants || []).indexOf(B.user.nom) >= 0, ok = 0;
@@ -664,14 +671,14 @@ function ctrlHub() {
   t += '<h2>Quelles familles contrôlez-vous ?</h2><p class="lg">Cochez une ou plusieurs familles : vous les enchaînez l’une après l’autre.</p>';
   var tl = STK.last && STK.last['Contrôle tabac'], tp, now0 = new Date(), iso0 = plIso(new Date(now0.getFullYear(), now0.getMonth(), now0.getDate()));
   if (!STK.last) tp = '<span class="sb todo">…</span>'; else if (tl && tl.d === iso0) tp = '<span class="sb fait">Fait aujourd’hui</span>'; else if (!tl) tp = '<span class="sb todo">Jamais contrôlé</span>'; else tp = plChip('tabac', tl.d);
-  t += '<div class="fm" style="cursor:pointer" onclick="go(\'tabac\')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center"><b>Tabac</b>' + tp + '</div><small class="mu">' + (STK.last ? (tl ? 'Dernier contrôle : ' + esc(plJourAff(tl.d)) + ' · ' + esc(tl.par) + (tl.st ? ' · ' + esc(tl.st) : '') : 'Aucun contrôle enregistré') + '<br>' + plLigne('tabac', tl ? tl.d : '') : 'Lecture du dernier contrôle…') + '<br>Ouvre la saisie des écarts par référence (séparée des autres familles).</small></div><span style="font-size:22px;color:#8A6440;align-self:center">›</span></div>';
+  t += '<div class="fm" style="cursor:pointer" onclick="go(\'tabac\')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center"><b>Tabac</b>' + tp + '</div><small class="mu">' + (STK.last ? (tl ? 'Dernier contrôle : ' + esc(plJourAff(tl.d)) + ' · ' + esc(tl.par) + (tl.st ? ' · ' + esc(tl.st) : '') : 'Aucun contrôle enregistré') + (tl ? couvTxt('tabac') : '') + '<br>' + plLigne('tabac', tl ? tl.d : '') : 'Lecture du dernier contrôle…') + '<br>Ouvre la saisie des écarts par référence (séparée des autres familles).</small></div><span style="font-size:22px;color:#8A6440;align-self:center">›</span></div>';
   h.groupes.forEach(function (g) {
     var d = STK.done.filter(function (x) { return x.groupe === g.id; })[0], p, last;
     if (d) p = '<span class="sb cours">À envoyer · ' + stkEur(d.impact) + '</span>';
     else if (g.faitAuj) p = '<span class="sb fait">Fait aujourd’hui</span>';
     else if (!g.dernier) p = '<span class="sb todo">Jamais contrôlé</span>';
     else p = plChip(g.id, g.dernier.jour);
-    last = (g.dernier ? 'Dernier contrôle : ' + esc(plJourAff(g.dernier.jour)) + ' · ' + esc(g.dernier.emp) + ' · <b class="cv' + st(g.dernier.impact, h.seuils.t1, h.seuils.t2)[0] + '">' + stkEur(g.dernier.impact) + '</b>' : 'Aucun contrôle enregistré') + '<br>' + plLigne(g.id, g.dernier ? g.dernier.jour : '');
+    last = (g.dernier ? 'Dernier contrôle : ' + esc(plJourAff(g.dernier.jour)) + ' · ' + esc(g.dernier.emp) + ' · <b class="cv' + st(g.dernier.impact, h.seuils.t1, h.seuils.t2)[0] + '">' + stkEur(g.dernier.impact) + '</b>' : 'Aucun contrôle enregistré') + (g.dernier ? couvTxt(g.id) : '') + '<br>' + plLigne(g.id, g.dernier ? g.dernier.jour : '');
     var hs = g.hist || [], sp = '';
     if (hs.length > 1) { var mx = Math.max.apply(null, hs.map(function (v) { return Math.abs(v); })) || 1; sp = '<div class="spk">' + hs.map(function (v, i) { return '<span><em>' + stkEur(v) + '</em><i' + (i === hs.length - 1 ? ' class="last"' : '') + ' style="height:' + Math.max(4, Math.round(Math.abs(v) / mx * 34)) + 'px"></i></span>'; }).join('') + '</div>'; }
     t += '<label class="fm' + (STK.sel[g.id] && !d ? ' sel' : '') + '"><input type="checkbox" ' + (d ? 'disabled' : (STK.sel[g.id] ? 'checked' : '')) + ' onchange="ctrlSel(\'' + g.id + '\',this.checked)"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center"><b>' + esc(g.nom) + '</b>' + p + '</div><small class="mu">' + last + '</small>' + sp + '</div></label>';
@@ -768,7 +775,7 @@ function bsCalc() {
 function bsSave() {
   var b = $('save'), g = STK.cur; b.disabled = true; b.textContent = 'Enregistrement…';
   google.script.run.withSuccessHandler(function (r) {
-    done = true; STK.meta = {typ: $('typ').value, cre: $('cre').value, eff: $('eff').value};
+    done = true; couvPush(g.id); STK.meta = {typ: $('typ').value, cre: $('cre').value, eff: $('eff').value};
     STK.done.push({groupe: g.id, nom: g.nom, session: r.session, nb: r.nb, impact: r.impact}); STK.sel[g.id] = false;
     ctrlApres(r);
   }).withFailureHandler(function (e) { b.textContent = 'Enregistrer cette famille'; check(); $('msg').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; })
@@ -1779,7 +1786,7 @@ function hiDeclarer() {
 var APP_VERSION = '2.0';
 var APP_DATE = '28 novembre 2026';
 var APP_NOTES = [
-  {v: '2.0', d: '28 novembre 2026', t: ['Contrôles de stock (tabac et toutes les familles) : il faut compter toutes les références en stock (réel à 0 si le produit n’existe plus). Avancement par famille, bouton « Ajouter les restantes », et « Mettre en pause » : on reprend plus tard, sur n’importe quel téléphone, sans validation. Les gérants voient les contrôles en pause et leur avancement.']},
+  {v: '2.0', d: '28 novembre 2026', t: ['Contrôles de stock (tabac et toutes les familles) : il faut compter toutes les références en stock (réel à 0 si le produit n’existe plus). Avancement par famille, bouton « Ajouter les restantes », et « Mettre en pause » : on reprend plus tard, sur n’importe quel téléphone, sans validation. Les gérants voient les contrôles en pause et leur avancement. Chaque contrôle enregistré affiche sa couverture (références comptées / total, en %) sur l’écran des contrôles de stock.']},
   {v: '1.9', d: '28 novembre 2026', t: ['Contrôle de caisse et clôture : les saisies et les photos lues sont gardées sur le téléphone. Si l’écran se met en veille ou si l’appli se recharge, on retrouve son contrôle (« Continuer » ou « Repartir de zéro »), comme au contrôle de stock.']},
   {v: '1.8', d: '23 novembre 2026', t: ['Contrôle boissons : les boissons vendues au même prix en caisse (à emporter 2,20 €, Coca-Cola PET, PET à 3 €, énergisantes, Schweppes, Pago) se comptent en une seule ligne.', 'FDJ : option « jeux offerts » activable par les gérants jeu par jeu ; les tickets offerts ne comptent plus comme un écart.', 'Contrôle de jeux : le contrôle de Marc du 20/11 est remplacé par celui de Wendy.']},
   {v: '1.7', d: '21 novembre 2026', t: ['Retour au menu principal disponible dans tous les modules. Reporting, planning : « À jour » seulement si le contrôle est fait ET validé dans Strator ; sinon « À valider » ou « À faire » avec la date prévue.', 'Rapports de contrôle : même mise en page que les rapports de clôture. Contrôles de la période de test (avant le 17/11, sauf le 10/11) : grisés dans les calendriers, gardés en archive, ignorés pour les dates.', 'Gérants : la bannière « à vérifier » affiche des bulles avec le montant total et par famille.', 'Gérants : nouvelle tuile Reporting (semaine, semaine dernière, mois) avec impacts, caisse, retards et conseils. Un récap est envoyé par e-mail chaque lundi à midi.', 'Un contrôle en retard affiche « En retard de 2 j » avec une couleur de plus en plus vive.', 'Gérants : planning des contrôles en calendrier (prévu, fait, en retard).', 'Le contrôle tabac est maintenant dans le bloc « Contrôle de stock », avec sa date de dernier et de prochain contrôle.', 'Nouveau : « Mes contrôles ». Chaque contrôle fait et validé est retrouvable par date, avec un code couleur par type et le rapport PDF en un clic.', 'Les gérants voient tous les contrôles (ou seulement les leurs) et la date du dernier contrôle de chaque type.', 'Un contrôle fait sans l’application peut être déclaré (qui, quand, pourquoi) : il apparaît dans l’historique et les gérants reçoivent un rapport.', 'En cas d’erreur, on peut déclarer une correction sur n’importe quel contrôle : elle est tracée à côté et les gérants sont prévenus.', 'Choix des familles : date du dernier contrôle et date théorique du prochain (lundi et vendredi FDJ, mercredi soft, mardi CBD/confiserie/fumeurs et jeudi vape tous les 15 jours), recalculée selon ce qui a été fait.']},
