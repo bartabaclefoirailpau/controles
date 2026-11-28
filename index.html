@@ -1632,7 +1632,7 @@ function hiItems() { return HI.r.items.filter(function (x) { return HI.tous || x
 function histStart() {
   ldRun('Chargement de vos contrôles…', ['Demande envoyée', 'Lecture des rapports']);
   HI = null;
-  google.script.run.withSuccessHandler(function (r) { ldDone(function () { HI = {r: r, mois: dpMoisNow(), jour: '', tous: !!r.gerant, ho: false, corr: {}}; r.items.forEach(function (x) { if (x.t === 'Correction') (HI.corr[x.ref] = HI.corr[x.ref] || []).push(x); }); histView(); }); })
+  google.script.run.withSuccessHandler(function (r) { ldDone(function () { HI = {r: r, mois: dpMoisNow(), jour: '', tous: !!r.gerant, ho: false, corr: {}, couv: []}; google.script.run.withSuccessHandler(function (q) { if (HI) { HI.couv = (q && q.all) || []; if ($('hi_cal')) { hiCal(); } } }).withFailureHandler(function () {}).couvLire({employe: B.user.nom, pin: B.user.pin}); r.items.forEach(function (x) { if (x.t === 'Correction') (HI.corr[x.ref] = HI.corr[x.ref] || []).push(x); }); histView(); }); })
     .withFailureHandler(function (e) { $('view').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; }).getHistoriqueControles({employe: B.user.nom, pin: B.user.pin, extraNom: ''});
 }
 function histView() {
@@ -1665,10 +1665,37 @@ function hiNav(s) {
   HI.mois = k; HI.jour = ''; hiCal();
 }
 function hiJour(iso) { HI.jour = iso; hiCal(); }
+
+function hiCouv(x) {
+  if (!HI || !HI.couv) return null;
+  var g = x.t === 'Contrôle tabac' ? 'tabac' : '';
+  if (!g) return null;
+  var f = HI.couv.filter(function (c) { return c.g === g && plIso(new Date(c.ts)) === x.d; });
+  return f.length ? f[f.length - 1] : false;
+}
+function hiCouvHtml(x) {
+  var c = hiCouv(x); if (c === null) return '';
+  if (c === false) return '<div class="dj5" style="color:#8a6440">Couverture : non enregistrée (contrôle antérieur à la v2.0), à considérer comme partiel.</div>';
+  var pc = c.t ? Math.round(c.c / c.t * 100) : 0;
+  return '<div class="dj5"><b style="color:' + (pc >= 100 ? '#2E7D32' : '#c62828') + '">Couverture : ' + c.c + ' / ' + c.t + ' références (' + pc + ' %)</b>' + (pc >= 100 ? '' : ' · contrôle partiel') + '</div>';
+}
+function hiVoir(ref) {
+  var x = HI.r.items.filter(function (i) { return i.ref === ref; })[0]; if (!x) return;
+  HI.sy = window.pageYOffset || 0;
+  var m = String(x.pdf || '').match(/\/d\/([\w-]+)|[?&]id=([\w-]+)/), u = m ? 'https://drive.google.com/file/d/' + (m[1] || m[2]) + '/preview' : x.pdf;
+  var st = x.st ? ' <b style="color:' + (HST[x.st] || '#777') + '">● ' + esc(x.st) + '</b>' : '';
+  $('view').innerHTML = '<div class="bn" style="background:#8A6440"><span>Détail du contrôle</span></div><button class="nvb" style="width:auto;padding:6px 12px;font-size:14px;margin:8px 0" onclick="hiRetour()">‹ Retour à la liste</button>' +
+    '<div class="line">' + hiBadge(x.t) + ' <b>' + esc(x.d.slice(8, 10) + '/' + x.d.slice(5, 7) + '/' + x.d.slice(0, 4)) + ' · ' + esc(x.h) + ' · ' + esc(x.par) + '</b>' + st + '<p class="lg">' + esc(x.res) + '</p>' + hiCouvHtml(x) + '</div>' +
+    '<iframe src="' + esc(u) + '" style="width:100%;height:70vh;border:1px solid #ddd;border-radius:8px;background:#fff" title="Rapport"></iframe>' +
+    '<p class="lg"><a href="' + esc(x.pdf) + '" target="_blank" rel="noopener">Si le rapport ne s’affiche pas : l’ouvrir à part</a></p>' +
+    '<button class="nvb" style="margin:8px 0" onclick="hiRetour()">‹ Retour à la liste</button>';
+  window.scrollTo(0, 0);
+}
+function hiRetour() { histView(); setTimeout(function () { window.scrollTo(0, HI.sy || 0); }, 30); }
 function hiCarte(x) {
   var st = x.st ? ' <b style="color:' + (HST[x.st] || '#777') + '">● ' + esc(x.st) + '</b>' : '', et = x.etat && x.etat !== 'Clôturé' ? ' <span class="dst wa">' + esc(x.etat) + '</span>' : '';
   return '<div class="dj" style="border-left:6px solid ' + (x.nf ? '#bdbdbd' : hiCol(x.t)) + (x.nf ? ';opacity:.6' : '') + '"><div class="dj1"><div style="flex:1">' + hiBadge(x.t) + ' <b style="font-weight:500">' + esc(x.d.slice(8, 10) + '/' + x.d.slice(5, 7)) + ' · ' + esc(x.h) + ' · ' + esc(x.par) + '</b>' + st + et + '</div></div>' +
-    '<div class="dj3">' + esc(x.res) + '</div>' + (x.nf ? '<div class="dj5" style="color:#777">Période de test : résultat non fiable, gardé en archive, ignoré dans les dates et statistiques.</div>' : '') + (x.t !== 'Correction' && HI.corr[x.ref] ? '<div class="dj5" style="color:#b71c1c">⚠ Correction déclarée : ' + HI.corr[x.ref].map(function (c) { return esc(c.par + ' le ' + c.d.slice(8, 10) + '/' + c.d.slice(5, 7)); }).join(', ') + '</div>' : '') + (x.pdf ? '<div style="margin-top:8px"><a href="' + esc(x.pdf) + '" target="_blank" rel="noopener" class="nvb" style="display:inline-block;width:auto;padding:6px 12px;font-size:14px;text-decoration:none">Ouvrir le rapport</a></div>' : '<div class="dj4">Pas de rapport PDF pour ce contrôle.</div>') +
+    '<div class="dj3">' + esc(x.res) + '</div>' + (x.nf ? '<div class="dj5" style="color:#777">Période de test : résultat non fiable, gardé en archive, ignoré dans les dates et statistiques.</div>' : '') + (x.t !== 'Correction' && HI.corr[x.ref] ? '<div class="dj5" style="color:#b71c1c">⚠ Correction déclarée : ' + HI.corr[x.ref].map(function (c) { return esc(c.par + ' le ' + c.d.slice(8, 10) + '/' + c.d.slice(5, 7)); }).join(', ') + '</div>' : '') + hiCouvHtml(x) + (x.pdf ? '<div style="margin-top:8px"><button class="nvb" style="width:auto;padding:6px 12px;font-size:14px" onclick="hiVoir(\'' + esc(x.ref) + '\')">Voir le détail du contrôle</button></div>' : '<div class="dj4">Pas de rapport pour ce contrôle.</div>') +
     (x.t !== 'Correction' ? '<details style="margin-top:6px"><summary>Déclarer une correction</summary><label class="fl">Ce qui est à corriger</label><select id="co_c_' + esc(x.ref) + '"><option>Date du contrôle</option><option>Personne</option><option>Valeurs ou écarts</option><option>Famille ou produit</option><option>Autre</option></select>' +
       '<label class="fl">Ce qui était faux, et ce qui est juste</label><textarea id="co_n_' + esc(x.ref) + '" rows="3" maxlength="300" placeholder="Ex : la FDJ a été faite hier par Marc, pas aujourd’hui"></textarea><button class="nvb" style="margin-top:8px" onclick="hiCorriger(\'' + esc(x.ref) + '\',\'' + esc(x.t + ' ' + x.d.slice(8, 10) + '/' + x.d.slice(5, 7) + ' ' + x.par).replace(/'/g, '’') + '\')">Envoyer la correction</button><div id="co_m_' + esc(x.ref) + '"></div></details>' : '') + '</div>';
 }
