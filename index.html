@@ -1666,18 +1666,17 @@ function hiNav(s) {
 }
 function hiJour(iso) { HI.jour = iso; hiCal(); }
 
-function hiCouv(x) {
-  if (!HI || !HI.couv) return null;
-  var g = x.t === 'Contrôle tabac' ? 'tabac' : '';
-  if (!g) return null;
-  var f = HI.couv.filter(function (c) { return c.g === g && plIso(new Date(c.ts)) === x.d; });
-  return f.length ? f[f.length - 1] : false;
+function hiCouvLigne(lib, c) {
+  var pc = c.t ? Math.round(c.c / c.t * 100) : 0;
+  return '<div class="dj5"><b style="color:' + (pc >= 100 ? '#2E7D32' : '#c62828') + '">Couverture' + (lib ? ' ' + esc(lib) : '') + ' : ' + c.c + ' / ' + c.t + ' références (' + pc + ' %)</b>' + (pc >= 100 ? '' : ' · contrôle partiel') + '</div>';
 }
 function hiCouvHtml(x) {
-  var c = hiCouv(x); if (c === null) return '';
-  if (c === false) return '<div class="dj5" style="color:#8a6440">Couverture : non enregistrée (contrôle antérieur à la v2.0), à considérer comme partiel.</div>';
-  var pc = c.t ? Math.round(c.c / c.t * 100) : 0;
-  return '<div class="dj5"><b style="color:' + (pc >= 100 ? '#2E7D32' : '#c62828') + '">Couverture : ' + c.c + ' / ' + c.t + ' références (' + pc + ' %)</b>' + (pc >= 100 ? '' : ' · contrôle partiel') + '</div>';
+  if (!HI || !HI.couv || (x.t !== 'Contrôle tabac' && x.t !== 'Contrôle de stock')) return '';
+  var f = HI.couv.filter(function (c) { return plIso(new Date(c.ts)) === x.d && (x.t === 'Contrôle tabac' ? c.g === 'tabac' : c.emp === x.par); });
+  if (!f.length) return '<div class="dj5" style="color:#8a6440">Couverture : non enregistrée (contrôle antérieur à la v2.0), à considérer comme partiel.</div>';
+  var seen = {}, out = [];
+  f.reverse().forEach(function (c) { if (!seen[c.g]) { seen[c.g] = 1; out.push(c); } });
+  return out.reverse().map(function (c) { return hiCouvLigne(x.t === 'Contrôle tabac' ? '' : (PN[c.g] || c.g), c); }).join('');
 }
 function hiVoir(ref) {
   var x = HI.r.items.filter(function (i) { return i.ref === ref; })[0]; if (!x) return;
@@ -1821,9 +1820,10 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '2.1';
+var APP_VERSION = '2.2';
 var APP_DATE = '28 novembre 2026';
 var APP_NOTES = [
+  {v: '2.2', d: '28 novembre 2026', t: ['Mes contrôles : la couverture (références comptées / total, en %) s’affiche aussi pour les contrôles de stock par famille (FDJ, boissons, vape, CBD, fumeurs, confiserie).']},
   {v: '2.1', d: '28 novembre 2026', t: ['Mes contrôles : « Voir le détail du contrôle » ouvre le rapport dans l’appli (retour à la même place), et chaque contrôle tabac affiche sa couverture en %.']},
   {v: '2.0', d: '28 novembre 2026', t: ['Contrôles de stock (tabac et toutes les familles) : il faut compter toutes les références en stock (réel à 0 si le produit n’existe plus). Avancement par famille, bouton « Ajouter les restantes », et « Mettre en pause » : on reprend plus tard, sur n’importe quel téléphone, sans validation. Les gérants voient les contrôles en pause et leur avancement. Chaque contrôle enregistré affiche sa couverture (références comptées / total, en %) sur l’écran des contrôles de stock.']},
   {v: '1.9', d: '28 novembre 2026', t: ['Contrôle de caisse et clôture : les saisies et les photos lues sont gardées sur le téléphone. Si l’écran se met en veille ou si l’appli se recharge, on retrouve son contrôle (« Continuer » ou « Repartir de zéro »), comme au contrôle de stock.']},
