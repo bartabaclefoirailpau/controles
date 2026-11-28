@@ -1821,9 +1821,10 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '2.0';
+var APP_VERSION = '2.1';
 var APP_DATE = '28 novembre 2026';
 var APP_NOTES = [
+  {v: '2.1', d: '28 novembre 2026', t: ['Mes contrôles : « Voir le détail du contrôle » ouvre le rapport dans l’appli (retour à la même place), et chaque contrôle tabac affiche sa couverture en %.']},
   {v: '2.0', d: '28 novembre 2026', t: ['Contrôles de stock (tabac et toutes les familles) : il faut compter toutes les références en stock (réel à 0 si le produit n’existe plus). Avancement par famille, bouton « Ajouter les restantes », et « Mettre en pause » : on reprend plus tard, sur n’importe quel téléphone, sans validation. Les gérants voient les contrôles en pause et leur avancement. Chaque contrôle enregistré affiche sa couverture (références comptées / total, en %) sur l’écran des contrôles de stock.']},
   {v: '1.9', d: '28 novembre 2026', t: ['Contrôle de caisse et clôture : les saisies et les photos lues sont gardées sur le téléphone. Si l’écran se met en veille ou si l’appli se recharge, on retrouve son contrôle (« Continuer » ou « Repartir de zéro »), comme au contrôle de stock.']},
   {v: '1.8', d: '23 novembre 2026', t: ['Contrôle boissons : les boissons vendues au même prix en caisse (à emporter 2,20 €, Coca-Cola PET, PET à 3 €, énergisantes, Schweppes, Pago) se comptent en une seule ligne.', 'FDJ : option « jeux offerts » activable par les gérants jeu par jeu ; les tickets offerts ne comptent plus comme un écart.', 'Contrôle de jeux : le contrôle de Marc du 20/11 est remplacé par celui de Wendy.']},
