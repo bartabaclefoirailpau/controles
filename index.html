@@ -214,7 +214,7 @@ function home() {
   if (gr) t += '<button class="tile" onclick="window.open(\'https://sites.google.com/view/simulateurfoirail\', \'_blank\', \'noopener\')"><b>Simulateur prix & marges</b><span>Simuler une hausse de prix ou une baisse d’achat, et voir quoi renégocier. Réservé à Nasim et Wuissem (connexion Google).</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'prix\')"><b>Prix & offres</b><span>Mettre à jour un prix d’achat ou comparer l’offre d’un fournisseur à votre prix actuel.</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'depots\')"><b>Dépôts</b><span id="dp_sub">Calcul en cours…</span></button>';
-  DRRES = null; $('view').innerHTML = drBanner() + (x ? '' : '<div id="hm_imp"></div>') + t;
+  DRRES = null; $('view').innerHTML = (PAUSEMSG ? '<div class="msg" style="background:#d4edda">Contrôle mis en pause : vous pourrez le reprendre plus tard, sur ce téléphone ou sur un autre. Rien n’est envoyé aux gérants tant qu’il n’est pas terminé.</div>' : '') + '<div id="hm_pause">' + drBanner() + '</div>' + (x ? '' : '<div id="hm_imp"></div>') + t; PAUSEMSG = false; pauseSync();
   if (!x) homeStock();
   if (gr) depotsResume();
 }
@@ -351,12 +351,12 @@ function tabacStart() {
 }
 function tabacInit(d) {
   var h = '<p class="lg">Employé : <b>' + esc(B.user.aff) + '</b></p><div class="row"><select id="typ">' + opts(d.types, 'Type de contrôle') + '</select></div><div class="row"><select id="cre">' + opts(d.creneaux, 'Créneau horaire') + '</select><select id="eff">' + opts(d.effectifs, 'Seul ou à deux ?') + '</select></div>';
-  h += '<h2>1. Ajouter une référence en écart</h2><div class="row"><select id="fam">' + opts(uniq(d.cat.map(function (c) { return c[2]; })), 'Toutes les familles') + '</select><select id="sou"></select></div>';
+  h += '<div id="pgp"></div><h2>1. Ajouter une référence</h2><div class="row"><select id="fam">' + opts(uniq(d.cat.map(function (c) { return c[2]; })), 'Toutes les familles') + '</select><select id="sou"></select></div>';
   h += '<div class="row"><select id="mar"></select></div><div id="chips"></div>';
   h += '<label style="font-size:13px"><input type="checkbox" id="mine" style="width:auto"> Seulement les références que nous tenons en stock</label>';
   h += '<input id="q" placeholder="Rechercher un produit (2 lettres minimum)" style="margin-top:6px"><div class="res" id="res"></div>';
-  h += '<h2>2. Quantités <span id="cnt"></span></h2><p class="lg">Inutile de tout contrôler : une ligne laissée vide est ignorée à l’enregistrement.</p><div id="lines"></div>';
-  h += '<h2>3. Impact de l\'écart</h2><p class="lg">' + legende() + '</p><div id="recap"></div><div id="msg"></div><button id="save" disabled>Enregistrer la déclaration</button>';
+  h += '<h2>2. Quantités <span id="cnt"></span></h2><p class="lg">Chaque référence en stock doit être comptée, avec un réel à 0 si le produit n’existe plus. Vous pouvez mettre en pause et reprendre plus tard : la validation n’a lieu qu’à la fin du contrôle complet.</p><div id="lines"></div>';
+  h += '<h2>3. Impact de l\'écart</h2><p class="lg">' + legende() + '</p><div id="recap"></div><div id="msg"></div><button id="save" disabled>Enregistrer la déclaration</button><button id="pause" class="bs2" onclick="pauseNow()">Mettre en pause · reprendre plus tard</button>';
   $('view').innerHTML = h;
   if (d.cat.some(function (c) { return c[7]; })) { $('mine').checked = true; S.mine = true; }
   $('fam').onchange = function () { S.fam = this.value; S.sou = ''; S.mar = ''; S.cond = ''; S.fmt = ''; S.gam = ''; refresh(); };
@@ -418,7 +418,7 @@ function upd(i, k, v) { L[i][k] = v; calc(); }
 function val(l) { var t = parseFloat(String(l.theo).replace(',', '.')), r = parseFloat(String(l.reel).replace(',', '.')); return (isNaN(t) || isNaN(r) || t < 0 || r < 0) ? null : {t: t, r: r, e: r - t, i: Math.round((r - t) * l.c[4] * 100) / 100}; }
 function render() {
   $('lines').innerHTML = L.map(function (l, i) {
-    return '<div class="line"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(l.c[1]) + '</b><button class="x" onclick="del(' + i + ')">Retirer</button></div><small>' + esc(l.c[2]) + ' › ' + esc(l.c[3]) + ' · prix de vente ' + eur(l.c[4]) + '</small>' +
+    return '<div class="line"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(l.c[1]) + '</b><button class="x" onclick="pgZero(' + i + ')">Réel = 0</button> <button class="x" onclick="del(' + i + ')">Retirer</button></div><small>' + esc(l.c[2]) + ' › ' + esc(l.c[3]) + ' · prix de vente ' + eur(l.c[4]) + '</small>' +
       '<div class="in"><label>Théorique (Strator)<input type="number" inputmode="numeric" min="0" value="' + esc(l.theo) + '" oninput="upd(' + i + ',\'theo\',this.value)"></label><label>Réel (rayon)<input type="number" inputmode="numeric" min="0" value="' + esc(l.reel) + '" oninput="upd(' + i + ',\'reel\',this.value)"></label><div style="flex:1;font-size:13px">Écart<br><span id="e' + i + '">–</span></div></div></div>';
   }).join('');
   calc();
@@ -439,7 +439,7 @@ function calc() {
   $('cnt').textContent = '(' + L.length + ' / ' + (D ? D.max : 20) + ')';
   var tb = function (T, t) { return '<table><tr><th>' + t + '</th><th>Réf.</th><th>Écart</th><th>Impact</th></tr>' + Object.keys(T).sort().map(function (k) { return '<tr><td>' + esc(k) + '</td><td>' + T[k].n + '</td><td class="' + cls(T[k].e) + '">' + T[k].e + '</td><td class="' + cls(T[k].i) + '">' + eur(T[k].i) + '</td></tr>'; }).join('') + '</table>'; };
   $('recap').innerHTML = nb ? '<div class="tot st-' + st(tot, D.seuils.t1, D.seuils.t2)[0] + '">Impact final : ' + eur(tot) + ' · ' + st(tot, D.seuils.t1, D.seuils.t2)[1] + '</div>' + tb(G, 'Famille') + '<br>' + tb(S, 'Sous-famille') : '<p style="color:#666;font-size:13px">Le récapitulatif par famille et sous-famille apparaît dès que les quantités sont saisies.</p>';
-  window.okSave = nb > 0; check();
+  pgDraw(); window.okSave = nb > 0 && PG.ok; check();
 }
 
 function save() {
@@ -458,9 +458,74 @@ var STK = {emp: '', hub: null, sel: {}, done: [], queue: [], cur: null, cat: {},
 
 // ---------- Brouillon : les saisies d'un contrôle en cours sont gardées sur l'appareil (24 h)
 var DRK = 'foirail_brouillon_v1', DRM = '', DRF = false, DRRES = null, DRL = null;
-function drGet() { try { var d = JSON.parse(localStorage.getItem(DRK) || 'null'); if (d && B && B.user && d.emp === B.user.nom && Date.now() - d.ts < 86400000) return d; } catch (e) {} return null; }
-function drClear() { try { localStorage.removeItem(DRK); } catch (e) {} }
-function drPut(d) { try { d.ts = Date.now(); d.emp = B.user.nom; localStorage.setItem(DRK, JSON.stringify(d)); } catch (e) {} }
+function drGet() { try { var d = JSON.parse(localStorage.getItem(DRK) || 'null'); if (d && B && B.user && d.emp === B.user.nom && Date.now() - d.ts < 2592000000) return d; } catch (e) {} return null; }
+function drClear() { try { localStorage.removeItem(DRK); } catch (e) {} clearTimeout(DRT); if (B && B.user) { try { google.script.run.withSuccessHandler(function () {}).withFailureHandler(function () {}).pauseEffacer({employe: B.user.nom, pin: B.user.pin}); } catch (e) {} } }
+function drPut(d) { try { d.ts = Date.now(); d.emp = B.user.nom; localStorage.setItem(DRK, JSON.stringify(d)); } catch (e) {} drSoon(); }
+// ---------- Pause : avancement par famille, enregistrement temporaire sur le serveur, reprise plus tard
+var PG = {ok: true, total: 0, counted: 0, fam: []}, PGX = null, DRT = null, PAUSEMSG = false;
+function pgBase() { return DRM === 'tabac' ? D.cat.filter(function (c) { return c[7]; }) : (BS || []); }
+function pgDraw() {
+  var base = pgBase(), m = {}, fam = {}, vf = DRM === 'tabac' ? val : bsVal;
+  L.forEach(function (l) { if (vf(l)) m[l.c[0]] = 1; });
+  base.forEach(function (c) { var f = fam[c[2]] = fam[c[2]] || [0, 0]; f[1]++; if (m[c[0]]) f[0]++; });
+  var n = base.filter(function (c) { return m[c[0]]; }).length;
+  PG = {ok: n === base.length, total: base.length, counted: n, fam: Object.keys(fam).sort().map(function (k) { return [k, fam[k][0], fam[k][1]]; })};
+  PGX = {kind: DRM, total: PG.total, counted: PG.counted, fam: PG.fam, cur: (DRM === 'ctrl' && STK.cur) ? STK.cur.nom : '', fait: DRM === 'ctrl' ? STK.done.length : 0, reste: DRM === 'ctrl' ? STK.queue.length : 0};
+  var el = $('pgp'); if (!el) return;
+  if (!PG.total) { el.innerHTML = ''; return; }
+  var pc = Math.round(PG.counted / PG.total * 100);
+  el.innerHTML = '<div class="line"><b>Avancement du contrôle : ' + PG.counted + ' / ' + PG.total + ' références comptées (' + pc + ' %)</b>' +
+    '<div style="height:8px;background:#e6dfd2;border-radius:4px;margin:6px 0"><i style="display:block;height:8px;width:' + pc + '%;background:' + (PG.ok ? '#2E7D32' : '#8A6440') + ';border-radius:4px"></i></div>' +
+    PG.fam.map(function (f, i) { var r = f[2] - f[1]; return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;padding:3px 0"><span>' + (r ? '' : '✓ ') + esc(f[0]) + ' · <b>' + f[1] + ' / ' + f[2] + '</b></span>' + (r ? '<button class="bs2" style="margin:0;padding:4px 8px;font-size:12px" onclick="pgAdd(' + i + ')">Ajouter les ' + r + ' restantes</button>' : '') + '</div>'; }).join('') +
+    '<p class="lg" style="margin:6px 0 0">' + (PG.ok ? 'Tout est compté : vous pouvez enregistrer.' : 'Il reste ' + (PG.total - PG.counted) + ' référence(s) à compter. Si un produit n’existe plus, mettez un réel à 0. Vous pouvez aussi mettre en pause et reprendre plus tard.') + '</p></div>';
+}
+function pgAdd(i) {
+  var f = PG.fam[i]; if (!f) return;
+  var have = {}; L.forEach(function (l) { have[l.c[0]] = 1; });
+  var add = pgBase().filter(function (c) { return c[2] === f[0] && !have[c[0]]; });
+  if (L.length + add.length > D.max) { $('msg').innerHTML = '<div class="msg">Limite de ' + D.max + ' références atteinte.</div>'; return; }
+  add.forEach(function (c) { L.push({c: c, theo: '', reel: ''}); });
+  if (DRM === 'tabac') render(); else { bsRender(); bsRes(); }
+}
+function pgZero(i) { L[i].reel = '0'; if (String(L[i].theo) === '') L[i].theo = '0'; if (DRM === 'tabac') render(); else { bsRender(); } }
+function drSoon() { clearTimeout(DRT); DRT = setTimeout(function () { drPush(); }, 6000); }
+function drPush(cb) {
+  clearTimeout(DRT);
+  var d = drGet(); if (!d || !B || !B.user) { if (cb) cb(); return; }
+  google.script.run.withSuccessHandler(function () { if (cb) cb(); }).withFailureHandler(function (e) { if (cb) cb(e || {message: 'serveur injoignable'}); })
+    .pauseSauver({employe: B.user.nom, pin: B.user.pin, kind: d.kind, etat: JSON.stringify(d), prog: JSON.stringify(d.prog || null), resume: drDesc(d).replace(/ · dernière saisie.*$/, '')});
+}
+function pauseNow() {
+  if (!B || !B.user) return;
+  if (!L.length && !(DRM === 'ctrl' && STK.done.length)) { go('home'); return; }
+  drSave(true);
+  var b = $('pause'); if (b) { b.disabled = true; b.textContent = 'Enregistrement…'; }
+  drPush(function (err) {
+    if (err) { if (b) { b.disabled = false; b.textContent = 'Mettre en pause · reprendre plus tard'; } $('msg').innerHTML = '<div class="msg" style="background:#f8d7da">Pause gardée sur ce téléphone, mais pas encore sur le serveur (' + esc(err.message || '') + '). Réessayez.</div>'; return; }
+    PAUSEMSG = true; DRRES = null; go('home');
+  });
+}
+function pauseGer(a) {
+  if (!a || !a.length) return '';
+  return '<div class="line"><b>Contrôles en pause</b>' + a.map(function (p) {
+    var pr = {}; try { pr = JSON.parse(p.prog || '{}') || {}; } catch (e) {}
+    var dt = new Date(p.ts), pc = pr.total ? Math.round(pr.counted / pr.total * 100) + ' %' : '';
+    return '<p class="lg"><b>' + esc(p.emp) + '</b> · ' + esc(p.resume || '') + (pc ? ' · ' + pc : '') + ' · ' + dt.toLocaleDateString('fr-FR') + ' à ' + dt.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}) +
+      (pr.fam ? '<br><small>' + pr.fam.map(function (f) { return esc(f[0]) + ' ' + f[1] + '/' + f[2]; }).join(' · ') + '</small>' : '') + '</p>';
+  }).join('') + '<p class="lg">En pause : rien à valider tant que le contrôle n’est pas terminé et envoyé.</p></div>';
+}
+function pauseSync() {
+  if (!B || !B.user) return;
+  google.script.run.withSuccessHandler(function (r) {
+    var m = r && r.mine;
+    if (m) {
+      var loc = null; try { loc = JSON.parse(localStorage.getItem(DRK) || 'null'); } catch (e) {}
+      if (!loc || loc.emp !== B.user.nom || loc.ts < m.ts) { try { var d = JSON.parse(m.etat); d.ts = Date.now(); d.emp = B.user.nom; localStorage.setItem(DRK, JSON.stringify(d)); } catch (e) {} }
+    }
+    var el = $('hm_pause'); if (el) el.innerHTML = drBanner() + pauseGer(r && r.autres);
+  }).withFailureHandler(function () {}).pauseLire({employe: B.user.nom, pin: B.user.pin});
+}
+document.addEventListener('visibilitychange', function () { if (document.hidden && DRM && B && B.user) { drSave(); drPush(); } });
 // ---------- Brouillon de la clôture / du contrôle de caisse (gardé sur l'appareil, 36 h)
 var CLK = 'foirail_brouillon_cloture_v1';
 function clDrGet() { try { var d = JSON.parse(localStorage.getItem(CLK) || 'null'); if (d && B && B.user && d.emp === B.user.nom && Date.now() - d.ts < 129600000) return d; } catch (e) {} return null; }
@@ -502,12 +567,13 @@ function drSave(force) {
     if ($('typ')) { d.typ = $('typ').value; d.cre = $('cre').value; d.eff = $('eff').value; }
     if (DRM === 'ctrl') { d.done = STK.done; d.sel = STK.sel; d.meta = STK.meta; d.cur = DRF && STK.cur ? STK.cur.id : ''; d.curNom = DRF && STK.cur ? STK.cur.nom : ''; d.queue = STK.queue.map(function (g) { return g.id; }); }
     if (!d.L.length && !(d.done && d.done.length)) { drClear(); return; }
-    drPut(d);
+    d.prog = PGX; drPut(d);
   } catch (e) {}
 }
 function drDesc(d) {
   var n = (d.L || []).length, nd = (d.done || []).length, dt = new Date(d.ts), t = dt.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
   var x = d.kind === 'tabac' ? 'Contrôle tabac · ' + n + ' référence(s) saisie(s)' : 'Contrôle de stock' + (d.cur ? ' · ' + esc(d.curNom) + ' · ' + n + ' référence(s) en cours' : '') + (nd ? ' · ' + nd + ' famille(s) déjà enregistrée(s)' : '');
+  if (d.prog && d.prog.total) x += ' · ' + d.prog.counted + ' / ' + d.prog.total + ' comptées';
   return x + ' · dernière saisie à ' + t;
 }
 function drBanner() {
@@ -647,10 +713,10 @@ function boissonsInit() {
   var g = STK.cur, m = STK.meta || {}, pos = STK.done.length + 1, tot = STK.done.length + STK.queue.length + 1;
   var h = '<div class="sx" id="lv"></div><p class="lg">Employé : <b>' + esc(B.user.aff) + '</b> · Famille <b>' + esc(g.nom) + '</b> (' + pos + ' sur ' + tot + ')</p>';
   h += '<div class="row"><select id="typ">' + opts(B.types, 'Type de contrôle') + '</select></div><div class="row"><select id="cre">' + opts(B.creneaux, 'Créneau horaire') + '</select><select id="eff">' + opts(B.effectifs, 'Seul ou à deux ?') + '</select></div>';
-  h += offPanelHtml(); h += '<h2>1. Ajouter une référence en écart</h2><div class="row"><select id="fam">' + opts(uniq(BS.map(function (c) { return c[2]; })), 'Toutes les sous-familles') + '</select></div>';
+  h += offPanelHtml(); h += '<div id="pgp"></div><h2>1. Ajouter une référence</h2><div class="row"><select id="fam">' + opts(uniq(BS.map(function (c) { return c[2]; })), 'Toutes les sous-familles') + '</select></div>';
   h += '<input id="q" placeholder="Rechercher un produit (2 lettres minimum)" style="margin-top:6px"><div class="res" id="res"></div>';
-  h += '<h2>2. Quantités <span id="cnt"></span></h2><p class="lg">Inutile de tout contrôler : une ligne laissée vide est ignorée à l’enregistrement.</p><div id="lines"></div>';
-  h += '<h2>3. Impact de l’écart</h2><p class="lg">' + legende() + ' Valeur au prix d’achat HT.</p><div id="recap"></div><div id="msg"></div><button id="save" disabled>Enregistrer cette famille</button>';
+  h += '<h2>2. Quantités <span id="cnt"></span></h2><p class="lg">Chaque référence en stock doit être comptée, avec un réel à 0 si le produit n’existe plus. Vous pouvez mettre en pause et reprendre plus tard : la validation n’a lieu qu’à la fin du contrôle complet.</p><div id="lines"></div>';
+  h += '<h2>3. Impact de l’écart</h2><p class="lg">' + legende() + ' Valeur au prix d’achat HT.</p><div id="recap"></div><div id="msg"></div><button id="save" disabled>Enregistrer cette famille</button><button id="pause" class="bs2" onclick="pauseNow()">Mettre en pause · reprendre plus tard</button>';
   $('view').innerHTML = h;
   if (m.typ) $('typ').value = m.typ; if (m.cre) $('cre').value = m.cre; if (m.eff) $('eff').value = m.eff;
   $('fam').onchange = function () { BSF = this.value; bsRes(); };
@@ -678,7 +744,7 @@ function bsUpd(i, k, v) { L[i][k] = v; bsCalc(); }
 function bsVal(l) { var t = parseFloat(String(l.theo).replace(',', '.')), r = parseFloat(String(l.reel).replace(',', '.')); if (isNaN(t) || isNaN(r) || t < 0 || r < 0) return null; var of = (STK.cur && STK.cur.id === 'fdj' && OFF.actifs.indexOf(l.c[1]) >= 0) ? (parseFloat(String(l.of).replace(',', '.')) || 0) : 0; if (of < 0) return null; var e = Math.round((r + of - t) * 100) / 100; return {t: t, r: r, e: e, of: of, i: Math.round(e * l.c[4] * 100) / 100}; }
 function bsRender() {
   $('lines').innerHTML = L.map(function (l, i) {
-    return '<div class="line"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(l.c[1]) + '</b><button class="x" onclick="bsDel(' + i + ')">Retirer</button></div><small>' + esc(l.c[2]) + ' · en ' + esc(l.c[3]) + ' · valeur ' + eur(l.c[4]) + '</small>' +
+    return '<div class="line"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(l.c[1]) + '</b><button class="x" onclick="pgZero(' + i + ')">Réel = 0</button> <button class="x" onclick="bsDel(' + i + ')">Retirer</button></div><small>' + esc(l.c[2]) + ' · en ' + esc(l.c[3]) + ' · valeur ' + eur(l.c[4]) + '</small>' +
       '<div class="in"><label>Théorique (Strator)<input type="number" inputmode="decimal" min="0" step="any" value="' + esc(l.theo) + '" oninput="bsUpd(' + i + ',\'theo\',this.value)"></label><label>Réel (comptage)<input type="number" inputmode="decimal" min="0" step="any" value="' + esc(l.reel) + '" oninput="bsUpd(' + i + ',\'reel\',this.value)"></label>' + offIn(l, i) + '<div style="flex:1;font-size:13px">Écart<br><span id="e' + i + '">–</span></div></div></div>';
   }).join('');
   bsCalc();
@@ -697,7 +763,7 @@ function bsCalc() {
   if ($('lv')) $('lv').innerHTML = stkIc((STK.cur ? esc(STK.cur.nom) : '') + ' · impact en direct', tot, q.t1, q.t2, nb + (nb > 1 ? ' références chiffrées' : ' référence chiffrée') + ' · orange à partir de ' + q.t1 + ' €');
   $('cnt').textContent = '(' + L.length + ' / ' + D.max + ')';
   $('recap').innerHTML = nb ? '<div class="tot st-' + st(tot, q.t1, q.t2)[0] + '">Impact final : ' + eur(tot) + ' · ' + st(tot, q.t1, q.t2)[1] + '</div><table><tr><th>Sous-famille</th><th>Réf.</th><th>Écart</th><th>Impact</th></tr>' + Object.keys(G).sort().map(function (k) { return '<tr><td>' + esc(k) + '</td><td>' + G[k].n + '</td><td class="' + cls(G[k].e) + '">' + Math.round(G[k].e * 100) / 100 + '</td><td class="' + cls(G[k].i) + '">' + eur(G[k].i) + '</td></tr>'; }).join('') + '</table>' : '<p style="color:#666;font-size:13px">Le récapitulatif apparaît dès que les quantités sont saisies.</p>';
-  window.okSave = nb > 0; check();
+  pgDraw(); window.okSave = nb > 0 && PG.ok; check();
 }
 function bsSave() {
   var b = $('save'), g = STK.cur; b.disabled = true; b.textContent = 'Enregistrement…';
@@ -1710,9 +1776,10 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '1.9';
+var APP_VERSION = '2.0';
 var APP_DATE = '28 novembre 2026';
 var APP_NOTES = [
+  {v: '2.0', d: '28 novembre 2026', t: ['Contrôles de stock (tabac et toutes les familles) : il faut compter toutes les références en stock (réel à 0 si le produit n’existe plus). Avancement par famille, bouton « Ajouter les restantes », et « Mettre en pause » : on reprend plus tard, sur n’importe quel téléphone, sans validation. Les gérants voient les contrôles en pause et leur avancement.']},
   {v: '1.9', d: '28 novembre 2026', t: ['Contrôle de caisse et clôture : les saisies et les photos lues sont gardées sur le téléphone. Si l’écran se met en veille ou si l’appli se recharge, on retrouve son contrôle (« Continuer » ou « Repartir de zéro »), comme au contrôle de stock.']},
   {v: '1.8', d: '23 novembre 2026', t: ['Contrôle boissons : les boissons vendues au même prix en caisse (à emporter 2,20 €, Coca-Cola PET, PET à 3 €, énergisantes, Schweppes, Pago) se comptent en une seule ligne.', 'FDJ : option « jeux offerts » activable par les gérants jeu par jeu ; les tickets offerts ne comptent plus comme un écart.', 'Contrôle de jeux : le contrôle de Marc du 20/11 est remplacé par celui de Wendy.']},
   {v: '1.7', d: '21 novembre 2026', t: ['Retour au menu principal disponible dans tous les modules. Reporting, planning : « À jour » seulement si le contrôle est fait ET validé dans Strator ; sinon « À valider » ou « À faire » avec la date prévue.', 'Rapports de contrôle : même mise en page que les rapports de clôture. Contrôles de la période de test (avant le 17/11, sauf le 10/11) : grisés dans les calendriers, gardés en archive, ignorés pour les dates.', 'Gérants : la bannière « à vérifier » affiche des bulles avec le montant total et par famille.', 'Gérants : nouvelle tuile Reporting (semaine, semaine dernière, mois) avec impacts, caisse, retards et conseils. Un récap est envoyé par e-mail chaque lundi à midi.', 'Un contrôle en retard affiche « En retard de 2 j » avec une couleur de plus en plus vive.', 'Gérants : planning des contrôles en calendrier (prévu, fait, en retard).', 'Le contrôle tabac est maintenant dans le bloc « Contrôle de stock », avec sa date de dernier et de prochain contrôle.', 'Nouveau : « Mes contrôles ». Chaque contrôle fait et validé est retrouvable par date, avec un code couleur par type et le rapport PDF en un clic.', 'Les gérants voient tous les contrôles (ou seulement les leurs) et la date du dernier contrôle de chaque type.', 'Un contrôle fait sans l’application peut être déclaré (qui, quand, pourquoi) : il apparaît dans l’historique et les gérants reçoivent un rapport.', 'En cas d’erreur, on peut déclarer une correction sur n’importe quel contrôle : elle est tracée à côté et les gérants sont prévenus.', 'Choix des familles : date du dernier contrôle et date théorique du prochain (lundi et vendredi FDJ, mercredi soft, mardi CBD/confiserie/fumeurs et jeudi vape tous les 15 jours), recalculée selon ce qui a été fait.']},
