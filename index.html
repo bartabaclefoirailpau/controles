@@ -540,7 +540,8 @@ document.addEventListener('visibilitychange', function () { if (document.hidden 
 var PR = null, PRCOM = 0.14;
 function prIso(d) { return d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate(); }
 function prJourSem(iso) { var j = new Date(iso + 'T12:00:00').getDay(); return j === 0 ? 7 : j; }
-function prAttendus(iso) { return PR.titres.filter(function (t) { return t.jours.indexOf(prJourSem(iso)) >= 0; }); }
+function prAttendus(iso) { return PR.titres.filter(function (t) { return !t.opt && t.jours.indexOf(prJourSem(iso)) >= 0; }); }
+function prOptionnels() { return PR.titres.filter(function (t) { return t.opt; }); }
 function prEur(x) { return (Math.round(x * 100) / 100).toFixed(2).replace('.', ',') + ' €'; }
 function presseStart() {
   ldRun('Chargement des invendus…', ['Demande envoyée', 'Lecture des titres']);
@@ -620,29 +621,34 @@ function prDay() {
   if (!PR.jour) { e.innerHTML = ''; return; }
   var iso = PR.jour, att = prAttendus(iso), d = PR.data[iso] || {}, jl = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][prJourSem(iso)];
   var h = '<div class="line"><b>' + jl + ' ' + esc(iso.slice(8, 10) + '/' + iso.slice(5, 7)) + '</b>';
-  if (!att.length) h += '<p class="lg">Aucun titre prévu ce jour-là.</p>';
+  if (!att.length && !prOptionnels().length) h += '<p class="lg">Aucun titre prévu ce jour-là.</p>';
   att.forEach(function (t, i) {
     var x = d[t.t];
     h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0"><span><b>' + esc(t.t) + '</b><br><small class="mu">' + (t.prix ? prEur(t.prix) + ' l’exemplaire' : '') + (x ? ' · saisi par ' + esc(x.emp) : '') + '</small></span>' +
       '<label style="margin:0;font-size:13px;text-align:center">Invendus<input class="pr_i" data-t="' + esc(t.t) + '" type="number" inputmode="numeric" min="0" step="1" style="width:84px" value="' + (x ? x.i : '') + '" oninput="prCheck()"></label></div>';
   });
-  h += '<div id="pr_tot" class="lg"></div><div id="pr_msg"></div>' + (att.length ? '<button id="pr_save" disabled onclick="prSave()">Enregistrer les invendus du ' + esc(iso.slice(8, 10) + '/' + iso.slice(5, 7)) + '</button>' : '') + '</div>';
+  var op = prOptionnels();
+  if (op.length) {
+    var ouvert = op.some(function (t) { return d[t.t]; });
+    h += '<details style="margin-top:10px"' + (ouvert ? ' open' : '') + '><summary>Autres titres (si livrés ce jour-là)</summary>' + op.map(function (t) { var x = d[t.t]; return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0"><span><b>' + esc(t.t) + '</b><br><small class="mu">' + (t.prix ? prEur(t.prix) + ' l’exemplaire' : '') + (x ? ' · saisi par ' + esc(x.emp) : '') + '</small></span><label style="margin:0;font-size:13px;text-align:center">Invendus<input class="pr_i" data-opt="1" data-t="' + esc(t.t) + '" type="number" inputmode="numeric" min="0" step="1" style="width:84px" value="' + (x ? x.i : '') + '" oninput="prCheck()"></label></div>'; }).join('') + '<p class="lg">Laissez vide si ce titre n’a pas été livré.</p></details>';
+  }
+  h += '<div id="pr_tot" class="lg"></div><div id="pr_msg"></div>' + (att.length || op.length ? '<button id="pr_save" disabled onclick="prSave()">Enregistrer les invendus du ' + esc(iso.slice(8, 10) + '/' + iso.slice(5, 7)) + '</button>' : '') + '</div>';
   e.innerHTML = h; prCheck();
 }
 function prCheck() {
   var inputs = document.querySelectorAll('.pr_i'), ok = true, any = false, brut = 0, err = '';
   inputs.forEach(function (el) {
-    var v = el.value; if (v === '') { ok = false; return; }
+    var v = el.value; if (v === '') { if (!el.getAttribute('data-opt')) ok = false; return; }
     var n = Number(v); if (!(n >= 0) || Math.round(n) !== n || n > 999) { ok = false; err = 'Nombres entiers uniquement.'; return; }
     any = true; var t = PR.titres.filter(function (x) { return x.t === el.getAttribute('data-t'); })[0]; if (t && t.prix) brut += n * t.prix;
   });
   var tot = $('pr_tot'); if (tot) tot.innerHTML = any && brut ? 'Valeur des invendus : <b>' + prEur(brut) + '</b> · crédit attendu net de commission (' + Math.round(PRCOM * 100) + ' %) : <b>' + prEur(brut * (1 - PRCOM)) + '</b>' : 'Mettez 0 si tout a été vendu.';
   var m = $('pr_msg'); if (m) m.innerHTML = err ? '<div class="msg">' + esc(err) + '</div>' : '';
-  var b = $('pr_save'); if (b) b.disabled = !ok || !!err || !inputs.length;
+  var b = $('pr_save'); if (b) b.disabled = !ok || !!err || !any;
 }
 function prSave() {
   var b = $('pr_save'); b.disabled = true; b.textContent = 'Enregistrement…';
-  var lignes = []; document.querySelectorAll('.pr_i').forEach(function (el) { lignes.push({titre: el.getAttribute('data-t'), invendus: Number(el.value)}); });
+  var lignes = []; document.querySelectorAll('.pr_i').forEach(function (el) { if (el.value === '' && el.getAttribute('data-opt')) return; lignes.push({titre: el.getAttribute('data-t'), invendus: Number(el.value)}); });
   google.script.run.withSuccessHandler(function () {
     prCharge(function () { PR.msg = '<div class="msg" style="background:#d4edda">Invendus enregistrés pour le ' + esc(PR.jour.slice(8, 10) + '/' + PR.jour.slice(5, 7)) + '.</div>'; PR.jour = ''; presseView(); window.scrollTo(0, 0); });
   }).withFailureHandler(function (e) { b.disabled = false; b.textContent = 'Enregistrer les invendus'; $('pr_msg').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; })
@@ -1942,9 +1948,10 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '2.4';
+var APP_VERSION = '2.5';
 var APP_DATE = '28 novembre 2026';
 var APP_NOTES = [
+  {v: '2.5', d: '29 novembre 2026', t: ['Invendus presse : ajout de Raffut (9,90 €) et SO Jeux (3,50 €) dans « Autres titres », à remplir seulement les jours où ils sont livrés (jamais signalés en rouge).']},
   {v: '2.4', d: '29 novembre 2026', t: ['Invendus presse : calendrier du mois, on touche le jour et on déclare les invendus de chaque titre (prix semaine, samedi et dimanche). Les jours non déclarés apparaissent en rouge. Les gérants voient la valeur du mois et le crédit attendu de Pyrénées Presse.']},
   {v: '2.3', d: '28 novembre 2026', t: ['Nouveau : « Invendus presse » (Pyrénées Presse). Pour chaque titre : exemplaires reçus et invendus, par date de parution. Les gérants voient le total et le taux d’invendus sur 28 jours pour le comparer à l’avoir du distributeur.']},
   {v: '2.2', d: '28 novembre 2026', t: ['Mes contrôles : la couverture (références comptées / total, en %) s’affiche aussi pour les contrôles de stock par famille (FDJ, boissons, vape, CBD, fumeurs, confiserie).']},
