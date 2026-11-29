@@ -567,10 +567,9 @@ function metroView() {
   if (ab.length) h += '<button id="mt_ach" onclick="mtAcheter(false)">Marquer comme acheté</button><button class="bs2" onclick="mtAcheter(true)">Retirer de la liste</button><p class="lg">Cochez ce que vous avez pris, puis « Marquer comme acheté ».</p>';
   h += '</div>';
   var cats = ['Alimentaire', 'Non alimentaire'];
-  h += '<h2>Ajouter à la liste</h2><div class="line"><label>Article</label><select id="mt_art" onchange="mtAutre()">' + cats.map(function (c) { return '<optgroup label="' + c + ' (pro)">' + MT.articles.filter(function (a) { return a.c === c; }).map(function (a) { return '<option>' + esc(a.a) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '<option value="__autre">Autre article…</option></select>' +
-    '<input id="mt_autre" placeholder="Nom de l’article" maxlength="60" style="display:none">' +
-    '<label>Quantité</label><input id="mt_q" type="number" inputmode="numeric" min="1" max="99" value="1"><label>Précision (facultatif)</label><input id="mt_note" maxlength="80" placeholder="ex. grand format, marque…">' +
-    '<button onclick="mtAjout()">Ajouter à la liste</button></div>';
+  var dej = {}; ab.forEach(function (x) { dej[x.a.toLowerCase()] = x.q; });
+  h += '<h2>Ajouter en un clic</h2>' + cats.map(function (c) { return '<div class="line"><b>' + (c === 'Alimentaire' ? '🥐 Alimentaire pro' : '🧴 Non alimentaire') + '</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">' + MT.articles.filter(function (a) { return a.c === c; }).map(function (a) { var n = dej[a.a.toLowerCase()]; return '<button class="bs2" style="width:auto;margin:0;padding:10px 14px;border-radius:20px;' + (n ? 'background:#8B6340;color:#fff' : '') + '" onclick="mtChip(this)" data-a="' + esc(a.a) + '">' + esc(a.a) + (n ? ' · ' + n : ' +') + '</button>'; }).join('') + '</div></div>'; }).join('') +
+    '<div class="line"><b>Autre article</b><div style="display:flex;gap:8px;margin-top:8px"><input id="mt_autre" placeholder="Nom de l’article" maxlength="60"><button style="width:auto;margin:0" onclick="mtAjout()">Ajouter</button></div></div>';
   if (ok.length) h += '<h2>Achetés récemment</h2><div class="line">' + ok.map(function (x) { return '<div class="li2"><span>' + esc(x.a) + ' × ' + x.q + '</span><small class="mu">' + esc(x.ach) + ' · ' + mtFr(x.achLe) + '</small></div>'; }).join('') + '</div>';
   var mn = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][Number(MT.mois.slice(5, 7))] + ' ' + MT.mois.slice(0, 4);
   var tot = 0; MT.achats.forEach(function (a) { if (a.m) tot += a.m; });
@@ -589,10 +588,11 @@ function mtRun(fn, args, okMsg) {
   google.script.run.withSuccessHandler(function () { mtCharge(function () { mtMsg(okMsg, true); metroView(); }); })
     .withFailureHandler(function (e) { mtMsg(e.message); metroView(); })[fn](args);
 }
+function mtChip(b) { mtRun('metroDemander', {article: b.getAttribute('data-a'), q: 1, note: ''}, b.getAttribute('data-a') + ' ajouté.'); }
 function mtAjout() {
-  var a = $('mt_art').value === '__autre' ? $('mt_autre').value.trim() : $('mt_art').value;
+  var a = $('mt_autre').value.trim();
   if (!a) { alert('Indiquez le nom de l’article.'); return; }
-  mtRun('metroDemander', {article: a, q: Number($('mt_q').value) || 1, note: $('mt_note').value}, a + ' ajouté à la liste.');
+  mtRun('metroDemander', {article: a, q: 1, note: ''}, a + ' ajouté à la liste.');
 }
 function mtAcheter(retirer) {
   var items = MT.liste.filter(function (x) { return MT.sel[x.id]; }).map(function (x) { return {id: x.id, a: x.a}; });
@@ -2016,9 +2016,10 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '2.6';
+var APP_VERSION = '2.7';
 var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '2.7', d: '30 novembre 2026', t: ['Achats Metro : les articles s’ajoutent d’un seul appui (boutons), rangés en alimentaire pro et non alimentaire.']},
   {v: '2.6', d: '30 novembre 2026', t: ['Nouveau : « Achats Metro ». Liste de courses partagée (on ajoute, on coche ce qui est acheté) et saisie des achats pro du mois, pour éviter les messages dans le groupe.']},
   {v: '2.5', d: '29 novembre 2026', t: ['Invendus presse : ajout de Raffut (9,90 €) et SO Jeux (3,50 €) dans « Autres titres », à remplir seulement les jours où ils sont livrés (jamais signalés en rouge).']},
   {v: '2.4', d: '29 novembre 2026', t: ['Invendus presse : calendrier du mois, on touche le jour et on déclare les invendus de chaque titre (prix semaine, samedi et dimanche). Les jours non déclarés apparaissent en rouge. Les gérants voient la valeur du mois et le crédit attendu de Pyrénées Presse.']},
