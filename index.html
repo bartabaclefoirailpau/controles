@@ -548,7 +548,7 @@ function mtCharge(cb) {
 }
 function metroStart() {
   ldRun('Chargement de la liste Metro…', ['Demande envoyée', 'Lecture de la liste']);
-  MT = {articles: [], liste: [], achats: [], gerant: false, mois: dpMoisNow(), sel: {}, msg: ''};
+  MT = {articles: [], liste: [], achats: [], gerant: false, mois: dpMoisNow(), sel: {}, msg: '', ask: ''};
   mtCharge(function () { ldDone(metroView); });
 }
 function mtFr(t) { return t ? t.slice(8, 10) + '/' + t.slice(5, 7) + (t.length > 10 ? ' ' + t.slice(11, 16) : '') : ''; }
@@ -562,15 +562,16 @@ function metroView() {
   h += '<h2>À acheter chez Metro</h2><div class="line">';
   if (!ab.length) h += '<p class="lg">Rien à acheter pour l’instant.</p>';
   ab.forEach(function (x) {
-    h += '<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0"><input type="checkbox" style="width:22px;height:22px;margin-top:2px" onchange="mtSel(' + x.id + ',this.checked)"' + (MT.sel[x.id] ? ' checked' : '') + '><span><b>' + esc(x.a) + '</b> × ' + x.q + (x.n ? '<br><small class="mu">' + esc(x.n) + '</small>' : '') + '<br><small class="mu">demandé par ' + esc(x.par) + ' · ' + mtFr(x.le) + '</small></span></label>';
+    h += '<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0"><input type="checkbox" style="width:22px;height:22px;margin-top:2px" onchange="mtSel(' + x.id + ',this.checked)"' + (MT.sel[x.id] ? ' checked' : '') + '><span><b>' + esc(x.a) + '</b>' + (x.n ? '<br><small class="mu">' + esc(x.n) + '</small>' : '') + '<br><small class="mu">demandé par ' + esc(x.par) + ' · ' + mtFr(x.le) + '</small><br>' + (x.reste != null ? '<span style="color:#8B6340"><b>Reste chez nous : ' + x.reste + '</b></span>' : '') + '<br>' + (x.q ? '<b>À prendre : ' + x.q + '</b>' : '<small class="mu">Quantité à décider par un gérant</small>') + (MT.gerant ? '<span style="display:flex;gap:8px;align-items:center;margin-top:6px" onclick="event.preventDefault()"><input class="mt_dq" data-id="' + x.id + '" data-a="' + esc(x.a) + '" type="number" inputmode="numeric" min="0" max="99" placeholder="à prendre" value="' + (x.q || '') + '" style="width:110px"><small class="mu">0 = ne pas prendre</small></span>' : '') + '</span></label>';
   });
+  if (ab.length && MT.gerant) h += '<button onclick="mtDecider()">Valider les quantités à prendre</button>';
   if (ab.length) h += '<button id="mt_ach" onclick="mtAcheter(false)">Marquer comme acheté</button><button class="bs2" onclick="mtAcheter(true)">Retirer de la liste</button><p class="lg">Cochez ce que vous avez pris, puis « Marquer comme acheté ».</p>';
   h += '</div>';
   var cats = ['Alimentaire', 'Non alimentaire'];
-  var dej = {}; ab.forEach(function (x) { dej[x.a.toLowerCase()] = x.q; });
-  h += '<h2>Ajouter en un clic</h2>' + cats.map(function (c) { return '<div class="line"><b>' + (c === 'Alimentaire' ? '🥐 Alimentaire pro' : '🧴 Non alimentaire') + '</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">' + MT.articles.filter(function (a) { return a.c === c; }).map(function (a) { var n = dej[a.a.toLowerCase()]; return '<button class="bs2" style="width:auto;margin:0;padding:10px 14px;border-radius:20px;' + (n ? 'background:#8B6340;color:#fff' : '') + '" onclick="mtChip(this)" data-a="' + esc(a.a) + '">' + esc(a.a) + (n ? ' · ' + n : ' +') + '</button>'; }).join('') + '</div></div>'; }).join('') +
-    '<div class="line"><b>Autre article</b><div style="display:flex;gap:8px;margin-top:8px"><input id="mt_autre" placeholder="Nom de l’article" maxlength="60"><button style="width:auto;margin:0" onclick="mtAjout()">Ajouter</button></div></div>';
-  if (ok.length) h += '<h2>Achetés récemment</h2><div class="line">' + ok.map(function (x) { return '<div class="li2"><span>' + esc(x.a) + ' × ' + x.q + '</span><small class="mu">' + esc(x.ach) + ' · ' + mtFr(x.achLe) + '</small></div>'; }).join('') + '</div>';
+  var dej = {}; ab.forEach(function (x) { dej[x.a.toLowerCase()] = x.reste == null ? 0 : x.reste; });
+  h += '<h2>Signaler un manque</h2>' + (MT.ask ? '<div class="line" style="border-color:#8B6340"><b>' + esc(MT.ask) + '</b><br><label>Combien en reste-t-il chez nous ?</label><input id="mt_reste" type="number" inputmode="numeric" min="0" max="999" placeholder="0 s’il n’y en a plus"><label>Précision (facultatif)</label><input id="mt_note" maxlength="80" placeholder="ex. grand format, marque…"><button onclick="mtEnvoyer()">Envoyer la demande</button><button class="bs2" onclick="MT.ask=\'\';metroView()">Annuler</button><p class="lg">Un gérant décidera ensuite la quantité à acheter.</p></div>' : '<p class="lg">Touchez l’article qui manque, puis indiquez combien il en reste.</p>') + cats.map(function (c) { return '<div class="line"><b>' + (c === 'Alimentaire' ? '🥐 Alimentaire pro' : '🧴 Non alimentaire') + '</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">' + MT.articles.filter(function (a) { return a.c === c; }).map(function (a) { var n = dej[a.a.toLowerCase()], dm = n !== undefined; return '<button class="bs2" style="width:auto;margin:0;padding:10px 14px;border-radius:20px;' + (dm ? 'background:#8B6340;color:#fff' : '') + '" onclick="mtChip(this)" data-a="' + esc(a.a) + '">' + esc(a.a) + (dm ? ' · reste ' + n : ' +') + '</button>'; }).join('') + '</div></div>'; }).join('') +
+    '<div class="line"><b>Autre article</b><div style="display:flex;gap:8px;margin-top:8px"><input id="mt_autre" placeholder="Nom de l’article" maxlength="60"><button style="width:auto;margin:0" onclick="mtAjout()">Suivant</button></div></div>';
+  if (ok.length) h += '<h2>Achetés récemment</h2><div class="line">' + ok.map(function (x) { return '<div class="li2"><span>' + esc(x.a) + (x.q ? ' × ' + x.q : '') + '</span><small class="mu">' + esc(x.ach) + ' · ' + mtFr(x.achLe) + '</small></div>'; }).join('') + '</div>';
   var mn = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][Number(MT.mois.slice(5, 7))] + ' ' + MT.mois.slice(0, 4);
   var tot = 0; MT.achats.forEach(function (a) { if (a.m) tot += a.m; });
   h += '<h2>Achats Metro pro</h2><div class="line"><b>J’ai fait les courses</b><p class="lg">Saisissez seulement les achats pour le bar (pas vos courses perso). Montant TTC du ticket pro.</p>' +
@@ -588,11 +589,17 @@ function mtRun(fn, args, okMsg) {
   google.script.run.withSuccessHandler(function () { mtCharge(function () { mtMsg(okMsg, true); metroView(); }); })
     .withFailureHandler(function (e) { mtMsg(e.message); metroView(); })[fn](args);
 }
-function mtChip(b) { mtRun('metroDemander', {article: b.getAttribute('data-a'), q: 1, note: ''}, b.getAttribute('data-a') + ' ajouté.'); }
-function mtAjout() {
-  var a = $('mt_autre').value.trim();
-  if (!a) { alert('Indiquez le nom de l’article.'); return; }
-  mtRun('metroDemander', {article: a, q: 1, note: ''}, a + ' ajouté à la liste.');
+function mtChip(b) { MT.ask = b.getAttribute('data-a'); metroView(); var e = $('mt_reste'); if (e) { e.scrollIntoView({block: 'center'}); e.focus(); } }
+function mtAjout() { var a = $('mt_autre').value.trim(); if (!a) { alert('Indiquez le nom de l’article.'); return; } MT.ask = a; metroView(); var e = $('mt_reste'); if (e) e.focus(); }
+function mtEnvoyer() {
+  var v = $('mt_reste').value; if (v === '') { alert('Indiquez combien il en reste (0 s’il n’y en a plus).'); return; }
+  var a = MT.ask; MT.ask = '';
+  mtRun('metroDemander', {article: a, reste: Number(v), note: $('mt_note').value}, a + ' : demande envoyée aux gérants.');
+}
+function mtDecider() {
+  var items = []; document.querySelectorAll('.mt_dq').forEach(function (e) { if (e.value !== '') items.push({id: Number(e.getAttribute('data-id')), a: e.getAttribute('data-a'), q: Number(e.value)}); });
+  if (!items.length) { alert('Indiquez une quantité à prendre.'); return; }
+  mtRun('metroDecider', {items: items}, 'Quantités enregistrées.');
 }
 function mtAcheter(retirer) {
   var items = MT.liste.filter(function (x) { return MT.sel[x.id]; }).map(function (x) { return {id: x.id, a: x.a}; });
@@ -2016,9 +2023,10 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '2.7';
+var APP_VERSION = '2.8';
 var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '2.8', d: '30 novembre 2026', t: ['Achats Metro : celui qui signale un manque indique combien il en reste chez nous ; un gérant décide ensuite la quantité à acheter.']},
   {v: '2.7', d: '30 novembre 2026', t: ['Achats Metro : les articles s’ajoutent d’un seul appui (boutons), rangés en alimentaire pro et non alimentaire.']},
   {v: '2.6', d: '30 novembre 2026', t: ['Nouveau : « Achats Metro ». Liste de courses partagée (on ajoute, on coche ce qui est acheté) et saisie des achats pro du mois, pour éviter les messages dans le groupe.']},
   {v: '2.5', d: '29 novembre 2026', t: ['Invendus presse : ajout de Raffut (9,90 €) et SO Jeux (3,50 €) dans « Autres titres », à remplir seulement les jours où ils sont livrés (jamais signalés en rouge).']},
