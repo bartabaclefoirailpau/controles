@@ -175,6 +175,7 @@ function pgStart(id) {
 }
 function pgStop() { clearInterval(CL.pgt); CL.pg = null; }
 var INFO = {
+  metro: ['Achats Metro', 'Liste de courses partagée pour le bar (plus besoin de message dans le groupe) et achats pro du mois. Courses perso : ne pas saisir.'],
   presse: ['Invendus Pyrénées Presse', 'À déclarer chaque soir : touchez le jour dans le calendrier et indiquez le nombre d’invendus de chaque titre. Cela permet de vérifier l’avoir du distributeur.'],
   stock: ['Stock fin de mois', 'À faire le dernier jour du mois : fûts, CO2, café, sucres et déca. En cours : part restante du fût ou du paquet entamé (0,5 = moitié). Neuves : nombre d’unités neuves. Mettre 0 si rien.'],
   cloture: ['Contrôle de caisse', 'À faire à chaque changement d’équipe et à la clôture du soir. Suivez les étapes dans l’ordre : chaque étape compare les tickets entre eux. Si une ligne est rouge, relisez le ticket indiqué. Après la préparation, vous photographiez chaque document : l’application lit les chiffres toute seule. Une étape ne se débloque que si tous ses contrôles sont verts. Les rapports FDJ et Nickel cumulent la journée : l’application ajoute les clôtures déjà enregistrées aujourd’hui.'],
@@ -201,7 +202,7 @@ function go(v) {
   $('sub').textContent = i ? i[0] : 'Choisissez le contrôle à effectuer';
   $('info').style.display = i ? 'block' : 'none'; $('info').textContent = i ? i[1] : '';
   $('back').style.display = i && (v === 'stock' || v === 'tabac' || v === 'ctrl' || v === 'cloture') ? 'block' : 'none'; $('back2').style.display = i ? 'block' : 'none';
-  if (v === 'stock') stockView(); else if (v === 'tabac') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'rep') repStart(); else home();
+  if (v === 'stock') stockView(); else if (v === 'tabac') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'metro') metroStart(); else if (v === 'rep') repStart(); else home();
   window.scrollTo(0, 0);
 }
 
@@ -211,6 +212,7 @@ function home() {
   if (!x) t += '<button class="tile" onclick="go(\'stock\')"><b>Stock fin de mois</b><span>Fûts, café, sucres et déca : saisir les quantités du dernier jour du mois.</span></button>' +
     '<button class="tile" onclick="go(\'ctrl\')"><b>Contrôle de stock</b><span id="ct_sub">Tabac, boissons, vape, CBD, articles fumeurs, FDJ, confiserie : écarts entre Strator et le comptage, rapport et validation.</span></button>' +
     '<button class="tile" onclick="go(\'presse\')"><b>Invendus presse</b><span>Déclarer les invendus Pyrénées Presse : titres reçus et invendus du jour.</span></button>' +
+    '<button class="tile" onclick="go(\'metro\')"><b>Achats Metro</b><span>Liste de courses partagée (viennoiseries, oranges, gobelets…) et achats pro du mois.</span></button>' +
     '<button class="tile" onclick="go(\'hist\')"><b>Mes contrôles</b><span>Retrouver les contrôles faits et validés, par date et par type, avec leur rapport.</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'rep\')"><b>Reporting</b><span>Tous les chiffres et contrôles de la semaine ou du mois, retards, conseils : sans ouvrir le PC.</span></button>';
   if (gr) t += '<button class="tile" onclick="window.open(\'https://sites.google.com/view/simulateurfoirail\', \'_blank\', \'noopener\')"><b>Simulateur prix & marges</b><span>Simuler une hausse de prix ou une baisse d’achat, et voir quoi renégocier. Réservé à Nasim et Wuissem (connexion Google).</span></button>';
@@ -536,6 +538,72 @@ function pauseSync() {
 }
 document.addEventListener('visibilitychange', function () { if (document.hidden && DRM && B && B.user) { drSave(); drPush(); } });
 
+// ---------- Achats Metro : liste de courses partagée + achats pro (v2.6)
+var MT = null;
+function mtMsg(t, ok) { MT.msg = '<div class="msg" style="' + (ok ? 'background:#d4edda' : 'background:#f8d7da') + '">' + esc(t) + '</div>'; }
+function mtCharge(cb) {
+  google.script.run.withSuccessHandler(function (l) {
+    MT.articles = l.articles || []; MT.liste = l.liste || []; MT.achats = l.achats || []; MT.gerant = !!l.gerant; MT.sel = {}; cb();
+  }).withFailureHandler(function (e) { mtMsg(e.message); cb(); }).metroLire({employe: B.user.nom, pin: B.user.pin, mois: MT.mois});
+}
+function metroStart() {
+  ldRun('Chargement de la liste Metro…', ['Demande envoyée', 'Lecture de la liste']);
+  MT = {articles: [], liste: [], achats: [], gerant: false, mois: dpMoisNow(), sel: {}, msg: ''};
+  mtCharge(function () { ldDone(metroView); });
+}
+function mtFr(t) { return t ? t.slice(8, 10) + '/' + t.slice(5, 7) + (t.length > 10 ? ' ' + t.slice(11, 16) : '') : ''; }
+function mtNav(d) {
+  var y = Number(MT.mois.slice(0, 4)), m = Number(MT.mois.slice(5, 7)) + d; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
+  MT.mois = y + '-' + (m < 10 ? '0' : '') + m; mtCharge(metroView);
+}
+function metroView() {
+  var ab = MT.liste.filter(function (x) { return x.st === 'À acheter'; }), ok = MT.liste.filter(function (x) { return x.st === 'Acheté'; });
+  var h = (MT.msg || ''); MT.msg = '';
+  h += '<h2>À acheter chez Metro</h2><div class="line">';
+  if (!ab.length) h += '<p class="lg">Rien à acheter pour l’instant.</p>';
+  ab.forEach(function (x) {
+    h += '<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0"><input type="checkbox" style="width:22px;height:22px;margin-top:2px" onchange="mtSel(' + x.id + ',this.checked)"' + (MT.sel[x.id] ? ' checked' : '') + '><span><b>' + esc(x.a) + '</b> × ' + x.q + (x.n ? '<br><small class="mu">' + esc(x.n) + '</small>' : '') + '<br><small class="mu">demandé par ' + esc(x.par) + ' · ' + mtFr(x.le) + '</small></span></label>';
+  });
+  if (ab.length) h += '<button id="mt_ach" onclick="mtAcheter(false)">Marquer comme acheté</button><button class="bs2" onclick="mtAcheter(true)">Retirer de la liste</button><p class="lg">Cochez ce que vous avez pris, puis « Marquer comme acheté ».</p>';
+  h += '</div>';
+  var cats = ['Alimentaire', 'Non alimentaire'];
+  h += '<h2>Ajouter à la liste</h2><div class="line"><label>Article</label><select id="mt_art" onchange="mtAutre()">' + cats.map(function (c) { return '<optgroup label="' + c + ' (pro)">' + MT.articles.filter(function (a) { return a.c === c; }).map(function (a) { return '<option>' + esc(a.a) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '<option value="__autre">Autre article…</option></select>' +
+    '<input id="mt_autre" placeholder="Nom de l’article" maxlength="60" style="display:none">' +
+    '<label>Quantité</label><input id="mt_q" type="number" inputmode="numeric" min="1" max="99" value="1"><label>Précision (facultatif)</label><input id="mt_note" maxlength="80" placeholder="ex. grand format, marque…">' +
+    '<button onclick="mtAjout()">Ajouter à la liste</button></div>';
+  if (ok.length) h += '<h2>Achetés récemment</h2><div class="line">' + ok.map(function (x) { return '<div class="li2"><span>' + esc(x.a) + ' × ' + x.q + '</span><small class="mu">' + esc(x.ach) + ' · ' + mtFr(x.achLe) + '</small></div>'; }).join('') + '</div>';
+  var mn = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][Number(MT.mois.slice(5, 7))] + ' ' + MT.mois.slice(0, 4);
+  var tot = 0; MT.achats.forEach(function (a) { if (a.m) tot += a.m; });
+  h += '<h2>Achats Metro pro</h2><div class="line"><b>J’ai fait les courses</b><p class="lg">Saisissez seulement les achats pour le bar (pas vos courses perso). Montant TTC du ticket pro.</p>' +
+    '<label>Date</label><input id="mt_d" type="date" value="' + prIso(new Date()) + '"><label>Montant TTC (€)</label><input id="mt_m" type="number" inputmode="decimal" step="0.01" min="0"><label>Détail (facultatif)</label><input id="mt_n" maxlength="120" placeholder="ex. viennoiseries, oranges, gobelets">' +
+    '<button onclick="mtAchat()">Enregistrer l’achat</button></div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><button class="bs2" style="width:auto;margin:0" onclick="mtNav(-1)">◀</button><b>' + mn + '</b><button class="bs2" style="width:auto;margin:0" onclick="mtNav(1)">▶</button></div><div class="line">' +
+    (MT.achats.length ? MT.achats.slice().sort(function (a, b) { return a.d < b.d ? 1 : -1; }).map(function (a) { return '<div class="li2"><span>' + esc(a.d.slice(8, 10) + '/' + a.d.slice(5, 7)) + ' · ' + esc(a.emp) + (a.n ? '<small class="mu">' + esc(a.n) + '</small>' : '') + '</span><b>' + (a.m != null ? prEur(a.m) : '') + '</b></div>'; }).join('') : '<p class="lg">Aucun achat saisi ce mois-ci.</p>') +
+    (MT.gerant && MT.achats.length ? '<div class="li2"><span><b>Total du mois (gérants)</b></span><b>' + prEur(tot) + '</b></div>' : '') + '</div>';
+  $('view').innerHTML = h; window.scrollTo(0, 0);
+}
+function mtSel(id, on) { if (on) MT.sel[id] = 1; else delete MT.sel[id]; }
+function mtAutre() { $('mt_autre').style.display = $('mt_art').value === '__autre' ? 'block' : 'none'; }
+function mtRun(fn, args, okMsg) {
+  args.employe = B.user.nom; args.pin = B.user.pin;
+  google.script.run.withSuccessHandler(function () { mtCharge(function () { mtMsg(okMsg, true); metroView(); }); })
+    .withFailureHandler(function (e) { mtMsg(e.message); metroView(); })[fn](args);
+}
+function mtAjout() {
+  var a = $('mt_art').value === '__autre' ? $('mt_autre').value.trim() : $('mt_art').value;
+  if (!a) { alert('Indiquez le nom de l’article.'); return; }
+  mtRun('metroDemander', {article: a, q: Number($('mt_q').value) || 1, note: $('mt_note').value}, a + ' ajouté à la liste.');
+}
+function mtAcheter(retirer) {
+  var items = MT.liste.filter(function (x) { return MT.sel[x.id]; }).map(function (x) { return {id: x.id, a: x.a}; });
+  if (!items.length) { alert('Cochez d’abord un ou plusieurs articles.'); return; }
+  mtRun('metroAcheter', {items: items, retirer: !!retirer}, retirer ? 'Retiré de la liste.' : 'Marqué comme acheté.');
+}
+function mtAchat() {
+  var m = Number(String($('mt_m').value).replace(',', '.'));
+  if (!(m > 0)) { alert('Indiquez le montant du ticket.'); return; }
+  mtRun('metroAchatSauver', {date: $('mt_d').value, montant: m, note: $('mt_n').value}, 'Achat Metro enregistré.');
+}
 // ---------- Invendus Pyrénées Presse : calendrier, un clic sur le jour pour déclarer (v2.4)
 var PR = null, PRCOM = 0.14;
 function prIso(d) { return d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate(); }
@@ -1948,9 +2016,10 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '2.5';
-var APP_DATE = '28 novembre 2026';
+var APP_VERSION = '2.6';
+var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '2.6', d: '30 novembre 2026', t: ['Nouveau : « Achats Metro ». Liste de courses partagée (on ajoute, on coche ce qui est acheté) et saisie des achats pro du mois, pour éviter les messages dans le groupe.']},
   {v: '2.5', d: '29 novembre 2026', t: ['Invendus presse : ajout de Raffut (9,90 €) et SO Jeux (3,50 €) dans « Autres titres », à remplir seulement les jours où ils sont livrés (jamais signalés en rouge).']},
   {v: '2.4', d: '29 novembre 2026', t: ['Invendus presse : calendrier du mois, on touche le jour et on déclare les invendus de chaque titre (prix semaine, samedi et dimanche). Les jours non déclarés apparaissent en rouge. Les gérants voient la valeur du mois et le crédit attendu de Pyrénées Presse.']},
   {v: '2.3', d: '28 novembre 2026', t: ['Nouveau : « Invendus presse » (Pyrénées Presse). Pour chaque titre : exemplaires reçus et invendus, par date de parution. Les gérants voient le total et le taux d’invendus sur 28 jours pour le comparer à l’avoir du distributeur.']},
