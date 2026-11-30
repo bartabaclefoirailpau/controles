@@ -1331,18 +1331,73 @@ function cuMsg(o, t, ok) { o.msg = '<div class="msg" style="background:' + (ok ?
 function cuChip(on, label, js) { return '<button type="button" class="nvb" style="width:auto;margin:0 6px 6px 0;padding:8px 12px;font-size:15px;' + (on ? 'background:#8A6440;color:#fff;border-color:#8A6440' : '') + '" onclick="' + js + '">' + esc(label) + '</button>'; }
 function demStart() {
   ldRun('Chargement des demandes…', ['Demande envoyée', 'Lecture des demandes']);
-  DM = {d: null, msg: '', f: {cat: '', freq: '', prod: '', qte: '', cli: '', info: ''}};
+  DM = {d: null, msg: '', f: {cat: '', freq: '', prod: '', qte: '', cli: '', info: '', photo: '', tel: '', ct: ''}};
   demCharge(function () { ldDone(demView); });
 }
 function demCharge(cb) {
   google.script.run.withSuccessHandler(function (r) { DM.d = r; cb(); })
     .withFailureHandler(function (e) { $('view').innerHTML = cuErr(e); }).demandeLire({employe: B.user.nom, pin: B.user.pin, extraNom: ''});
 }
-function demSync() { ['prod', 'qte', 'cli', 'info'].forEach(function (k) { var e = $('dm_' + k); if (e) DM.f[k] = e.value; }); var s = $('dm_freq'); if (s) DM.f.freq = s.value; }
+function demSync() { ['prod', 'qte', 'cli', 'info', 'tel'].forEach(function (k) { var e = $('dm_' + k); if (e) DM.f[k] = e.value; }); var s = $('dm_freq'); if (s) DM.f.freq = s.value; }
 function demPick(k, v) { demSync(); DM.f[k] = v; var y = window.scrollY; demView(); window.scrollTo(0, y); }
+function demPhoto(inp) {
+  var fl = inp.files && inp.files[0]; if (!fl) return; demSync();
+  var rd = new FileReader();
+  rd.onload = function () {
+    var im = new Image();
+    im.onload = function () {
+      var w = 640, k = Math.min(1, w / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      var q = 0.7, u = c.toDataURL('image/jpeg', q); while (u.length > 45000 && q > 0.25) { q -= 0.1; u = c.toDataURL('image/jpeg', q); }
+      if (u.length > 47000) { cuMsg(DM, 'Photo trop lourde, reprenez-la de plus près.'); demView(); return; }
+      DM.f.photo = u; var y = window.scrollY; demView(); window.scrollTo(0, y);
+    };
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(fl);
+}
+function demPhotoOut() { demSync(); DM.f.photo = ''; var y = window.scrollY; demView(); window.scrollTo(0, y); }
+function demPh(id) {
+  var e = $('ph' + id); if (!e) return; if (e.innerHTML) { e.innerHTML = ''; return; } e.innerHTML = '<p class="lg">Chargement…</p>';
+  google.script.run.withSuccessHandler(function (r) { e.innerHTML = '<img src="' + r.photo + '" style="max-width:100%;border-radius:10px;margin-top:8px" alt="Photo du produit">'; })
+    .withFailureHandler(function (er) { e.innerHTML = '<p class="lg">' + esc(er.message) + '</p>'; }).demandePhoto({employe: B.user.nom, pin: B.user.pin, extraNom: '', id: id});
+}
+function demNext(dow) {
+  var d = new Date(); d.setHours(12, 0, 0, 0); do { d.setDate(d.getDate() + 1); } while (d.getDay() !== dow);
+  var n = Math.round((d - new Date()) / 86400000);
+  return {t: d.toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short'}), n: n};
+}
+function demCad() {
+  var t = function (nom, sub, dow, hot) {
+    var x = demNext(dow);
+    return '<div style="flex:1 1 30%;min-width:100px;padding:9px 8px;border-radius:12px;text-align:center;border:1.5px solid ' + (hot ? '#8A6440' : '#e6dccf') + ';background:' + (hot ? '#f3e8da' : '#fff') + '"><div style="font-size:13px;font-weight:700">' + nom + '</div><div style="font-size:11px;color:#7a6a5a;margin-bottom:4px">' + sub + '</div><div style="font-size:15px;font-weight:700;color:#8A6440">' + x.t + '</div><div style="font-size:12px;color:#7a6a5a">dans ' + x.n + ' j</div></div>';
+  };
+  return '<div class="line" style="background:#faf5ee"><b>🕒 Prochains passages</b><p class="lg" style="margin:2px 0 8px">Notez le besoin <b>avant</b> : sinon il attend la commande suivante.</p><div style="display:flex;gap:8px;flex-wrap:wrap">'
+    + t('Logista', 'commande · livré jeu.', 1, true) + t('SOCOPI', 'passage', 1, false) + t('Pyrénées Boissons', 'mardi matin', 2, false) + '</div></div>';
+}
+function demSup(c) {
+  var s = {'Tabac': 'Logista', 'Vapotage': 'Logista', 'Puff': 'Logista'}[c];
+  if (!s) return c ? '<p class="lg" style="margin:0 0 6px">Fournisseur à choisir par les gérants.</p>' : '';
+  var x = demNext(1); return '<p class="lg" style="margin:0 0 6px">→ Sera commandé chez <b>' + s + '</b> : prochaine commande <b>' + x.t + '</b> (dans ' + x.n + ' j).</p>';
+}
+function ctNotif(kind, id, tel, prev, pret) {
+  if (!tel) return '';
+  var t = 'Bonjour, votre commande est arrivée au Bar Tabac Le Foirail (Pau). Vous pouvez passer la récupérer. À bientôt !';
+  var href = tel.indexOf('@') >= 0 ? 'mailto:' + tel + '?subject=' + encodeURIComponent('Votre commande est disponible au Foirail') + '&body=' + encodeURIComponent(t) : 'sms:' + tel.replace(/[^\d+]/g, '') + '?&body=' + encodeURIComponent(t);
+  var h = '<div class="dj4" style="font-size:13px">Contact : ' + esc(tel) + '</div>';
+  if (prev) h += '<span class="dst ok">Client prévenu · ' + esc(prev) + '</span>';
+  if (pret) h += '<a class="nvb" style="display:inline-block;width:auto;margin:8px 0 0;padding:9px 14px;font-size:15px;text-decoration:none;background:#8A6440;color:#fff;border-color:#8A6440" href="' + href + '" onclick="ctDone(\'' + kind + '\',' + id + ')">' + (prev ? '📲 Prévenir à nouveau' : '📲 Prévenir le client : c’est arrivé') + '</a>';
+  return h;
+}
+function ctDone(kind, id) {
+  google.script.run.withSuccessHandler(function () { if (kind === 'dem') demCharge(function () { if (DM) demView(); }); else cmCharge(function () { if (CM) cmView(); }); })
+    .withFailureHandler(function () {}).clientPrevenu({employe: B.user.nom, pin: B.user.pin, extraNom: '', kind: kind, id: id});
+}
 function demCard(x, ger) {
   var cl = {'À étudier': 'o', 'À commander': 'b', 'Commandé': 'v', 'Déjà en stock': 'v', 'Refusé': 'r'}[x.st] || '';
-  var h = '<div class="dj ' + cl + '"><div class="dj1"><div style="flex:1"><b>' + esc(x.prod) + '</b><small>' + esc(x.cat) + ' · ' + esc(x.freq) + ' · ' + esc(x.qte) + '</small></div>' + (x.nb > 1 ? '<span class="dst wa" style="margin:0">demandé ' + x.nb + ' fois</span>' : '') + '</div>';
+  var h = '<div class="dj ' + cl + '"><div class="dj1"><div style="flex:1"><b>' + esc(x.prod) + '</b><small>' + (x.ct ? (x.ct === 'Professionnel' ? '🏪 Pro' : '👤 Particulier') + ' · ' : '') + esc(x.cat) + ' · ' + esc(x.freq) + ' · ' + esc(x.qte) + '</small></div>' + (x.nb > 1 ? '<span class="dst wa" style="margin:0">demandé ' + x.nb + ' fois</span>' : '') + '</div>';
+  if (x.ph) h += '<button class="nvb" style="width:auto;margin:6px 0 0;padding:6px 12px;font-size:14px" onclick="demPh(' + x.id + ')">📷 Voir / masquer la photo</button><div id="ph' + x.id + '"></div>';
+  h += ctNotif('dem', x.id, x.tel, x.prev, x.st === 'Commandé' || x.st === 'Déjà en stock');
   if (x.cli) h += '<div class="dj3">Client : ' + esc(x.cli) + '</div>';
   if (x.info) h += '<div class="dj4" style="font-size:13px">' + esc(x.info) + '</div>';
   h += '<div class="dj4">Noté par ' + esc(x.emp) + ' le ' + esc(mtFr(x.d)) + '</div>';
@@ -1357,10 +1412,14 @@ function demCard(x, ger) {
 function demView() {
   var d = DM.d, f = DM.f, ger = d.gerant, items = d.items;
   var h = '<div class="bn" style="background:#2E2E2E">' + IC.clip + '<span>Demandes clients</span></div>' + DM.msg; DM.msg = '';
+  h += demCad();
   h += '<div class="line"><b>Un client cherche un produit ?</b><p class="lg">Notez-le ici. Nasim et Wuissem décident ensuite de le commander ou non.</p>';
-  h += '<label class="fl">Type de produit</label><div>' + d.cats.map(function (c) { return cuChip(f.cat === c, c, 'demPick(\'cat\',\'' + c.replace(/'/g, '') + '\')'); }).join('') + '</div>';
+  h += '<label class="fl">Qui est le client ?</label><div>' + cuChip(f.ct === 'Particulier', '👤 Particulier', 'demPick(\'ct\',\'Particulier\')') + cuChip(f.ct === 'Professionnel', '🏪 Professionnel', 'demPick(\'ct\',\'Professionnel\')') + '</div>';
+  h += '<label class="fl">Type de produit</label><div>' + d.cats.map(function (c) { return cuChip(f.cat === c, c, 'demPick(\'cat\',\'' + c.replace(/'/g, '') + '\')'); }).join('') + '</div>' + demSup(f.cat);
+  h += (f.photo ? '<div style="text-align:center;margin:6px 0"><img src="' + f.photo + '" style="max-width:70%;border-radius:12px;box-shadow:0 1px 6px rgba(0,0,0,.25)" alt=""><br><button type="button" class="nvb" style="width:auto;margin:8px 0;padding:6px 14px;font-size:14px" onclick="demPhotoOut()">Changer la photo</button></div>' : '<label style="display:block;text-align:center;cursor:pointer;margin:6px 0 10px;padding:16px 10px;border:2px dashed #8A6440;border-radius:14px;background:#faf5ee;color:#8A6440"><span style="font-size:30px;display:block">📷</span><b>Le client a le produit sur lui ?</b><br><small>Prenez-le en photo, on l’identifiera pour le listing</small><input type="file" accept="image/*" capture="environment" style="display:none" onchange="demPhoto(this)"></label>');
   h += '<label class="fl" for="dm_prod">Produit demandé</label><input id="dm_prod" maxlength="80" placeholder="Ex : Peter Stuyvesant rouge, paquet normal" value="' + esc(f.prod) + '">';
   h += '<label class="fl" for="dm_freq">Il en consomme…</label><select id="dm_freq" onchange="demSync()"><option value="">Choisir la fréquence</option>' + d.freqs.map(function (q) { return '<option' + (f.freq === q ? ' selected' : '') + '>' + esc(q) + '</option>'; }).join('') + '</select>';
+  h += '<label class="fl" for="dm_tel">📲 Téléphone ou e-mail du client (pour le prévenir quand c’est arrivé)</label><input id="dm_tel" maxlength="60" inputmode="email" placeholder="06 12 34 56 78 ou nom@mail.fr" value="' + esc(f.tel) + '">';
   h += '<label class="fl" for="dm_qte">Quantité achetée à chaque fois</label><input id="dm_qte" maxlength="40" placeholder="Ex : 1 paquet, 1 cartouche, 2 puffs" value="' + esc(f.qte) + '">';
   h += '<label class="fl" for="dm_cli">Client (prénom ou surnom, facultatif)</label><input id="dm_cli" maxlength="40" value="' + esc(f.cli) + '">';
   h += '<label class="fl" for="dm_info">Autres infos utiles (marque, goût, taille, prix qu’il accepte…)</label><input id="dm_info" maxlength="160" value="' + esc(f.info) + '">';
@@ -1373,16 +1432,18 @@ function demView() {
 }
 function demSend() {
   demSync(); var f = DM.f;
+  if (!f.ct) { cuMsg(DM, 'Indiquez si le client est un particulier ou un professionnel.'); demView(); return; }
   if (!f.cat) { cuMsg(DM, 'Choisissez le type de produit.'); demView(); return; }
-  if (!f.prod.trim()) { cuMsg(DM, 'Indiquez le produit demandé.'); demView(); return; }
+  if (!f.prod.trim() && !f.photo) { cuMsg(DM, 'Indiquez le produit demandé ou prenez-le en photo.'); demView(); return; }
+  if (!f.prod.trim()) f.prod = 'Produit en photo (à identifier)';
   if (!f.freq) { cuMsg(DM, 'Indiquez la fréquence de consommation.'); demView(); return; }
   if (!f.qte.trim()) { cuMsg(DM, 'Indiquez la quantité achetée à chaque fois.'); demView(); return; }
   var b = $('dm_go'); b.disabled = true; b.textContent = 'Envoi…';
   google.script.run.withSuccessHandler(function (r) {
-    DM.f = {cat: '', freq: '', prod: '', qte: '', cli: '', info: ''};
+    DM.f = {cat: '', freq: '', prod: '', qte: '', cli: '', info: '', photo: '', tel: '', ct: ''};
     demCharge(function () { cuMsg(DM, r.fusion ? 'Cette demande existait déjà : elle compte maintenant ' + r.nb + ' fois. Merci !' : 'Demande envoyée aux gérants. Merci !', true); demView(); window.scrollTo(0, 0); });
   }).withFailureHandler(function (e) { cuMsg(DM, e.message); demView(); })
-    .demandeAjouter({employe: B.user.nom, pin: B.user.pin, extraNom: '', cat: f.cat, prod: f.prod, freq: f.freq, qte: f.qte, cli: f.cli, info: f.info});
+    .demandeAjouter({employe: B.user.nom, pin: B.user.pin, extraNom: '', cat: f.cat, prod: f.prod, freq: f.freq, qte: f.qte, cli: f.cli, info: f.info, photo: f.photo, tel: f.tel, ctype: f.ct});
 }
 function demDecide(id, st) {
   var c = $('dc' + id), y = window.scrollY;
@@ -1391,7 +1452,7 @@ function demDecide(id, st) {
 }
 // ---------- Commandes clients (préparation) ----------
 var CM = null, CM_U = ['pièce', 'carton', 'boîte', 'rouleau', 'sachet', 'paquet', 'kg', 'g'], CM_SUG = ['Charbon naturel', 'Charbon auto-allumant (rouleau)', 'Fleurs CBD', 'Résine CBD', 'Pré-roulés CBD', 'Aluminium chicha'];
-function cmNew() { return {client: '', type: 'Établissement', pour: '', note: '', l: [{a: '', q: '1', u: 'carton'}]}; }
+function cmNew() { return {tel: '', client: '', type: 'Établissement', pour: '', note: '', l: [{a: '', q: '1', u: 'carton'}]}; }
 function cmStart() {
   ldRun('Chargement des commandes…', ['Demande envoyée', 'Lecture des commandes']);
   CM = {d: null, msg: '', f: cmNew(), open: false, fin: false};
@@ -1403,7 +1464,7 @@ function cmCharge(cb) {
 }
 function cmSync() {
   var f = CM.f; if (!$('cm_cli')) return;
-  f.client = $('cm_cli').value; f.type = $('cm_type').value; f.pour = $('cm_pour').value; f.note = $('cm_note').value;
+  f.client = $('cm_cli').value; f.type = $('cm_type').value; f.pour = $('cm_pour').value; f.tel = $('cm_tel').value; f.note = $('cm_note').value;
   f.l.forEach(function (l, i) { l.a = $('cm_a' + i).value; l.q = $('cm_q' + i).value; l.u = $('cm_u' + i).value; });
 }
 function cmToggle() { cmSync(); CM.open = !CM.open; cmView(); }
@@ -1413,7 +1474,8 @@ function cmForm() {
   var f = CM.f, d = CM.d, cl = Object.keys(d.clients).sort();
   var h = '<div class="line"><b>Nouvelle commande</b>';
   h += '<label class="fl" for="cm_cli">Client</label><input id="cm_cli" list="cm_cls" maxlength="60" placeholder="Nom de l’établissement ou du client" value="' + esc(f.client) + '" onchange="cmTypeAuto()"><datalist id="cm_cls">' + cl.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>';
-  h += '<label class="fl" for="cm_type">Type</label><select id="cm_type"><option' + (f.type === 'Établissement' ? ' selected' : '') + '>Établissement</option><option' + (f.type === 'Particulier' ? ' selected' : '') + '>Particulier</option></select>';
+  h += '<label class="fl" for="cm_tel">📲 Téléphone ou e-mail (pour prévenir que c’est prêt)</label><input id="cm_tel" maxlength="60" inputmode="email" placeholder="06 12 34 56 78 ou nom@mail.fr" value="' + esc(f.tel) + '">';
+  h += '<label class="fl" for="cm_type">Type</label><select id="cm_type"><option value="Établissement"' + (f.type === 'Établissement' ? ' selected' : '') + '>🏪 Professionnel</option><option value="Particulier"' + (f.type === 'Particulier' ? ' selected' : '') + '>👤 Particulier</option></select>';
   h += '<label class="fl" for="cm_pour">Pour le (facultatif)</label><input id="cm_pour" type="date" value="' + esc(f.pour) + '">';
   h += '<div class="sec">Articles à préparer</div><datalist id="cm_sug">' + CM_SUG.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>';
   f.l.forEach(function (l, i) {
@@ -1427,9 +1489,10 @@ function cmTypeAuto() { var v = $('cm_cli').value, t = CM.d.clients[v]; if (t &&
 function cmLn(l) { var q = String(Math.round(l.q * 100) / 100).replace('.', ','); return q + ' ' + (l.u && l.q > 1 && /^(carton|boîte|rouleau|sachet|paquet|pièce)$/.test(l.u) ? (l.u === 'carton' ? 'cartons' : l.u + 's') : (l.u || '')) + ' · ' + l.a; }
 function cmCard(c, ger) {
   var nb = c.l.filter(function (l) { return l.ok; }).length, cl = c.st === 'Prête' ? 'b' : (c.st === 'À préparer' ? 'o' : (c.st === 'Remise' ? 'v' : 'r')), ouv = c.st === 'À préparer' || c.st === 'Prête';
-  var h = '<div class="dj ' + cl + '"><div class="dj1"><div style="flex:1"><b>' + esc(c.cli) + '</b><small>' + esc(c.type) + (c.pour ? ' · pour le ' + esc(mtFr(c.pour)) : '') + ' · saisie par ' + esc(c.par) + '</small></div><span class="dst ' + (cl === 'b' ? 'bl' : (cl === 'v' ? 'ok' : (cl === 'r' ? 'ko' : 'wa'))) + '" style="margin:0">' + esc(c.st) + '</span></div>';
+  var h = '<div class="dj ' + cl + '"><div class="dj1"><div style="flex:1"><b>' + esc(c.cli) + '</b><small>' + (c.type === 'Particulier' ? '👤 Particulier' : '🏪 Professionnel') + (c.pour ? ' · pour le ' + esc(mtFr(c.pour)) : '') + ' · saisie par ' + esc(c.par) + '</small></div><span class="dst ' + (cl === 'b' ? 'bl' : (cl === 'v' ? 'ok' : (cl === 'r' ? 'ko' : 'wa'))) + '" style="margin:0">' + esc(c.st) + '</span></div>';
   if (ouv) h += '<div class="dj4" style="font-size:13px">Préparation : ' + nb + ' sur ' + c.l.length + '</div><div class="fbar"><i style="width:' + Math.round(nb / c.l.length * 100) + '%"></i></div>';
   h += c.l.map(function (l, i) { return ouv ? '<label style="display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #EFE3CF;font-size:16px' + (l.ok ? ';color:#6a5f4d;text-decoration:line-through' : '') + '"><input type="checkbox" style="width:26px;height:26px;flex:0 0 auto"' + (l.ok ? ' checked' : '') + ' onchange="cmLigne(' + c.id + ',' + i + ',this.checked)">' + esc(cmLn(l)) + '</label>' : '<div class="dj4" style="font-size:14px;color:#4a4033">' + esc(cmLn(l)) + '</div>'; }).join('');
+  h += ctNotif('cmd', c.id, c.tel, c.prev, c.st === 'Prête');
   if (c.note) h += '<div class="dj4" style="font-size:13px">Note : ' + esc(c.note) + '</div>';
   if (c.st === 'Prête') h += '<div class="dj4">Prête le ' + esc(mtFr(c.prete)) + '</div>';
   if (c.st === 'Remise') h += '<div class="dj4">Remise le ' + esc(mtFr(c.remise)) + '</div>';
@@ -1463,7 +1526,7 @@ function cmSend() {
   var b = $('cm_go'); b.disabled = true; b.textContent = 'Enregistrement…';
   google.script.run.withSuccessHandler(function () { CM.f = cmNew(); CM.open = false; cmCharge(function () { cuMsg(CM, 'Commande enregistrée : elle est à préparer.', true); cmView(); window.scrollTo(0, 0); }); })
     .withFailureHandler(function (e) { cuMsg(CM, e.message); cmView(); })
-    .cmdCreer({employe: B.user.nom, pin: B.user.pin, extraNom: '', client: f.client, type: f.type, pour: f.pour, note: f.note, lignes: lg.map(function (l) { return {a: l.a, q: Number(String(l.q).replace(',', '.')), u: l.u}; })});
+    .cmdCreer({employe: B.user.nom, pin: B.user.pin, extraNom: '', client: f.client, type: f.type, pour: f.pour, note: f.note, tel: f.tel, lignes: lg.map(function (l) { return {a: l.a, q: Number(String(l.q).replace(',', '.')), u: l.u}; })});
 }
 function cmRun(args, okMsg, keep) {
   var y = window.scrollY; args.employe = B.user.nom; args.pin = B.user.pin; args.extraNom = '';
@@ -2321,7 +2384,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '3.7';
+var APP_VERSION = '3.8';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2337,6 +2400,7 @@ var APP_VERSION = '3.7';
 })();
 var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '3.8', d: '30 novembre 2026', t: ['Demandes clients : photo du produit, type de client (particulier ou professionnel), jours de passage des fournisseurs (Logista, SOCOPI, Pyrénées Boissons).', 'Demandes et commandes : téléphone ou e-mail du client et bouton « Prévenir le client » (SMS ou mail déjà rédigé).']},
   {v: '3.7', d: '30 novembre 2026', t: ['Deux nouveaux blocs : « Demandes clients » (besoins des clients, avec fréquence de consommation, décision des gérants) et « Commandes clients » (commandes préparées pour un établissement ou un client, avec cases de préparation, remise et refaire une commande).']},
   {v: '3.6', d: '30 novembre 2026', t: ['Contrôle du stock de tabac : les Terea et Heets ont maintenant leur propre famille « Tabac à chauffer · Terea / Heets » dans la liste des familles (avant, ils étaient cachés dans « Autres tabacs à fumer / chauffer »).']},
   {v: '3.5', d: '30 novembre 2026', t: ['Clôture : le créneau passe automatiquement (et ne se change plus) sur « Après midi » quand le type est « Clôture du soir ». Corrections d’affichage : case « Total compté » désormais pleine largeur (reprise sans détail) et champ date qui ne déborde plus.']},
