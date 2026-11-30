@@ -1367,18 +1367,24 @@ function demNext(dow) {
   var n = Math.round((d - new Date()) / 86400000);
   return {t: d.toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short'}), n: n};
 }
+var LOG_DATES = ['2026-12-08'];
+function logNext() {
+  var t = new Date(); t.setHours(0, 0, 0, 0);
+  for (var i = 0; i < LOG_DATES.length; i++) { var d = new Date(LOG_DATES[i] + 'T12:00:00'); if (d >= t) return {t: d.toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short'}), n: Math.round((d - t) / 86400000), liv: new Date(d.getTime() + 2 * 86400000).toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short'})}; }
+  return null;
+}
 function demCad() {
   var t = function (nom, sub, dow, hot) {
-    var x = demNext(dow);
-    return '<div style="flex:1 1 30%;min-width:100px;padding:9px 8px;border-radius:12px;text-align:center;border:1.5px solid ' + (hot ? '#8A6440' : '#e6dccf') + ';background:' + (hot ? '#f3e8da' : '#fff') + '"><div style="font-size:13px;font-weight:700">' + nom + '</div><div style="font-size:11px;color:#7a6a5a;margin-bottom:4px">' + sub + '</div><div style="font-size:15px;font-weight:700;color:#8A6440">' + x.t + '</div><div style="font-size:12px;color:#7a6a5a">dans ' + x.n + ' j</div></div>';
+    var x = dow === 'L' ? (logNext() || {t: 'voir Strator', n: '?'}) : demNext(dow);
+    return '<div style="flex:1 1 30%;min-width:100px;padding:9px 8px;border-radius:12px;text-align:center;border:1.5px solid ' + (hot ? '#8A6440' : '#e6dccf') + ';background:' + (hot ? '#f3e8da' : '#fff') + '"><div style="font-size:13px;font-weight:700">' + nom + '</div><div style="font-size:11px;color:#7a6a5a;margin-bottom:4px">' + sub + '</div><div style="font-size:15px;font-weight:700;color:#8A6440">' + x.t + '</div><div style="font-size:12px;color:#7a6a5a">' + (dow === 'L' && x.liv ? 'limite · livré ' + x.liv : 'dans ' + x.n + ' j') + '</div></div>';
   };
   return '<div class="line" style="background:#faf5ee"><b>🕒 Prochains passages</b><p class="lg" style="margin:2px 0 8px">Notez le besoin <b>avant</b> : sinon il attend la commande suivante.</p><div style="display:flex;gap:8px;flex-wrap:wrap">'
-    + t('Logista', 'commande · livré jeu.', 1, true) + t('SOCOPI', 'passage', 1, false) + t('Pyrénées Boissons', 'mardi matin', 2, false) + '</div></div>';
+    + t('Logista', 'date limite de commande', 'L', true) + t('SOCOPI', 'passage', 1, false) + t('Pyrénées Boissons', 'mardi matin', 2, false) + '</div></div>';
 }
 function demSup(c) {
   var s = {'Tabac': 'Logista', 'Vapotage': 'Logista', 'Puff': 'Logista'}[c];
   if (!s) return c ? '<p class="lg" style="margin:0 0 6px">Fournisseur à choisir par les gérants.</p>' : '';
-  var x = demNext(1); return '<p class="lg" style="margin:0 0 6px">→ Sera commandé chez <b>' + s + '</b> : prochaine commande <b>' + x.t + '</b> (dans ' + x.n + ' j).</p>';
+  var x = logNext(); return '<p class="lg" style="margin:0 0 6px">→ Sera commandé chez <b>' + s + '</b>' + (x ? ' : date limite de commande <b>' + x.t + '</b> (dans ' + x.n + ' j), livraison ' + x.liv + '.' : ' : voir la date limite sur Strator.') + '</p>';
 }
 function ctNotif(kind, id, tel, prev, pret) {
   if (!tel) return '';
@@ -2384,7 +2390,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '3.8';
+var APP_VERSION = '3.9';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2400,6 +2406,7 @@ var APP_VERSION = '3.8';
 })();
 var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '3.9', d: '30 novembre 2026', t: ['Demandes clients : la date limite de commande Logista est maintenant celle de Strator (mardi 8 décembre, livraison jeudi 10).']},
   {v: '3.8', d: '30 novembre 2026', t: ['Demandes clients : photo du produit, type de client (particulier ou professionnel), jours de passage des fournisseurs (Logista, SOCOPI, Pyrénées Boissons).', 'Demandes et commandes : téléphone ou e-mail du client et bouton « Prévenir le client » (SMS ou mail déjà rédigé).']},
   {v: '3.7', d: '30 novembre 2026', t: ['Deux nouveaux blocs : « Demandes clients » (besoins des clients, avec fréquence de consommation, décision des gérants) et « Commandes clients » (commandes préparées pour un établissement ou un client, avec cases de préparation, remise et refaire une commande).']},
   {v: '3.6', d: '30 novembre 2026', t: ['Contrôle du stock de tabac : les Terea et Heets ont maintenant leur propre famille « Tabac à chauffer · Terea / Heets » dans la liste des familles (avant, ils étaient cachés dans « Autres tabacs à fumer / chauffer »).']},
