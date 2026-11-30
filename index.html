@@ -1337,7 +1337,7 @@ function demStart() {
   demCharge(function () { ldDone(demView); });
 }
 function demCharge(cb) {
-  google.script.run.withSuccessHandler(function (r) { DM.d = r; cb(); })
+  google.script.run.withSuccessHandler(function (r) { DM.d = r; if (r && r.logista) LOG_ANCRE = r.logista; cb(); })
     .withFailureHandler(function (e) { $('view').innerHTML = cuErr(e); }).demandeLire({employe: B.user.nom, pin: B.user.pin, extraNom: ''});
 }
 function demSync() { ['prod', 'qte', 'cli', 'info', 'tel'].forEach(function (k) { var e = $('dm_' + k); if (e) DM.f[k] = e.value; }); var s = $('dm_freq'); if (s) DM.f.freq = s.value; }
@@ -1369,11 +1369,16 @@ function demNext(dow) {
   var n = Math.round((d - new Date()) / 86400000);
   return {t: d.toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short'}), n: n};
 }
-var LOG_DATES = ['2026-12-08'];
+var LOG_ANCRE = '2026-12-08';
 function logNext() {
-  var t = new Date(); t.setHours(0, 0, 0, 0);
-  for (var i = 0; i < LOG_DATES.length; i++) { var d = new Date(LOG_DATES[i] + 'T12:00:00'); if (d >= t) return {t: d.toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short'}), n: Math.round((d - t) / 86400000), liv: new Date(d.getTime() + 2 * 86400000).toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short'})}; }
-  return null;
+  var t = new Date(); t.setHours(0, 0, 0, 0); var d = new Date((LOG_ANCRE || '2026-12-08') + 'T12:00:00'), g = 0;
+  while (d < t && g < 500) { d = new Date(d.getTime() + 14 * 86400000); g++; }
+  return {t: d.toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short'}), n: Math.round((d - t) / 86400000), liv: new Date(d.getTime() + 2 * 86400000).toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short'}), iso: d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2)};
+}
+function logFix() {
+  var e = $('lg_d'); if (!e || !e.value) { cuMsg(DM, 'Choisissez la date limite de commande.'); demView(); return; }
+  google.script.run.withSuccessHandler(function (r) { LOG_ANCRE = r.logista; if (DM.d) DM.d.logista = r.logista; DM.lgOpen = false; cuMsg(DM, 'Cadence Logista mise à jour : les prochaines dates sont recalculées toutes les 2 semaines.', true); demView(); })
+    .withFailureHandler(function (er) { cuMsg(DM, er.message); demView(); }).logistaFixer({employe: B.user.nom, pin: B.user.pin, extraNom: '', date: e.value});
 }
 function demCad() {
   var t = function (nom, sub, dow, hot) {
@@ -1381,7 +1386,8 @@ function demCad() {
     return '<div style="flex:1 1 30%;min-width:100px;padding:9px 8px;border-radius:12px;text-align:center;border:1.5px solid ' + (hot ? '#8A6440' : '#e6dccf') + ';background:' + (hot ? '#f3e8da' : '#fff') + '"><div style="font-size:13px;font-weight:700">' + nom + '</div><div style="font-size:11px;color:#7a6a5a;margin-bottom:4px">' + sub + '</div><div style="font-size:15px;font-weight:700;color:#8A6440">' + x.t + '</div><div style="font-size:12px;color:#7a6a5a">' + (dow === 'L' && x.liv ? 'limite · livré ' + x.liv : 'dans ' + x.n + ' j') + '</div></div>';
   };
   return '<div class="line" style="background:#faf5ee"><b>🕒 Prochains passages</b><p class="lg" style="margin:2px 0 8px">Notez le besoin <b>avant</b> : sinon il attend la commande suivante.</p><div style="display:flex;gap:8px;flex-wrap:wrap">'
-    + t('Logista', 'date limite de commande', 'L', true) + t('SOCOPI', 'passage', 1, false) + t('Pyrénées Boissons', 'mardi matin', 2, false) + '</div></div>';
+    + t('Logista', 'date limite de commande', 'L', true) + t('SOCOPI', 'passage', 1, false) + t('Pyrénées Boissons', 'mardi matin', 2, false) + '</div>'
+    + (DM && DM.d && DM.d.gerant ? '<button type="button" class="nvb" style="width:auto;margin:8px 0 0;padding:6px 12px;font-size:13px" onclick="DM.lgOpen=!DM.lgOpen;demView()">Changer la cadence Logista (jour férié…)</button>' + (DM.lgOpen ? '<p class="lg" style="margin:6px 0">Logista commande toutes les 2 semaines. Si un jour férié décale la prochaine date limite, indiquez la vraie date : les suivantes sont recalculées à partir d’elle.</p><input id="lg_d" type="date" value="' + logNext().iso + '"><button style="margin-top:6px" onclick="logFix()">Enregistrer cette date limite</button>' : '') : '') + '</div>';
 }
 function demSup(c) {
   var s = {'Tabac': 'Logista', 'Vapotage': 'Logista', 'Puff': 'Logista'}[c];
@@ -2444,7 +2450,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.0';
+var APP_VERSION = '4.1';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2460,6 +2466,7 @@ var APP_VERSION = '4.0';
 })();
 var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '4.1', d: '30 novembre 2026', t: ['Demandes clients : la date limite de commande Logista se recalcule toutes les 2 semaines. Les gérants peuvent la décaler (jour férié) et la suite est recalculée.']},
   {v: '4.0', d: '30 novembre 2026', t: ['Nouveau bloc réservé aux gérants : « Suivi Strator » (prix d’achat à vérifier, stocks négatifs, prix de vente à corriger), avec statut et note par ligne.']},
   {v: '3.9', d: '30 novembre 2026', t: ['Demandes clients : la date limite de commande Logista est maintenant celle de Strator (mardi 8 décembre, livraison jeudi 10).']},
   {v: '3.8', d: '30 novembre 2026', t: ['Demandes clients : photo du produit, type de client (particulier ou professionnel), jours de passage des fournisseurs (Logista, SOCOPI, Pyrénées Boissons).', 'Demandes et commandes : téléphone ou e-mail du client et bouton « Prévenir le client » (SMS ou mail déjà rédigé).']},
