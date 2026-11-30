@@ -556,21 +556,42 @@ function mtNav(d) {
   var y = Number(MT.mois.slice(0, 4)), m = Number(MT.mois.slice(5, 7)) + d; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
   MT.mois = y + '-' + (m < 10 ? '0' : '') + m; mtCharge(metroView);
 }
+function mtArt(n) { return MT.articles.filter(function (a) { return a.a.toLowerCase() === String(n).toLowerCase(); })[0] || null; }
+function mtPl(n, u) { return u ? u + (n > 1 && !/(kg|s|x)$/.test(u) ? 's' : '') : ''; }
+function mtNb(x) { return String(Math.round(x * 10) / 10).replace('.', ','); }
 function metroView() {
   var ab = MT.liste.filter(function (x) { return x.st === 'À acheter'; }), ok = MT.liste.filter(function (x) { return x.st === 'Acheté'; });
   var h = (MT.msg || ''); MT.msg = '';
+  var req = {}; ab.forEach(function (x) { req[x.a.toLowerCase()] = x; });
+  // --- panneau de saisie (touche sur une bulle)
+  if (MT.ask) {
+    var art = mtArt(MT.ask), cur = req[MT.ask.toLowerCase()], k = art ? (art.k || art.u) : '', u = art ? art.u : '';
+    h += '<div class="line" style="border:2px solid #8B6340"><b style="font-size:18px">' + esc(MT.ask) + '</b>' + (art && art.cd ? '<br><small class="mu">Vendu en : ' + esc(art.cd) + '</small>' : '') +
+      '<label>Chez nous : combien en reste-t-il ?' + (k ? ' (en ' + esc(mtPl(2, k)) + ')' : '') + '</label><input id="mt_reste" type="number" inputmode="decimal" step="0.5" min="0" max="999" placeholder="0 s’il n’y en a plus" value="' + (cur && cur.reste != null ? cur.reste : '') + '">' +
+      (MT.gerant ? '<label>À prendre chez Metro' + (u ? ' (en ' + esc(mtPl(2, u)) + (art.cd ? ', ' + esc(art.cd) : '') + ')' : '') + '</label><input id="mt_q" type="number" inputmode="numeric" step="1" min="0" max="99" placeholder="nombre à acheter" value="' + (cur && cur.q ? cur.q : '') + '">' : '<p class="lg">Un gérant décidera ensuite la quantité à acheter.</p>') +
+      '<label>Précision (facultatif)</label><input id="mt_note" maxlength="80" placeholder="ex. marque, taille…" value="' + (cur ? esc(cur.n) : '') + '"><button onclick="mtEnvoyer()">Enregistrer</button><button class="bs2" onclick="MT.ask=\'\';metroView()">Annuler</button></div>';
+  }
+  // --- bulles
+  h += '<h2>Stock et besoins</h2><p class="lg">Touchez une bulle pour indiquer ce qu’il reste chez nous' + (MT.gerant ? ' et ce qu’il faut prendre' : '') + '.</p>';
+  [['Alimentaire', '🥐 Alimentaire pro'], ['Boissons', '🥤 Boissons'], ['Non alimentaire', '🧴 Entretien et consommables']].forEach(function (g) {
+    var arts = MT.articles.filter(function (a) { return a.c === g[0]; });
+    if (!arts.length) return;
+    h += '<div style="font-weight:bold;margin:14px 0 8px">' + g[1] + '</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + arts.map(function (a) {
+      var r = req[a.a.toLowerCase()], k = a.k || a.u, st = r ? (r.q ? 'background:#8B6340;color:#fff;border-color:#8B6340' : 'background:#F3E3C3;border-color:#C9A66B') : '';
+      return '<button onclick="mtBulle(this)" data-a="' + esc(a.a) + '" style="text-align:left;margin:0;padding:12px;border-radius:18px;border:1.5px solid #D9C7AA;background:#FCF8F1;color:inherit;' + st + '"><b style="font-size:15px;display:block">' + esc(a.a) + '</b><small style="display:block;opacity:.8">' + esc(a.cd || '') + '</small>' +
+        (r ? '<span style="display:block;margin-top:6px;font-size:13px">Chez nous : <b>' + (r.reste != null ? mtNb(r.reste) + ' ' + esc(mtPl(r.reste, k)) : '?') + '</b></span><span style="display:block;font-size:13px">' + (r.q ? 'À prendre : <b>' + r.q + ' ' + esc(mtPl(r.q, a.u)) + '</b>' : 'À décider') + '</span>' : '<span style="display:block;margin-top:6px;font-size:13px;opacity:.7">+ signaler</span>') + '</button>';
+    }).join('') + '</div>';
+  });
+  h += '<div class="line" style="margin-top:12px"><b>Autre article</b><div style="display:flex;gap:8px;margin-top:8px"><input id="mt_autre" placeholder="Nom de l’article" maxlength="60"><button style="width:auto;margin:0" onclick="mtAjout()">Suivant</button></div></div>';
+  // --- liste de courses
   h += '<h2>À acheter chez Metro</h2><div class="line">';
   if (!ab.length) h += '<p class="lg">Rien à acheter pour l’instant.</p>';
   ab.forEach(function (x) {
-    h += '<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0"><input type="checkbox" style="width:22px;height:22px;margin-top:2px" onchange="mtSel(' + x.id + ',this.checked)"' + (MT.sel[x.id] ? ' checked' : '') + '><span><b>' + esc(x.a) + '</b>' + (x.n ? '<br><small class="mu">' + esc(x.n) + '</small>' : '') + '<br><small class="mu">demandé par ' + esc(x.par) + ' · ' + mtFr(x.le) + '</small><br>' + (x.reste != null ? '<span style="color:#8B6340"><b>Reste chez nous : ' + x.reste + '</b></span>' : '') + '<br>' + (x.q ? '<b>À prendre : ' + x.q + '</b>' : '<small class="mu">Quantité à décider par un gérant</small>') + (MT.gerant ? '<span style="display:flex;gap:8px;align-items:center;margin-top:6px" onclick="event.preventDefault()"><input class="mt_dq" data-id="' + x.id + '" data-a="' + esc(x.a) + '" type="number" inputmode="numeric" min="0" max="99" placeholder="à prendre" value="' + (x.q || '') + '" style="width:110px"><small class="mu">0 = ne pas prendre</small></span>' : '') + '</span></label>';
+    var a = mtArt(x.a), k = a ? (a.k || a.u) : '', u = a ? a.u : '';
+    h += '<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0"><input type="checkbox" style="width:22px;height:22px;margin-top:2px" onchange="mtSel(' + x.id + ',this.checked)"' + (MT.sel[x.id] ? ' checked' : '') + '><span><b>' + esc(x.a) + '</b>' + (a && a.cd ? ' <small class="mu">(' + esc(a.cd) + ')</small>' : '') + (x.n ? '<br><small class="mu">' + esc(x.n) + '</small>' : '') + '<br><small class="mu">demandé par ' + esc(x.par) + ' · ' + mtFr(x.le) + '</small><br>' + (x.reste != null ? '<span style="color:#8B6340"><b>Chez nous : ' + mtNb(x.reste) + ' ' + esc(mtPl(x.reste, k)) + '</b></span>' : '') + '<br>' + (x.q ? '<b>À prendre : ' + x.q + ' ' + esc(mtPl(x.q, u)) + '</b>' : '<small class="mu">Quantité à décider par un gérant</small>') + '</span></label>';
   });
-  if (ab.length && MT.gerant) h += '<button onclick="mtDecider()">Valider les quantités à prendre</button>';
   if (ab.length) h += '<button id="mt_ach" onclick="mtAcheter(false)">Marquer comme acheté</button><button class="bs2" onclick="mtAcheter(true)">Retirer de la liste</button><p class="lg">Cochez ce que vous avez pris, puis « Marquer comme acheté ».</p>';
   h += '</div>';
-  var cats = ['Alimentaire', 'Non alimentaire'];
-  var dej = {}; ab.forEach(function (x) { dej[x.a.toLowerCase()] = x.reste == null ? 0 : x.reste; });
-  h += '<h2>Signaler un manque</h2>' + (MT.ask ? '<div class="line" style="border-color:#8B6340"><b>' + esc(MT.ask) + '</b><br><label>Combien en reste-t-il chez nous ?</label><input id="mt_reste" type="number" inputmode="numeric" min="0" max="999" placeholder="0 s’il n’y en a plus"><label>Précision (facultatif)</label><input id="mt_note" maxlength="80" placeholder="ex. grand format, marque…"><button onclick="mtEnvoyer()">Envoyer la demande</button><button class="bs2" onclick="MT.ask=\'\';metroView()">Annuler</button><p class="lg">Un gérant décidera ensuite la quantité à acheter.</p></div>' : '<p class="lg">Touchez l’article qui manque, puis indiquez combien il en reste.</p>') + cats.map(function (c) { return '<div class="line"><b>' + (c === 'Alimentaire' ? '🥐 Alimentaire pro' : '🧴 Non alimentaire') + '</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">' + MT.articles.filter(function (a) { return a.c === c; }).map(function (a) { var n = dej[a.a.toLowerCase()], dm = n !== undefined; return '<button class="bs2" style="width:auto;margin:0;padding:10px 14px;border-radius:20px;' + (dm ? 'background:#8B6340;color:#fff' : '') + '" onclick="mtChip(this)" data-a="' + esc(a.a) + '">' + esc(a.a) + (dm ? ' · reste ' + n : ' +') + '</button>'; }).join('') + '</div></div>'; }).join('') +
-    '<div class="line"><b>Autre article</b><div style="display:flex;gap:8px;margin-top:8px"><input id="mt_autre" placeholder="Nom de l’article" maxlength="60"><button style="width:auto;margin:0" onclick="mtAjout()">Suivant</button></div></div>';
   if (ok.length) h += '<h2>Achetés récemment</h2><div class="line">' + ok.map(function (x) { return '<div class="li2"><span>' + esc(x.a) + (x.q ? ' × ' + x.q : '') + '</span><small class="mu">' + esc(x.ach) + ' · ' + mtFr(x.achLe) + '</small></div>'; }).join('') + '</div>';
   var mn = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][Number(MT.mois.slice(5, 7))] + ' ' + MT.mois.slice(0, 4);
   var tot = 0; MT.achats.forEach(function (a) { if (a.m) tot += a.m; });
@@ -583,23 +604,19 @@ function metroView() {
   $('view').innerHTML = h; window.scrollTo(0, 0);
 }
 function mtSel(id, on) { if (on) MT.sel[id] = 1; else delete MT.sel[id]; }
-function mtAutre() { $('mt_autre').style.display = $('mt_art').value === '__autre' ? 'block' : 'none'; }
 function mtRun(fn, args, okMsg) {
   args.employe = B.user.nom; args.pin = B.user.pin;
   google.script.run.withSuccessHandler(function () { mtCharge(function () { mtMsg(okMsg, true); metroView(); }); })
     .withFailureHandler(function (e) { mtMsg(e.message); metroView(); })[fn](args);
 }
-function mtChip(b) { MT.ask = b.getAttribute('data-a'); metroView(); var e = $('mt_reste'); if (e) { e.scrollIntoView({block: 'center'}); e.focus(); } }
+function mtBulle(b) { MT.ask = b.getAttribute('data-a'); metroView(); var e = $('mt_reste'); if (e) { window.scrollTo(0, 0); e.focus(); } }
 function mtAjout() { var a = $('mt_autre').value.trim(); if (!a) { alert('Indiquez le nom de l’article.'); return; } MT.ask = a; metroView(); var e = $('mt_reste'); if (e) e.focus(); }
 function mtEnvoyer() {
   var v = $('mt_reste').value; if (v === '') { alert('Indiquez combien il en reste (0 s’il n’y en a plus).'); return; }
-  var a = MT.ask; MT.ask = '';
-  mtRun('metroDemander', {article: a, reste: Number(v), note: $('mt_note').value}, a + ' : demande envoyée aux gérants.');
-}
-function mtDecider() {
-  var items = []; document.querySelectorAll('.mt_dq').forEach(function (e) { if (e.value !== '') items.push({id: Number(e.getAttribute('data-id')), a: e.getAttribute('data-a'), q: Number(e.value)}); });
-  if (!items.length) { alert('Indiquez une quantité à prendre.'); return; }
-  mtRun('metroDecider', {items: items}, 'Quantités enregistrées.');
+  var a = MT.ask, q = $('mt_q') ? $('mt_q').value : ''; MT.ask = '';
+  var args = {article: a, reste: Number(v), note: $('mt_note').value};
+  if (q !== '') args.q = Number(q);
+  mtRun('metroDemander', args, a + ' : enregistré.');
 }
 function mtAcheter(retirer) {
   var items = MT.liste.filter(function (x) { return MT.sel[x.id]; }).map(function (x) { return {id: x.id, a: x.a}; });
@@ -2023,7 +2040,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '2.9';
+var APP_VERSION = '3.0';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2039,6 +2056,7 @@ var APP_VERSION = '2.9';
 })();
 var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '3.0', d: '30 novembre 2026', t: ['Achats Metro : chaque article est une bulle avec le conditionnement de vente, ce qu’il reste chez nous et ce qu’il faut prendre. Nouveaux articles : croissants, pains au chocolat, boissons, papier toilette, sacs poubelle, javel, etc.']},
   {v: '2.9', d: '30 novembre 2026', t: ['L’appli se met à jour toute seule à l’ouverture quand une nouvelle version est en ligne (fini les anciennes versions qui restent sur le téléphone).']},
   {v: '2.8', d: '30 novembre 2026', t: ['Achats Metro : celui qui signale un manque indique combien il en reste chez nous ; un gérant décide ensuite la quantité à acheter.']},
   {v: '2.7', d: '30 novembre 2026', t: ['Achats Metro : les articles s’ajoutent d’un seul appui (boutons), rangés en alimentaire pro et non alimentaire.']},
