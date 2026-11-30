@@ -85,6 +85,7 @@ details{margin-top:8px}summary{font-size:14px;color:#8A6440;cursor:pointer}
 .pgw{margin:8px 0}.bigb.wide{grid-column:1 / -1}.chipx{font-size:12px;padding:2px 8px;border-radius:10px;background:#E9DCC6;color:#5a4528}
 .mg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.mk{background:#FCF8F1;border:1px solid #E3D3B8;border-radius:10px;padding:9px 10px}.mk small{display:block;font-size:13px;color:#6a5f4d}.mk b{font-size:20px;font-weight:500}
 .pk{background:#FCF8F1;border:1px solid #D9C7AA;border-radius:10px;padding:10px;margin:0 0 8px}.pk .ph2{display:flex;justify-content:space-between;font-size:16px}.pk small{display:block;font-size:13px;color:#4a4033}.fbar{height:10px;border-radius:6px;background:#E3D3B8;margin:6px 0;overflow:hidden}.fbar i{display:block;height:100%;background:#2e7d32;border-radius:6px}
+input[type=date]{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 .dj{background:#FCF8F1;border:1px solid #E3D3B8;border-radius:10px;padding:10px 12px;margin:0 0 8px}.dj1{display:flex;align-items:center;gap:10px}.dj1 input{width:24px;height:24px;flex:0 0 auto}.dj1 small{display:block;color:#6a5f4d;font-size:13px}.dj2{font-size:21px;font-weight:500}
 .dj3{font-size:15px;margin-top:6px;line-height:1.35}.dj4{font-size:11px;color:#8a7a62;margin-top:3px}.dst{display:inline-block;font-size:12px;padding:2px 9px;border-radius:10px;margin-top:6px;background:#E9DCC6;color:#5a4528}.dst.ok{background:#C6EFCE;color:#14532d}.dst.wa{background:#FFE9A8;color:#5c3d00}
 .dj.o{border-left:6px solid #b7791f}.dj.v{border-left:6px solid #2e7d32}.dj.r{border-left:6px solid #c62828;background:#FFF1F2}.dj5{font-size:14px;color:#7f1020;margin-top:6px;line-height:1.35}.dst.ko{background:#FFC7CE;color:#7f1020}
@@ -1573,8 +1574,17 @@ function clEnt() {
     if (CL.v.cl_ent) $('cl_ent').value = CL.v.cl_ent;
   } else {
     CL.v.cl_ent = CL.v.cl_type ? 'Aucun (clôture)' : '';
-    w.innerHTML = CL.v.cl_type ? '<p class="lg">Clôture du soir : il n’y a pas d’employé entrant.</p>' : '';
+    w.innerHTML = CL.v.cl_type ? '<p class="lg">Clôture du soir : il n’y a pas d’employé entrant. Le créneau est forcément celui de l’après-midi / soir.</p>' : '';
   }
+  clCre();
+}
+function clCre() {
+  var sl = $('cl_cre'); if (!sl) return;
+  if (CL.v.cl_type === 'Clôture du soir') {
+    var c = (B.creneaux || []).filter(function (x) { return /^Apr/i.test(x); })[0];
+    if (c) { CL.v.cl_cre = c; sl.value = c; }
+    sl.disabled = true;
+  } else sl.disabled = false;
 }
 function clType(v) { CL.v.cl_type = v; if (v === "Changement d'équipe") CL.v.cl_ent = ''; clEnt(); clCheck(); }
 function clCaisses() { CL.c = [1, 2].filter(function (n) { return $('cl_c' + n).checked; }); if ($('prep')) $('prep').innerHTML = clPrep(); clCheck(); }
@@ -1728,7 +1738,7 @@ function clS5() {
   var h = '<div class="stk" id="stk"></div>' + (CL.v.cl_mode === 'reprise' && !CL.sm ? '<div class="line"><label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:24px;height:24px;flex:0 0 auto"' + (clNod() ? ' checked' : '') + ' onchange="clNodSet(this.checked)"><span><b>Je n’ai pas le détail des billets</b><br><small>Je connais seulement le total compté : je saisis le montant, sans billets ni pièces.</small></span></label></div>' : '') + '<div class="line"><b>' + (CL.sm ? 'Comptez tout le tiroir' : 'Comptez uniquement la recette') + '</b><p class="lg">' + (CL.sm ? 'Le fond de caisse fait partie du tiroir : comptez-le avec le reste.' + (CL.src === 'photos' ? ' Comptage annoncé par l’employé : il sera noté « non vérifié sur place ».' : '') : 'Le fond de caisse reste dans le tiroir : ne le comptez pas.') + ' Le bandeau en haut reste affiché : il montre ce qui est mis et ce qui reste.</p></div>';
   CL.c.forEach(function (n) {
     var pv = CL.v['k' + n + '_pieces'] === undefined ? '' : CL.v['k' + n + '_pieces'];
-    h += '<div class="line"><b>Caisse ' + n + '</b><div class="rc">' + (CL.sm ? '<div class="kv"><span>Fond de caisse</span><b>' + eur(CL.info.fonds[n]) + '</b></div>' + kv('Espèces du ticket ' + TX() + '', 'x' + n + 'esp') + '<div class="kv"><span><b>À trouver dans le tiroir</b></span><b>' + (clRes(n).att === null ? '–' : eur(clRes(n).att)) + '</b></div>' : kv('Espèces du ticket ' + TX() + ' (à trouver)', 'x' + n + 'esp')) + '</div>' + (clNod() ? '<div class="brow"><span class="bl" style="flex:1">Total compté (€)</span><input id="k' + n + '_tot" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(CL.v['k' + n + '_tot'] === undefined ? '' : CL.v['k' + n + '_tot']) + '" placeholder="recette en €" oninput="clIn(this,0)"></div>' : '<div class="sec">Billets : nombre de chaque sorte</div>' + DEN_B.map(function (d) { return brow(n, d); }).join('') +
+    h += '<div class="line"><b>Caisse ' + n + '</b><div class="rc">' + (CL.sm ? '<div class="kv"><span>Fond de caisse</span><b>' + eur(CL.info.fonds[n]) + '</b></div>' + kv('Espèces du ticket ' + TX() + '', 'x' + n + 'esp') + '<div class="kv"><span><b>À trouver dans le tiroir</b></span><b>' + (clRes(n).att === null ? '–' : eur(clRes(n).att)) + '</b></div>' : kv('Espèces du ticket ' + TX() + ' (à trouver)', 'x' + n + 'esp')) + '</div>' + (clNod() ? '<div style="margin:10px 0 4px"><label class="fl" for="k' + n + '_tot">Total compté de la caisse ' + n + ' (€)</label><input id="k' + n + '_tot" style="width:100%;box-sizing:border-box;font-size:20px" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(CL.v['k' + n + '_tot'] === undefined ? '' : CL.v['k' + n + '_tot']) + '" placeholder="recette en €" oninput="clIn(this,0)"></div>' : '<div class="sec">Billets : nombre de chaque sorte</div>' + DEN_B.map(function (d) { return brow(n, d); }).join('') +
       '<div class="brow"><span class="bl">Pièces</span><span class="bx"></span><input id="k' + n + '_pieces" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(pv) + '" placeholder="total en €" oninput="clIn(this,0)"><span class="bt">0 si aucune</span></div>') +
       '<div id="kr' + n + '" style="margin-top:10px"></div></div>';
   });
@@ -1844,7 +1854,7 @@ function clCheck() {
     DEN_B.forEach(function (d) { var b = $('bt' + dk(n, d)), x = cv(dk(n, d)); if (b) b.textContent = x ? eur(x * d) : ''; });
     var mis = misSoFar(n), esp = r.att, reste = esp === null ? null : r2(esp - mis);
     var h = '<div class="rc"><div class="kv"><span>Mis (billets + pièces)</span><b>' + eur(mis) + '</b></div><div class="kv"><span>' + (CL.sm ? 'À trouver (fond + espèces du ticket ' + TX() + ')' : 'À trouver (espèces du ticket ' + TX() + ')') + '</span><b>' + (esp === null ? '–' : eur(esp)) + '</b></div><div class="kv"><span>' + (reste !== null && reste < 0 ? 'En trop' : 'Reste à compter') + '</span><b style="color:' + (reste === null ? '#555' : (reste === 0 ? '#2e7d32' : (reste < 0 ? '#c62828' : '#8A6440'))) + '">' + (reste === null ? '–' : eur(Math.abs(reste))) + '</b></div></div>';
-    if (r.compte === null) h += '<p class="lg">Saisissez aussi le total des pièces (0 s’il n’y en a pas) pour terminer.</p>';
+    if (r.compte === null) h += '<p class="lg">' + (clNod() ? 'Saisissez le total compté pour terminer.' : 'Saisissez aussi le total des pièces (0 s’il n’y en a pas) pour terminer.') + '</p>';
     else if (r.att !== null) h += '<div class="tot st-' + st(r.ecart, q.s1, q.s2)[0] + '" style="font-size:20px">Écart : ' + (r.ecart > 0 ? '+' : '') + eur(r.ecart) + ' · ' + st(r.ecart, q.s1, q.s2)[1] + '</div>' + (CL.sm ? '<div>Total du tiroir compté : <b>' + eur(r.compte) + '</b> (fond de caisse ' + eur(r.fond) + ' compris).</div>' : '<div>Recette à sortir : <b>' + eur(r.recette) + '</b>. Le fond de caisse (' + eur(r.fond) + ') reste dans le tiroir.</div>');
     el.innerHTML = h;
   });
@@ -2147,7 +2157,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '3.4';
+var APP_VERSION = '3.5';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2163,6 +2173,7 @@ var APP_VERSION = '3.4';
 })();
 var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '3.5', d: '30 novembre 2026', t: ['Clôture : le créneau passe automatiquement (et ne se change plus) sur « Après midi » quand le type est « Clôture du soir ». Corrections d’affichage : case « Total compté » désormais pleine largeur (reprise sans détail) et champ date qui ne déborde plus.']},
   {v: '3.4', d: '30 novembre 2026', t: ['Reprise d’une journée passée : l’application demande maintenant le ticket Z de la caisse (comptage clôturé) au lieu du ticket X.']},
   {v: '3.3', d: '30 novembre 2026', t: ['Télécollecte simplifiée : un simple bouton « Apparue » par jour (plus de montant à saisir), avec alerte si une télécollecte n’apparaît pas depuis plus de 3 jours. Reprise d’une clôture passée : possibilité de dire « je n’ai pas le détail des billets » et de saisir seulement le total compté.']},
   {v: '3.2', d: '30 novembre 2026', t: ['Dépôts & télécollecte : on peut maintenant supprimer une ligne de clôture en double (bouton « Supprimer une ligne en double » sous le jour). Nouvel onglet Télécollecte : CB des clôtures jour par jour, montant crédité par la banque, vue semaine et mois avec ce qui reste à recevoir.']},
