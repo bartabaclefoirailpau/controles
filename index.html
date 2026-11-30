@@ -181,7 +181,7 @@ var INFO = {
   cloture: ['Contrôle de caisse', 'À faire à chaque changement d’équipe et à la clôture du soir. Suivez les étapes dans l’ordre : chaque étape compare les tickets entre eux. Si une ligne est rouge, relisez le ticket indiqué. Après la préparation, vous photographiez chaque document : l’application lit les chiffres toute seule. Une étape ne se débloque que si tous ses contrôles sont verts. Les rapports FDJ et Nickel cumulent la journée : l’application ajoute les clôtures déjà enregistrées aujourd’hui.'],
   surprise: ['Contrôle surprise', 'Réservé aux gérants. À faire à tout moment : sur place avec les tickets, ou avec les photos envoyées par un employé. Mêmes tickets que la clôture (ticket X, TPE, FDJ, Nickel), mais le tiroir est compté fond de caisse compris. Le rapport PDF est envoyé par e-mail.'],
   prix: ['Prix & offres', 'Réservé aux gérants. Choisissez un article, saisissez le prix proposé par un fournisseur et votre volume : l’outil compare à votre prix actuel et dit si l’offre vaut le coup.'],
-  depots: ['Dépôts à la banque', 'Réservé aux gérants. Chaque clôture alimente cet écran : cochez ce qui part à la banque, l’application prépare les pochettes (8 000 € maximum chacune) et note le dépôt. Les pièces restent en caisse : elles sont échangées contre des billets de la caisse.'],
+  depots: ['Dépôts & télécollecte', 'Réservé aux gérants. Onglet Télécollecte : suivi de la carte bancaire (clôtures et montants crédités par la banque), par semaine et par mois. Onglet Dépôts : chaque clôture alimente cet écran : cochez ce qui part à la banque, l’application prépare les pochettes (8 000 € maximum chacune) et note le dépôt. Les pièces restent en caisse : elles sont échangées contre des billets de la caisse.'],
   rep: ['Reporting', 'Réservé aux gérants. Impacts des contrôles, caisse, contrôles en retard et conseils, sur la semaine en cours, la semaine dernière ou le mois. Un récap est aussi envoyé par e-mail chaque lundi à midi.'],
   hist: ['Mes contrôles', 'Les contrôles faits et validés, par date et par type, avec leur rapport PDF. Un contrôle fait sans l’application peut être déclaré ici.'],
   ctrl: ['Contrôle de stock', 'Choisissez les familles à contrôler (boissons, vape, CBD, articles fumeurs, FDJ, confiserie) : vous pouvez en enchaîner plusieurs. Déclarez seulement les produits dont le stock réel ne correspond pas au stock théorique de Strator. À la fin, envoyez le rapport : les gérants le valident, puis Strator est mis à jour.'],
@@ -217,7 +217,7 @@ function home() {
   if (gr) t += '<button class="tile" onclick="go(\'rep\')"><b>Reporting</b><span>Tous les chiffres et contrôles de la semaine ou du mois, retards, conseils : sans ouvrir le PC.</span></button>';
   if (gr) t += '<button class="tile" onclick="window.open(\'https://sites.google.com/view/simulateurfoirail\', \'_blank\', \'noopener\')"><b>Simulateur prix & marges</b><span>Simuler une hausse de prix ou une baisse d’achat, et voir quoi renégocier. Réservé à Nasim et Wuissem (connexion Google).</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'prix\')"><b>Prix & offres</b><span>Mettre à jour un prix d’achat ou comparer l’offre d’un fournisseur à votre prix actuel.</span></button>';
-  if (gr) t += '<button class="tile" onclick="go(\'depots\')"><b>Dépôts</b><span id="dp_sub">Calcul en cours…</span></button>';
+  if (gr) t += '<button class="tile" onclick="go(\'depots\')"><b>Dépôts & télécollecte</b><span id="dp_sub">Calcul en cours…</span></button>';
   DRRES = null; $('view').innerHTML = (PAUSEMSG ? '<div class="msg" style="background:#d4edda">Contrôle mis en pause : vous pourrez le reprendre plus tard, sur ce téléphone ou sur un autre. Rien n’est envoyé aux gérants tant qu’il n’est pas terminé.</div>' : '') + '<div id="hm_pause">' + drBanner() + '</div>' + (x ? '' : '<div id="hm_imp"></div>') + t; PAUSEMSG = false; pauseSync();
   if (!x) homeStock();
   if (gr) depotsResume();
@@ -1233,7 +1233,97 @@ function dpBloc(j, sel) {
     h += '<div>' + j.pend.filter(function (l) { return !dpComplet(l); }).map(function (l) { return '<button class="nvb" style="width:auto;padding:6px 10px;font-size:14px;margin:8px 6px 0 0" onclick="dpEdit(' + l.id + ')">Saisir les billets · ' + esc(l.c) + '</button>'; }).join('') +
       '<button id="dj_' + j.iso + '" class="nvb" style="width:auto;padding:6px 10px;font-size:14px;margin:8px 0 0" onclick="dpDeja(\'' + j.iso + '\')">Déjà déposé</button></div>';
   }
+  if (j.pend.length) h += '<details style="margin-top:8px"><summary>Supprimer une ligne en double</summary>' + j.pend.map(function (l) { return '<button class="nvb" style="width:auto;padding:6px 10px;font-size:14px;margin:6px 6px 0 0;background:#f8d7da;color:#8a1f1f" onclick="dpSuppr(' + l.id + ',this)">Supprimer · ' + esc(l.c) + ' · ' + esc(l.e) + ' · ' + eur(l.total) + '</button>'; }).join('') + '</details>';
   return h + '</div>';
+}
+function dpSuppr(id, b) {
+  if (DP.sd !== id) { DP.sd = id; b.textContent = 'Confirmer : supprimer cette ligne ?'; return; }
+  b.disabled = true; b.textContent = 'Suppression…';
+  google.script.run.withSuccessHandler(function () { DP.sd = null; dpReload(); })
+    .withFailureHandler(function (e) { DP.sd = null; b.disabled = false; b.textContent = 'Erreur : ' + e.message; })
+    .depotLigneSupprimer({employe: B.user.nom, pin: B.user.pin, extraNom: '', id: id});
+}
+function dpTabs() {
+  var a = 'flex:1;margin:0;background:#8A6440;color:#fff;', o = 'flex:1;margin:0;';
+  return '<div style="display:flex;gap:8px;margin:0 0 12px"><button class="nvb" style="' + (DP.tab === 'tel' ? o : a) + '" onclick="dpTab(\'dep\')">Dépôts</button><button class="nvb" style="' + (DP.tab === 'tel' ? a : o) + '" onclick="dpTab(\'tel\')">Télécollecte</button></div>';
+}
+function dpTab(t) {
+  DP.tab = t;
+  if (t === 'dep') { dpView(); return; }
+  if (window.TC && TC.d) { tcView(); return; }
+  tcCharge();
+}
+var TC = null;
+function tcIso(dt) { return dt.toISOString().slice(0, 10); }
+function tcDt(iso) { return new Date(iso + 'T12:00:00Z'); }
+function tcAdd(iso, n) { var d = tcDt(iso); d.setUTCDate(d.getUTCDate() + n); return tcIso(d); }
+function tcMon(iso) { var d = tcDt(iso), w = (d.getUTCDay() + 6) % 7; return tcAdd(iso, -w); }
+function tcLib(iso) { var d = tcDt(iso); return ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'][d.getUTCDay()] + ' ' + iso.slice(8) + '/' + iso.slice(5, 7); }
+function tcMoisLib(m) { return ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][Number(m.slice(5, 7)) - 1] + ' ' + m.slice(0, 4); }
+function tcCharge() {
+  $('view').innerHTML = dpTabs() + '<p class="lg">Chargement des télécollectes…</p>';
+  google.script.run.withSuccessHandler(function (r) {
+    var old = TC; TC = {d: r, by: {}, mode: old ? old.mode : 'sem', ref: old ? old.ref : tcMon(r.auj), msg: ''};
+    r.jours.forEach(function (j) { TC.by[j.iso] = j; });
+    if (DP && DP.tab === 'tel') tcView();
+  }).withFailureHandler(function (e) { $('view').innerHTML = dpTabs() + '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; })
+    .telecolLire({employe: B.user.nom, pin: B.user.pin, extraNom: ''});
+}
+function tcSum(isos) {
+  var cb = 0, bq = 0, nb = 0;
+  isos.forEach(function (i) { var j = TC.by[i]; if (!j) return; cb += j.cb || 0; if (j.bq !== null && j.bq !== undefined) { bq += j.bq; nb++; } });
+  return {cb: Math.round(cb * 100) / 100, bq: Math.round(bq * 100) / 100, nb: nb};
+}
+function tcEcart(x) { var e = Math.round((x.cb - x.bq) * 100) / 100; return e; }
+function tcRange(a, b) { var o = [], i = a; while (i <= b) { o.push(i); i = tcAdd(i, 1); } return o; }
+function tcView() {
+  var auj = TC.d.auj, h = dpTabs() + '<div class="bn" style="background:#1F3A5F">' + IC.card + '<span>Télécollecte · carte bancaire</span></div>';
+  h += '<div style="display:flex;gap:8px;margin:0 0 8px"><button class="nvb" style="flex:1;margin:0;' + (TC.mode === 'sem' ? 'background:#8A6440;color:#fff;' : '') + '" onclick="tcMode(\'sem\')">Semaine</button><button class="nvb" style="flex:1;margin:0;' + (TC.mode === 'mois' ? 'background:#8A6440;color:#fff;' : '') + '" onclick="tcMode(\'mois\')">Mois</button></div>';
+  var days, titre, rows = '';
+  if (TC.mode === 'sem') {
+    var lun = TC.ref, dim = tcAdd(lun, 6); days = tcRange(lun, dim);
+    titre = 'Semaine du ' + tcLib(lun) + ' au ' + tcLib(dim);
+    days.forEach(function (i) {
+      var j = TC.by[i] || {cb: 0, bq: null}, fut = i > auj, bq = j.bq === null || j.bq === undefined ? '' : String(j.bq).replace('.', ',');
+      rows += '<div class="kv" style="align-items:center"><span style="flex:1"><b style="font-weight:500">' + esc(tcLib(i)) + '</b><br><small>Clôture : ' + (j.cb ? eur(j.cb) : '—') + '</small></span>' +
+        (fut ? '<span class="lg">à venir</span>' : '<span><input id="tc_' + i + '" inputmode="decimal" placeholder="Crédité" value="' + bq + '" style="width:104px;text-align:right;margin:0" onchange="tcSave(\'' + i + '\',this)" aria-label="Montant crédité par la banque le ' + i + '"> €</span>') + '</div>';
+    });
+  } else {
+    var m = TC.ref.slice(0, 7), nbj = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate();
+    days = tcRange(m + '-01', m + '-' + (nbj < 10 ? '0' : '') + nbj); titre = tcMoisLib(m);
+    var weeks = {}, order = [];
+    days.forEach(function (i) { var w = tcMon(i); if (!weeks[w]) { weeks[w] = []; order.push(w); } weeks[w].push(i); });
+    var mx = 1; order.forEach(function (w) { mx = Math.max(mx, tcSum(weeks[w]).cb); });
+    order.forEach(function (w) {
+      var x = tcSum(weeks[w]), e = tcEcart(x), a = weeks[w][0], z = weeks[w][weeks[w].length - 1];
+      rows += '<div class="dj" style="cursor:pointer" onclick="tcSem(\'' + w + '\')"><div class="dj1"><div style="flex:1"><b>' + esc(tcLib(a)) + ' → ' + esc(tcLib(z)) + '</b><small>Crédité : ' + (x.nb ? eur(x.bq) : '—') + (x.nb && e ? ' · écart ' + (e > 0 ? '+' : '') + eur(e) : '') + '</small></div><b class="dj2">' + eur(x.cb) + '</b></div><div class="fbar"><i style="width:' + Math.round(x.cb / mx * 100) + '%"></i></div></div>';
+    });
+  }
+  var T = tcSum(days), E = tcEcart(T);
+  h += '<div class="calh"><button class="nvb calb" style="width:52px;flex:none;margin:0" onclick="tcNav(-1)" aria-label="Précédent">‹</button><b style="font-size:16px;text-transform:none;text-align:center;flex:1">' + esc(titre) + '</b><button class="nvb calb" style="width:52px;flex:none;margin:0" onclick="tcNav(1)" aria-label="Suivant">›</button></div>';
+  h += '<div class="rc"><div class="kv"><span>Carte des clôtures</span><b style="font-weight:500">' + eur(T.cb) + '</b></div><div class="kv"><span>Crédité par la banque</span><b style="font-weight:500">' + (T.nb ? eur(T.bq) : '—') + '</b></div>' + (T.nb ? '<div class="kv"><span>Différence sur la période</span><b style="font-weight:500">' + (E > 0 ? '+' : '') + eur(E) + '</b></div>' : '') + '</div>';
+  var tous = Object.keys(TC.by).sort(), prem = ''; tous.forEach(function (i) { var j = TC.by[i]; if (!prem && j.bq !== null && j.bq !== undefined) prem = i; });
+  if (prem) { var C = tcSum(tous.filter(function (i) { return i >= prem && i <= auj; })), EC = tcEcart(C); h += '<div class="kv" style="background:#FFF6E0;padding:6px 8px;border-radius:8px;margin-top:6px"><span>Reste à recevoir de la banque depuis le ' + esc(tcLib(prem)) + '</span><b>' + eur(EC) + '</b></div><p class="lg">Montant des clôtures moins ce que la banque a crédité : c’est le décalage cumulé.</p>'; }
+  else h += '<p class="lg">Saisissez les montants crédités par la banque (vue Semaine) pour suivre le décalage.</p>';
+  h += '<div class="sec">' + (TC.mode === 'sem' ? 'Jour par jour' : 'Semaine par semaine · touchez une semaine') + '</div>' + rows + '<div id="tc_msg">' + TC.msg + '</div>';
+  $('view').innerHTML = h;
+}
+function tcMode(m) { TC.mode = m; TC.ref = m === 'sem' ? tcMon(TC.d.auj) : TC.d.auj.slice(0, 7) + '-01'; TC.msg = ''; tcView(); }
+function tcSem(w) { TC.mode = 'sem'; TC.ref = w; tcView(); window.scrollTo(0, 0); }
+function tcNav(s) {
+  if (TC.mode === 'sem') TC.ref = tcAdd(TC.ref, 7 * s);
+  else { var y = Number(TC.ref.slice(0, 4)), m = Number(TC.ref.slice(5, 7)) + s; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } TC.ref = y + '-' + (m < 10 ? '0' : '') + m + '-01'; }
+  TC.msg = ''; tcView();
+}
+function tcSave(iso, el) {
+  var v = el.value.trim().replace(/\s/g, '').replace(',', '.');
+  if (v !== '' && (isNaN(Number(v)) || Number(v) < 0)) { TC.msg = '<div class="msg" style="background:#f8d7da">Montant invalide.</div>'; tcView(); return; }
+  el.disabled = true;
+  google.script.run.withSuccessHandler(function () {
+    var j = TC.by[iso] || (TC.by[iso] = {iso: iso, cb: 0, bq: null}); j.bq = v === '' ? null : Math.round(Number(v) * 100) / 100;
+    TC.msg = '<div class="msg" style="background:#d4edda">Enregistré · ' + esc(tcLib(iso)) + '</div>'; var y = window.scrollY; tcView(); window.scrollTo(0, y);
+  }).withFailureHandler(function (e) { TC.msg = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; var y = window.scrollY; tcView(); window.scrollTo(0, y); })
+    .telecolSauver({employe: B.user.nom, pin: B.user.pin, extraNom: '', iso: iso, montant: v});
 }
 function depotsResume() {
   google.script.run.withSuccessHandler(function (r) {
@@ -1243,7 +1333,7 @@ function depotsResume() {
   }).withFailureHandler(function () { var e = $('dp_sub'); if (e) e.textContent = 'Dépôts à la banque.'; }).getDepotsResume({employe: B.user.nom, pin: B.user.pin, extraNom: ''});
 }
 function dpInit(r, old) {
-  DP = {d: r, sel: {}, conf: false, cd: null, ed: null, mois: DP ? DP.mois : '', jour: DP ? DP.jour : ''};
+  DP = {d: r, tab: DP ? DP.tab : 'dep', sel: {}, conf: false, cd: null, ed: null, mois: DP ? DP.mois : '', jour: DP ? DP.jour : ''};
   var inc = {}; r.lignes.forEach(function (l) { if (l.st === 'À déposer' && !dpComplet(l)) inc[l.iso] = 1; });
   r.lignes.forEach(function (l) { if (l.st === 'À déposer') DP.sel[l.iso] = old && old[l.iso] !== undefined ? old[l.iso] : !inc[l.iso]; });
 }
@@ -1258,9 +1348,10 @@ function dpReload() {
     .withFailureHandler(function (e) { $('view').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; }).getDepots({employe: B.user.nom, pin: B.user.pin, extraNom: ''});
 }
 function dpView() {
+  if (DP.tab === 'tel') { tcView(); return; }
   var d = DP.d, jours = dpJours(), pend = jours.filter(function (j) { return j.pend.length; });
   if (!DP.mois) DP.mois = dpMoisNow();
-  var h = '<div class="bn" style="background:#8A6440">' + IC.coins + '<span>Dépôts à la banque</span></div><div id="dp_k"></div><div id="dp_al"></div>';
+  var h = dpTabs() + '<div class="bn" style="background:#8A6440">' + IC.coins + '<span>Dépôts à la banque</span></div><div id="dp_k"></div><div id="dp_al"></div>';
   h += dpPretes();
   if (pend.length) {
     h += '<div class="sec">À préparer · la poche est prête ci-dessous : mettre l’argent, fermer, valider</div><div id="dp_ed"></div>' + pend.map(function (j) { return dpBloc(j, true); }).join('') +
@@ -2058,7 +2149,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '3.1';
+var APP_VERSION = '3.2';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2074,6 +2165,7 @@ var APP_VERSION = '3.1';
 })();
 var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '3.2', d: '30 novembre 2026', t: ['Dépôts & télécollecte : on peut maintenant supprimer une ligne de clôture en double (bouton « Supprimer une ligne en double » sous le jour). Nouvel onglet Télécollecte : CB des clôtures jour par jour, montant crédité par la banque, vue semaine et mois avec ce qui reste à recevoir.']},
   {v: '3.1', d: '30 novembre 2026', t: ['Achats Metro : saisie plus rapide. On touche une bulle, une fenêtre s’ouvre en bas avec de gros boutons − et + pour le stock restant (et la quantité à prendre pour les gérants), puis « Valider ». La page ne remonte plus en haut.']},
   {v: '3.0', d: '30 novembre 2026', t: ['Achats Metro : chaque article est une bulle avec le conditionnement de vente, ce qu’il reste chez nous et ce qu’il faut prendre. Nouveaux articles : croissants, pains au chocolat, boissons, papier toilette, sacs poubelle, javel, etc.']},
   {v: '2.9', d: '30 novembre 2026', t: ['L’appli se met à jour toute seule à l’ouverture quand une nouvelle version est en ligne (fini les anciennes versions qui restent sur le téléphone).']},
