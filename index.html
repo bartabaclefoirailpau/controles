@@ -1270,42 +1270,39 @@ function tcCharge() {
     .telecolLire({employe: B.user.nom, pin: B.user.pin, extraNom: ''});
 }
 function tcSum(isos) {
-  var cb = 0, bq = 0, nb = 0;
-  isos.forEach(function (i) { var j = TC.by[i]; if (!j) return; cb += j.cb || 0; if (j.bq !== null && j.bq !== undefined) { bq += j.bq; nb++; } });
-  return {cb: Math.round(cb * 100) / 100, bq: Math.round(bq * 100) / 100, nb: nb};
+  var cb = 0, ok = 0, att = 0, n = 0, nok = 0;
+  isos.forEach(function (i) { var j = TC.by[i]; if (!j || !(j.cb > 0)) return; n++; cb += j.cb; if (j.bq) { ok += j.cb; nok++; } else att += j.cb; });
+  return {cb: Math.round(cb * 100) / 100, ok: Math.round(ok * 100) / 100, att: Math.round(att * 100) / 100, n: n, nok: nok};
 }
-function tcEcart(x) { var e = Math.round((x.cb - x.bq) * 100) / 100; return e; }
 function tcRange(a, b) { var o = [], i = a; while (i <= b) { o.push(i); i = tcAdd(i, 1); } return o; }
 function tcView() {
-  var auj = TC.d.auj, h = dpTabs() + '<div class="bn" style="background:#1F3A5F">' + IC.card + '<span>Télécollecte · carte bancaire</span></div>';
+  var auj = TC.d.auj, h = dpTabs();
+  var vieux = Object.keys(TC.by).sort().filter(function (i) { var j = TC.by[i]; return j.cb > 0 && !j.bq && i < tcAdd(auj, -3); });
+  h += vieux.length ? '<div class="dj r"><b>⚠ ' + vieux.length + (vieux.length > 1 ? ' télécollectes ne sont pas apparues' : ' télécollecte n’est pas apparue') + ' depuis plus de 3 jours</b><div class="dj5">' + vieux.slice(-6).map(function (i) { return esc(tcLib(i)) + ' · ' + eur(TC.by[i].cb); }).join('<br>') + (vieux.length > 6 ? '<br>et ' + (vieux.length - 6) + ' de plus avant' : '') + '</div></div>' : '<div class="dj v"><b>Aucune télécollecte en retard</b><small>Plus de 3 jours sans apparaître en banque : rien à signaler.</small></div>';
   h += '<div style="display:flex;gap:8px;margin:0 0 8px"><button class="nvb" style="flex:1;margin:0;' + (TC.mode === 'sem' ? 'background:#8A6440;color:#fff;' : '') + '" onclick="tcMode(\'sem\')">Semaine</button><button class="nvb" style="flex:1;margin:0;' + (TC.mode === 'mois' ? 'background:#8A6440;color:#fff;' : '') + '" onclick="tcMode(\'mois\')">Mois</button></div>';
   var days, titre, rows = '';
   if (TC.mode === 'sem') {
     var lun = TC.ref, dim = tcAdd(lun, 6); days = tcRange(lun, dim);
     titre = 'Semaine du ' + tcLib(lun) + ' au ' + tcLib(dim);
     days.forEach(function (i) {
-      var j = TC.by[i] || {cb: 0, bq: null}, fut = i > auj, bq = j.bq === null || j.bq === undefined ? '' : String(j.bq).replace('.', ',');
-      rows += '<div class="kv" style="align-items:center"><span style="flex:1"><b style="font-weight:500">' + esc(tcLib(i)) + '</b><br><small>Clôture : ' + (j.cb ? eur(j.cb) : '—') + '</small></span>' +
-        (fut ? '<span class="lg">à venir</span>' : '<span><input id="tc_' + i + '" inputmode="decimal" placeholder="Crédité" value="' + bq + '" style="width:104px;text-align:right;margin:0" onchange="tcSave(\'' + i + '\',this)" aria-label="Montant crédité par la banque le ' + i + '"> €</span>') + '</div>';
+      var j = TC.by[i], fut = i > auj, has = j && j.cb > 0, ok = has && j.bq;
+      rows += '<div class="dj ' + (!has ? '' : (ok ? 'v' : 'o')) + '"><div class="dj1"><div style="flex:1"><b>' + esc(tcLib(i)) + '</b><small>' + (has ? 'Carte : ' + eur(j.cb) : (fut ? 'à venir' : 'Pas de clôture')) + '</small></div>' +
+        (has ? '<button class="nvb" style="width:auto;margin:0;padding:9px 14px;font-size:15px;' + (ok ? 'background:#C6EFCE;color:#14532d;border-color:#2e7d32' : 'background:#FFE9A8;color:#5c3d00;border-color:#b7791f') + '" onclick="tcTog(\'' + i + '\')">' + (ok ? '✓ Apparue' : 'Pas encore apparue') + '</button>' : '') + '</div></div>';
     });
   } else {
     var m = TC.ref.slice(0, 7), nbj = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate();
     days = tcRange(m + '-01', m + '-' + (nbj < 10 ? '0' : '') + nbj); titre = tcMoisLib(m);
     var weeks = {}, order = [];
     days.forEach(function (i) { var w = tcMon(i); if (!weeks[w]) { weeks[w] = []; order.push(w); } weeks[w].push(i); });
-    var mx = 1; order.forEach(function (w) { mx = Math.max(mx, tcSum(weeks[w]).cb); });
     order.forEach(function (w) {
-      var x = tcSum(weeks[w]), e = tcEcart(x), a = weeks[w][0], z = weeks[w][weeks[w].length - 1];
-      rows += '<div class="dj" style="cursor:pointer" onclick="tcSem(\'' + w + '\')"><div class="dj1"><div style="flex:1"><b>' + esc(tcLib(a)) + ' → ' + esc(tcLib(z)) + '</b><small>Crédité : ' + (x.nb ? eur(x.bq) : '—') + (x.nb && e ? ' · écart ' + (e > 0 ? '+' : '') + eur(e) : '') + '</small></div><b class="dj2">' + eur(x.cb) + '</b></div><div class="fbar"><i style="width:' + Math.round(x.cb / mx * 100) + '%"></i></div></div>';
+      var x = tcSum(weeks[w]), a = weeks[w][0], zz = weeks[w][weeks[w].length - 1], pct = x.cb ? Math.round(x.ok / x.cb * 100) : 0;
+      rows += '<div class="dj ' + (!x.n ? '' : (x.att ? 'o' : 'v')) + '" style="cursor:pointer" onclick="tcSem(\'' + w + '\')"><div class="dj1"><div style="flex:1"><b>' + esc(tcLib(a)) + ' → ' + esc(tcLib(zz)) + '</b><small>' + (x.n ? (x.att ? x.nok + ' sur ' + x.n + ' apparues · ' + eur(x.att) + ' en attente' : 'Toutes apparues (' + x.n + ')') : 'Pas de clôture') + '</small></div><b class="dj2">' + eur(x.cb) + '</b></div>' + (x.n ? '<div class="fbar"><i style="width:' + pct + '%"></i></div>' : '') + '</div>';
     });
   }
-  var T = tcSum(days), E = tcEcart(T);
+  var T = tcSum(days);
   h += '<div class="calh"><button class="nvb calb" style="width:52px;flex:none;margin:0" onclick="tcNav(-1)" aria-label="Précédent">‹</button><b style="font-size:16px;text-transform:none;text-align:center;flex:1">' + esc(titre) + '</b><button class="nvb calb" style="width:52px;flex:none;margin:0" onclick="tcNav(1)" aria-label="Suivant">›</button></div>';
-  h += '<div class="rc"><div class="kv"><span>Carte des clôtures</span><b style="font-weight:500">' + eur(T.cb) + '</b></div><div class="kv"><span>Crédité par la banque</span><b style="font-weight:500">' + (T.nb ? eur(T.bq) : '—') + '</b></div>' + (T.nb ? '<div class="kv"><span>Différence sur la période</span><b style="font-weight:500">' + (E > 0 ? '+' : '') + eur(E) + '</b></div>' : '') + '</div>';
-  var tous = Object.keys(TC.by).sort(), prem = ''; tous.forEach(function (i) { var j = TC.by[i]; if (!prem && j.bq !== null && j.bq !== undefined) prem = i; });
-  if (prem) { var C = tcSum(tous.filter(function (i) { return i >= prem && i <= auj; })), EC = tcEcart(C); h += '<div class="kv" style="background:#FFF6E0;padding:6px 8px;border-radius:8px;margin-top:6px"><span>Reste à recevoir de la banque depuis le ' + esc(tcLib(prem)) + '</span><b>' + eur(EC) + '</b></div><p class="lg">Montant des clôtures moins ce que la banque a crédité : c’est le décalage cumulé.</p>'; }
-  else h += '<p class="lg">Saisissez les montants crédités par la banque (vue Semaine) pour suivre le décalage.</p>';
-  h += '<div class="sec">' + (TC.mode === 'sem' ? 'Jour par jour' : 'Semaine par semaine · touchez une semaine') + '</div>' + rows + '<div id="tc_msg">' + TC.msg + '</div>';
+  h += '<div style="display:flex;gap:8px;margin:0 0 10px"><div class="dj v" style="flex:1;margin:0"><div class="dj1" style="display:block"><small>Apparues</small><b class="dj2" style="display:block">' + eur(T.ok) + '</b><small>' + T.nok + ' sur ' + T.n + '</small></div></div><div class="dj ' + (T.att ? 'o' : '') + '" style="flex:1;margin:0"><div class="dj1" style="display:block"><small>En attente</small><b class="dj2" style="display:block">' + eur(T.att) + '</b><small>' + (T.n - T.nok) + ' sur ' + T.n + '</small></div></div></div>';
+  h += '<div class="sec">' + (TC.mode === 'sem' ? 'Jour par jour · touchez pour dire qu’elle est apparue' : 'Semaine par semaine · touchez une semaine') + '</div>' + rows + '<div id="tc_msg">' + TC.msg + '</div>';
   $('view').innerHTML = h;
 }
 function tcMode(m) { TC.mode = m; TC.ref = m === 'sem' ? tcMon(TC.d.auj) : TC.d.auj.slice(0, 7) + '-01'; TC.msg = ''; tcView(); }
@@ -1315,15 +1312,11 @@ function tcNav(s) {
   else { var y = Number(TC.ref.slice(0, 4)), m = Number(TC.ref.slice(5, 7)) + s; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } TC.ref = y + '-' + (m < 10 ? '0' : '') + m + '-01'; }
   TC.msg = ''; tcView();
 }
-function tcSave(iso, el) {
-  var v = el.value.trim().replace(/\s/g, '').replace(',', '.');
-  if (v !== '' && (isNaN(Number(v)) || Number(v) < 0)) { TC.msg = '<div class="msg" style="background:#f8d7da">Montant invalide.</div>'; tcView(); return; }
-  el.disabled = true;
-  google.script.run.withSuccessHandler(function () {
-    var j = TC.by[iso] || (TC.by[iso] = {iso: iso, cb: 0, bq: null}); j.bq = v === '' ? null : Math.round(Number(v) * 100) / 100;
-    TC.msg = '<div class="msg" style="background:#d4edda">Enregistré · ' + esc(tcLib(iso)) + '</div>'; var y = window.scrollY; tcView(); window.scrollTo(0, y);
-  }).withFailureHandler(function (e) { TC.msg = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; var y = window.scrollY; tcView(); window.scrollTo(0, y); })
-    .telecolSauver({employe: B.user.nom, pin: B.user.pin, extraNom: '', iso: iso, montant: v});
+function tcTog(iso) {
+  var j = TC.by[iso]; if (!j) return; var nv = !j.bq, y = window.scrollY;
+  j.bq = nv; TC.msg = ''; tcView(); window.scrollTo(0, y);
+  google.script.run.withSuccessHandler(function () {}).withFailureHandler(function (e) { j.bq = !nv; TC.msg = '<div class="msg" style="background:#f8d7da">Non enregistré : ' + esc(e.message) + '</div>'; var y2 = window.scrollY; tcView(); window.scrollTo(0, y2); })
+    .telecolSauver({employe: B.user.nom, pin: B.user.pin, extraNom: '', iso: iso, ok: nv});
 }
 function depotsResume() {
   google.script.run.withSuccessHandler(function (r) {
@@ -1712,7 +1705,10 @@ function clS4() {
   return h + '<div id="ck"></div><div id="ovw"></div>';
 }
 function dk(n, d) { return 'k' + n + '_' + String(d).replace('.', 'p'); }
+function clNod() { return CL.v.cl_mode === 'reprise' && CL.v.cl_nod === '1'; }
+function clNodSet(on) { CL.v.cl_nod = on ? '1' : ''; clRedraw(); }
 function cnt(n) {
+  if (clNod()) return cv('k' + n + '_tot');
   var s = 0, any = false, pz = cv('k' + n + '_pieces');
   DEN_B.forEach(function (d) { var q = cv(dk(n, d)); if (q !== null) { any = true; s += q * d; } });
   if (pz === null) return null;
@@ -1723,15 +1719,16 @@ function brow(n, d) {
   return '<div class="brow"><span class="bl">' + d + ' €</span><span class="bx">×</span><input id="' + id + '" type="number" inputmode="numeric" step="1" min="0" value="' + esc(v) + '" oninput="clIn(this,0)"><span class="bt" id="bt' + id + '">' + (q ? eur(q * d) : '') + '</span></div>';
 }
 function misSoFar(n) {
+  if (clNod()) { var t = cv('k' + n + '_tot'); return t === null ? 0 : r2(t); }
   var s = 0; DEN_B.forEach(function (d) { var q = cv(dk(n, d)); if (q !== null) s += q * d; });
   var pz = cv('k' + n + '_pieces'); return r2(s + (pz === null ? 0 : pz));
 }
 function clS5() {
-  var h = '<div class="stk" id="stk"></div><div class="line"><b>' + (CL.sm ? 'Comptez tout le tiroir' : 'Comptez uniquement la recette') + '</b><p class="lg">' + (CL.sm ? 'Le fond de caisse fait partie du tiroir : comptez-le avec le reste.' + (CL.src === 'photos' ? ' Comptage annoncé par l’employé : il sera noté « non vérifié sur place ».' : '') : 'Le fond de caisse reste dans le tiroir : ne le comptez pas.') + ' Le bandeau en haut reste affiché : il montre ce qui est mis et ce qui reste.</p></div>';
+  var h = '<div class="stk" id="stk"></div>' + (CL.v.cl_mode === 'reprise' && !CL.sm ? '<div class="line"><label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:24px;height:24px;flex:0 0 auto"' + (clNod() ? ' checked' : '') + ' onchange="clNodSet(this.checked)"><span><b>Je n’ai pas le détail des billets</b><br><small>Je connais seulement le total compté : je saisis le montant, sans billets ni pièces.</small></span></label></div>' : '') + '<div class="line"><b>' + (CL.sm ? 'Comptez tout le tiroir' : 'Comptez uniquement la recette') + '</b><p class="lg">' + (CL.sm ? 'Le fond de caisse fait partie du tiroir : comptez-le avec le reste.' + (CL.src === 'photos' ? ' Comptage annoncé par l’employé : il sera noté « non vérifié sur place ».' : '') : 'Le fond de caisse reste dans le tiroir : ne le comptez pas.') + ' Le bandeau en haut reste affiché : il montre ce qui est mis et ce qui reste.</p></div>';
   CL.c.forEach(function (n) {
     var pv = CL.v['k' + n + '_pieces'] === undefined ? '' : CL.v['k' + n + '_pieces'];
-    h += '<div class="line"><b>Caisse ' + n + '</b><div class="rc">' + (CL.sm ? '<div class="kv"><span>Fond de caisse</span><b>' + eur(CL.info.fonds[n]) + '</b></div>' + kv('Espèces du ticket X', 'x' + n + 'esp') + '<div class="kv"><span><b>À trouver dans le tiroir</b></span><b>' + (clRes(n).att === null ? '–' : eur(clRes(n).att)) + '</b></div>' : kv('Espèces du ticket X (à trouver)', 'x' + n + 'esp')) + '</div><div class="sec">Billets : nombre de chaque sorte</div>' + DEN_B.map(function (d) { return brow(n, d); }).join('') +
-      '<div class="brow"><span class="bl">Pièces</span><span class="bx"></span><input id="k' + n + '_pieces" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(pv) + '" placeholder="total en €" oninput="clIn(this,0)"><span class="bt">0 si aucune</span></div>' +
+    h += '<div class="line"><b>Caisse ' + n + '</b><div class="rc">' + (CL.sm ? '<div class="kv"><span>Fond de caisse</span><b>' + eur(CL.info.fonds[n]) + '</b></div>' + kv('Espèces du ticket X', 'x' + n + 'esp') + '<div class="kv"><span><b>À trouver dans le tiroir</b></span><b>' + (clRes(n).att === null ? '–' : eur(clRes(n).att)) + '</b></div>' : kv('Espèces du ticket X (à trouver)', 'x' + n + 'esp')) + '</div>' + (clNod() ? '<div class="brow"><span class="bl" style="flex:1">Total compté (€)</span><input id="k' + n + '_tot" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(CL.v['k' + n + '_tot'] === undefined ? '' : CL.v['k' + n + '_tot']) + '" placeholder="recette en €" oninput="clIn(this,0)"></div>' : '<div class="sec">Billets : nombre de chaque sorte</div>' + DEN_B.map(function (d) { return brow(n, d); }).join('') +
+      '<div class="brow"><span class="bl">Pièces</span><span class="bx"></span><input id="k' + n + '_pieces" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(pv) + '" placeholder="total en €" oninput="clIn(this,0)"><span class="bt">0 si aucune</span></div>') +
       '<div id="kr' + n + '" style="margin-top:10px"></div></div>';
   });
   return h + '<div id="ck"></div>';
@@ -1878,7 +1875,7 @@ function clSave() {
   var b = $('save'); b.disabled = true; b.textContent = 'Enregistrement…';
   var g = function (id) { var n = cv(id); return CL.v[id] === undefined ? '' : (n !== null && /^x\d(jeux|loto|rcb|rnk)$/.test(id) ? String(n) : CL.v[id]); };
   var caisses = CL.c.map(function (n) {
-    return {n: n, compte: clRes(n).compte, complement: g('k' + n + 'comp'), retire: g('k' + n + 'ret'), billets: (function () { var o = {}; DEN_B.forEach(function (d) { o[d] = Math.round(cz(dk(n, d))); }); return o; })(), pieces: cz('k' + n + '_pieces'),
+    return {n: n, compte: clRes(n).compte, complement: g('k' + n + 'comp'), retire: g('k' + n + 'ret'), billets: clNod() ? null : (function () { var o = {}; DEN_B.forEach(function (d) { o[d] = Math.round(cz(dk(n, d))); }); return o; })(), pieces: clNod() ? 0 : cz('k' + n + '_pieces'),
       x: {edition: g('x' + n + 'edition'), esp: g('x' + n + 'esp'), cb: g('x' + n + 'cb'), cbn: g('x' + n + 'cbn'), tot: g('x' + n + 'tot'), jeux: g('x' + n + 'jeux'), loto: g('x' + n + 'loto'), rcb: g('x' + n + 'rcb'), dcb: g('x' + n + 'dcb'), ccb: g('x' + n + 'ccb'), dnk: g('x' + n + 'dnk'), rnk: g('x' + n + 'rnk')},
       tpe: {a: g('t' + n + 'a'), an: g('t' + n + 'an'), b: g('t' + n + 'b'), bn: g('t' + n + 'bn'), r: g('t' + n + 'r')}};
   });
@@ -2149,7 +2146,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '3.2';
+var APP_VERSION = '3.3';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2165,6 +2162,7 @@ var APP_VERSION = '3.2';
 })();
 var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '3.3', d: '30 novembre 2026', t: ['Télécollecte simplifiée : un simple bouton « Apparue » par jour (plus de montant à saisir), avec alerte si une télécollecte n’apparaît pas depuis plus de 3 jours. Reprise d’une clôture passée : possibilité de dire « je n’ai pas le détail des billets » et de saisir seulement le total compté.']},
   {v: '3.2', d: '30 novembre 2026', t: ['Dépôts & télécollecte : on peut maintenant supprimer une ligne de clôture en double (bouton « Supprimer une ligne en double » sous le jour). Nouvel onglet Télécollecte : CB des clôtures jour par jour, montant crédité par la banque, vue semaine et mois avec ce qui reste à recevoir.']},
   {v: '3.1', d: '30 novembre 2026', t: ['Achats Metro : saisie plus rapide. On touche une bulle, une fenêtre s’ouvre en bas avec de gros boutons − et + pour le stock restant (et la quantité à prendre pour les gérants), puis « Valider ». La page ne remonte plus en haut.']},
   {v: '3.0', d: '30 novembre 2026', t: ['Achats Metro : chaque article est une bulle avec le conditionnement de vente, ce qu’il reste chez nous et ce qu’il faut prendre. Nouveaux articles : croissants, pains au chocolat, boissons, papier toilette, sacs poubelle, javel, etc.']},
