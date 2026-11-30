@@ -177,6 +177,7 @@ function pgStart(id) {
 function pgStop() { clearInterval(CL.pgt); CL.pg = null; }
 var INFO = {
   demandes: ['Demandes clients', 'Un client cherche un produit que nous n’avons pas (tabac, vapotage, puff, CBD, chicha…) ? Notez-le avec la fréquence de consommation. Les gérants décident ensuite de le commander ou non.'],
+  strator: ['Suivi Strator', 'Réservé aux gérants : les prix d’achat à vérifier, les stocks négatifs et les prix de vente à corriger dans Strator. Notez où vous en êtes sur chaque ligne.'],
   cmds: ['Commandes clients', 'Commandes préparées pour un établissement ou un client (CBD, charbon de chicha…) : saisissez les articles, cochez au fur et à mesure de la préparation, puis marquez la commande prête et remise.'],
   metro: ['Achats Metro', 'Liste de courses partagée pour le bar (plus besoin de message dans le groupe) et achats pro du mois. Courses perso : ne pas saisir.'],
   presse: ['Invendus Pyrénées Presse', 'À déclarer chaque soir : touchez le jour dans le calendrier et indiquez le nombre d’invendus de chaque titre. Cela permet de vérifier l’avoir du distributeur.'],
@@ -196,7 +197,7 @@ function go(v) {
   if (!B.user) { loginView(); return; }
   var gr = (B.gerants || []).indexOf(B.user.nom) >= 0;
   if (B.user.nom === 'Extra' && v !== 'cloture') v = 'home';
-  if ((v === 'depots' || v === 'prix' || v === 'rep') && !gr) v = 'home';
+  if ((v === 'depots' || v === 'prix' || v === 'rep' || v === 'strator') && !gr) v = 'home';
   if ((v === 'ctrl' || v === 'tabac') && !DRRES && drGet()) { drPrompt(v); return; }
   DRM = '';
   L = []; done = false; window.okSave = false; chk = function () { return false; };
@@ -205,7 +206,7 @@ function go(v) {
   $('sub').textContent = i ? i[0] : 'Choisissez le contrôle à effectuer';
   $('info').style.display = i ? 'block' : 'none'; $('info').textContent = i ? i[1] : '';
   $('back').style.display = i && (v === 'stock' || v === 'tabac' || v === 'ctrl' || v === 'cloture') ? 'block' : 'none'; $('back2').style.display = i ? 'block' : 'none';
-  if (v === 'stock') stockView(); else if (v === 'tabac') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'metro') metroStart(); else if (v === 'demandes') demStart(); else if (v === 'cmds') cmStart(); else if (v === 'rep') repStart(); else home();
+  if (v === 'stock') stockView(); else if (v === 'tabac') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'metro') metroStart(); else if (v === 'demandes') demStart(); else if (v === 'cmds') cmStart(); else if (v === 'strator') stStart(); else if (v === 'rep') repStart(); else home();
   window.scrollTo(0, 0);
 }
 
@@ -222,6 +223,7 @@ function home() {
   if (gr) t += '<button class="tile" onclick="go(\'rep\')"><b>Reporting</b><span>Tous les chiffres et contrôles de la semaine ou du mois, retards, conseils : sans ouvrir le PC.</span></button>';
   if (gr) t += '<button class="tile" onclick="window.open(\'https://sites.google.com/view/simulateurfoirail\', \'_blank\', \'noopener\')"><b>Simulateur prix & marges</b><span>Simuler une hausse de prix ou une baisse d’achat, et voir quoi renégocier. Réservé à Nasim et Wuissem (connexion Google).</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'prix\')"><b>Prix & offres</b><span>Mettre à jour un prix d’achat ou comparer l’offre d’un fournisseur à votre prix actuel.</span></button>';
+  if (gr) t += '<button class="tile" onclick="go(\'strator\')"><b>Suivi Strator</b><span>Prix d’achat à vérifier, stocks négatifs, prix à corriger : suivre les mises à jour à faire dans Strator.</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'depots\')"><b>Dépôts & télécollecte</b><span id="dp_sub">Calcul en cours…</span></button>';
   DRRES = null; $('view').innerHTML = (PAUSEMSG ? '<div class="msg" style="background:#d4edda">Contrôle mis en pause : vous pourrez le reprendre plus tard, sur ce téléphone ou sur un autre. Rien n’est envoyé aux gérants tant qu’il n’est pas terminé.</div>' : '') + '<div id="hm_pause">' + drBanner() + '</div>' + (x ? '' : '<div id="hm_imp"></div>') + t; PAUSEMSG = false; pauseSync();
   if (!x) homeStock();
@@ -1456,6 +1458,58 @@ function demDecide(id, st) {
   google.script.run.withSuccessHandler(function () { demCharge(function () { cuMsg(DM, 'Décision enregistrée : ' + st + '.', true); demView(); window.scrollTo(0, y); }); })
     .withFailureHandler(function (e) { cuMsg(DM, e.message); demView(); }).demandeDecider({employe: B.user.nom, pin: B.user.pin, extraNom: '', id: id, statut: st, com: c ? c.value : ''});
 }
+// ---------- Suivi Strator (gérants) ----------
+var ST = null;
+function stStart() {
+  ldRun('Chargement du suivi…', ['Lecture du suivi']);
+  ST = {d: null, msg: '', cat: '', sta: 'ouv', add: false};
+  stCharge(function () { ldDone(stView); });
+}
+function stCharge(cb) {
+  google.script.run.withSuccessHandler(function (r) { ST.d = r; cb(); })
+    .withFailureHandler(function (e) { $('view').innerHTML = cuErr(e); }).strLire({employe: B.user.nom, pin: B.user.pin, extraNom: ''});
+}
+function stF(k, v) { ST[k] = v; var y = window.scrollY; stView(); window.scrollTo(0, y); }
+function stCard(x) {
+  var cl = {'À faire': 'o', 'En cours': 'b', 'Corrigé': 'v', 'Ignoré': ''}[x.stat] || '';
+  var h = '<div class="dj ' + cl + '"><div class="dj1"><div style="flex:1"><b>' + esc(x.prod) + '</b><small>' + esc(x.cat) + (x.ref ? ' · réf. ' + esc(x.ref) : '') + '</small></div><span class="dst ' + (x.stat === 'Corrigé' ? 'ok' : (x.stat === 'En cours' ? 'bl' : (x.stat === 'Ignoré' ? '' : 'wa'))) + '" style="margin:0">' + esc(x.stat) + '</span></div>';
+  h += '<div class="dj3" style="font-size:14px">' + esc(x.con) + '</div>';
+  if (x.pv !== null || x.st !== null) h += '<div class="dj4">' + (x.pv !== null ? 'Prix de vente ' + eur(x.pv) : '') + (x.st !== null ? ' · stock ' + x.st : '') + (x.val ? ' · valeur ' + eur(x.val) : '') + '</div>';
+  if (x.maj) h += '<div class="dj4">Dernière mise à jour : ' + esc(mtFr(x.maj)) + (x.par ? ' par ' + esc(x.par) : '') + '</div>';
+  if (x.com) h += '<div class="dj4" style="font-size:13px">Note : ' + esc(x.com) + '</div>';
+  h += '<input id="sc' + x.id + '" maxlength="200" placeholder="Note (facultatif) : ce qui a été fait, prix trouvé…" style="margin-top:8px">';
+  ['À faire', 'En cours', 'Corrigé', 'Ignoré'].forEach(function (s) {
+    if (s !== x.stat) h += '<button class="nvb" style="width:auto;margin:6px 6px 0 0;padding:8px 12px;font-size:14px" onclick="stMaj(' + x.id + ',\'' + s + '\')">' + (s === 'Corrigé' ? '✔ Corrigé' : (s === 'En cours' ? 'En cours' : (s === 'Ignoré' ? 'Ignorer' : 'Remettre à faire'))) + '</button>';
+  });
+  return h + '</div>';
+}
+function stMaj(id, s) {
+  var c = $('sc' + id), y = window.scrollY;
+  google.script.run.withSuccessHandler(function () { stCharge(function () { cuMsg(ST, 'Mis à jour : ' + s + '.', true); stView(); window.scrollTo(0, y); }); })
+    .withFailureHandler(function (e) { cuMsg(ST, e.message); stView(); }).strMaj({employe: B.user.nom, pin: B.user.pin, extraNom: '', id: id, statut: s, com: c ? c.value : ''});
+}
+function stAdd() {
+  var p = $('sa_prod').value, c = $('sa_con').value, k = $('sa_cat').value;
+  if (!p.trim()) { cuMsg(ST, 'Indiquez le produit.'); stView(); return; }
+  google.script.run.withSuccessHandler(function () { ST.add = false; stCharge(function () { cuMsg(ST, 'Point ajouté au suivi.', true); stView(); window.scrollTo(0, 0); }); })
+    .withFailureHandler(function (e) { cuMsg(ST, e.message); stView(); }).strAjouter({employe: B.user.nom, pin: B.user.pin, extraNom: '', cat: k, prod: p, con: c});
+}
+function stView() {
+  var d = ST.d, it = d.items, n = {}, ouv = function (x) { return x.stat === 'À faire' || x.stat === 'En cours'; };
+  var h = '<div class="bn" style="background:#2E2E2E">' + IC.clip + '<span>Suivi Strator</span></div>' + ST.msg; ST.msg = '';
+  var nf = it.filter(function (x) { return x.stat === 'À faire'; }).length, ne = it.filter(function (x) { return x.stat === 'En cours'; }).length, nc = it.filter(function (x) { return x.stat === 'Corrigé'; }).length;
+  h += '<div class="line"><b>Où en est la mise à jour ?</b><p class="lg" style="margin:4px 0 8px">Relevé Strator du 30 novembre 2026 (gérants uniquement).</p>';
+  h += '<div class="fbar"><i style="width:' + (it.length ? Math.round(nc / it.length * 100) : 0) + '%"></i></div>';
+  h += '<p class="lg" style="margin:6px 0 0"><b>' + nf + '</b> à faire · <b>' + ne + '</b> en cours · <b>' + nc + '</b> corrigés sur ' + it.length + '</p></div>';
+  var cats = d.cats.filter(function (c) { return it.some(function (x) { return x.cat === c; }); });
+  h += '<div>' + cuChip(!ST.cat, 'Tout', 'stF(\'cat\',\'\')') + cats.map(function (c) { return cuChip(ST.cat === c, c + ' (' + it.filter(function (x) { return x.cat === c && ouv(x); }).length + ')', 'stF(\'cat\',\'' + c.replace(/'/g, '’') + '\')'); }).join('') + '</div>';
+  h += '<div>' + cuChip(ST.sta === 'ouv', 'À traiter', 'stF(\'sta\',\'ouv\')') + cuChip(ST.sta === 'fin', 'Corrigés / ignorés', 'stF(\'sta\',\'fin\')') + '</div>';
+  var list = it.filter(function (x) { return (!ST.cat || x.cat === ST.cat) && (ST.sta === 'ouv' ? ouv(x) : !ouv(x)); });
+  h += list.length ? list.map(stCard).join('') : '<p class="lg">Rien dans cette liste.</p>';
+  h += '<button class="nvb" style="margin:10px 0" onclick="ST.add=!ST.add;stView()">＋ Ajouter un point à suivre</button>';
+  if (ST.add) h += '<div class="line"><label class="fl" for="sa_cat">Type</label><select id="sa_cat">' + d.cats.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select><label class="fl" for="sa_prod">Produit</label><input id="sa_prod" maxlength="80"><label class="fl" for="sa_con">Ce qu’il y a à faire</label><input id="sa_con" maxlength="200"><button style="margin-top:10px" onclick="stAdd()">Ajouter</button></div>';
+  $('view').innerHTML = h;
+}
 // ---------- Commandes clients (préparation) ----------
 var CM = null, CM_U = ['pièce', 'carton', 'boîte', 'rouleau', 'sachet', 'paquet', 'kg', 'g'], CM_SUG = ['Charbon naturel', 'Charbon auto-allumant (rouleau)', 'Fleurs CBD', 'Résine CBD', 'Pré-roulés CBD', 'Aluminium chicha'];
 function cmNew() { return {tel: '', client: '', type: 'Établissement', pour: '', note: '', l: [{a: '', q: '1', u: 'carton'}]}; }
@@ -2390,7 +2444,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '3.9';
+var APP_VERSION = '4.0';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2406,6 +2460,7 @@ var APP_VERSION = '3.9';
 })();
 var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '4.0', d: '30 novembre 2026', t: ['Nouveau bloc réservé aux gérants : « Suivi Strator » (prix d’achat à vérifier, stocks négatifs, prix de vente à corriger), avec statut et note par ligne.']},
   {v: '3.9', d: '30 novembre 2026', t: ['Demandes clients : la date limite de commande Logista est maintenant celle de Strator (mardi 8 décembre, livraison jeudi 10).']},
   {v: '3.8', d: '30 novembre 2026', t: ['Demandes clients : photo du produit, type de client (particulier ou professionnel), jours de passage des fournisseurs (Logista, SOCOPI, Pyrénées Boissons).', 'Demandes et commandes : téléphone ou e-mail du client et bouton « Prévenir le client » (SMS ou mail déjà rédigé).']},
   {v: '3.7', d: '30 novembre 2026', t: ['Deux nouveaux blocs : « Demandes clients » (besoins des clients, avec fréquence de consommation, décision des gérants) et « Commandes clients » (commandes préparées pour un établissement ou un client, avec cases de préparation, remise et refaire une commande).']},
