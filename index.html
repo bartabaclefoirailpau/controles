@@ -350,6 +350,7 @@ function showRes() {
 function tabacStart() {
   ldRun('Chargement du catalogue…', ['Demande envoyée', 'Réception du catalogue', 'Préparation de la recherche']);
   google.script.run.withSuccessHandler(function (r) {
+    r.cat.forEach(function (c) { if (/chauffer \(sticks\)|^(terea|heets)\b/i.test(String(c[3]) + ' ' + String(c[1]))) c[2] = 'Tabac à chauffer · Terea / Heets'; });
     D = {cat: r.cat, max: B.max, seuils: B.seuilsTabac, emp: B.emp, types: B.types, creneaux: B.creneaux, effectifs: B.effectifs};
     prep(D.cat); ldDone(function () { tabacInit(D); });
   }).withFailureHandler(function (e) { $('view').textContent = 'Erreur : ' + e.message; }).getCatalogue();
@@ -2157,7 +2158,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '3.5';
+var APP_VERSION = '3.6';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2173,6 +2174,7 @@ var APP_VERSION = '3.5';
 })();
 var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '3.6', d: '30 novembre 2026', t: ['Contrôle du stock de tabac : les Terea et Heets ont maintenant leur propre famille « Tabac à chauffer · Terea / Heets » dans la liste des familles (avant, ils étaient cachés dans « Autres tabacs à fumer / chauffer »).']},
   {v: '3.5', d: '30 novembre 2026', t: ['Clôture : le créneau passe automatiquement (et ne se change plus) sur « Après midi » quand le type est « Clôture du soir ». Corrections d’affichage : case « Total compté » désormais pleine largeur (reprise sans détail) et champ date qui ne déborde plus.']},
   {v: '3.4', d: '30 novembre 2026', t: ['Reprise d’une journée passée : l’application demande maintenant le ticket Z de la caisse (comptage clôturé) au lieu du ticket X.']},
   {v: '3.3', d: '30 novembre 2026', t: ['Télécollecte simplifiée : un simple bouton « Apparue » par jour (plus de montant à saisir), avec alerte si une télécollecte n’apparaît pas depuis plus de 3 jours. Reprise d’une clôture passée : possibilité de dire « je n’ai pas le détail des billets » et de saisir seulement le total compté.']},
