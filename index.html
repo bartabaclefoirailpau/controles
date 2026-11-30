@@ -1494,7 +1494,7 @@ function tk(title, rows) {
 }
 function clPrepItems() {
   var docs = [], cash = [];
-  CL.c.forEach(function (n) { docs.push(['p_x' + n, '<b>Ticket X</b> de la caisse ' + n]); });
+  CL.c.forEach(function (n) { docs.push(['p_x' + n, '<b>Ticket ' + TX() + '</b> de la caisse ' + n]); });
   CL.c.forEach(function (n) { docs.push(['p_t' + n, '<b>TPE</b> de la caisse ' + n + ' : 2 tickets (contact et sans contact)']); });
   docs.push(['p_f', '<b>FDJ</b> : rapport journalier et rapport temps réel']);
   docs.push(['p_n', '<b>Nickel</b> : rapport d’activité']);
@@ -1579,8 +1579,9 @@ function clEnt() {
 function clType(v) { CL.v.cl_type = v; if (v === "Changement d'équipe") CL.v.cl_ent = ''; clEnt(); clCheck(); }
 function clCaisses() { CL.c = [1, 2].filter(function (n) { return $('cl_c' + n).checked; }); if ($('prep')) $('prep').innerHTML = clPrep(); clCheck(); }
 var CAMSVG = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+function TX() { return window.CL && CL.v && CL.v.cl_mode === 'reprise' ? 'Z' : 'X'; }
 var DOCLAB = {fj: 'FDJ journalier', fr: 'FDJ temps réel', nk: 'Nickel'};
-function docLabel(id) { return DOCLAB[id] || ((id.charAt(0) === 'x' ? 'ticket X' : 'TPE') + ' caisse ' + id.slice(1)); }
+function docLabel(id) { return DOCLAB[id] || ((id.charAt(0) === 'x' ? 'ticket ' + TX() + '' : 'TPE') + ' caisse ' + id.slice(1)); }
 function docType(id) { var c = id.charAt(0); return c === 'x' ? 'x' : (c === 't' ? 'tpe' : id); }
 function kv(l, id, neg) { var v = cv(id); return '<div class="kv"><span>' + l + '</span><b>' + (v === null ? '–' : (neg && v ? '−' : '') + eur(v)) + '</b></div>'; }
 function kvn(l, id) { var v = cv(id); return '<div class="kv"><span>' + l + '</span><b>' + (v === null ? '–' : v) + '</b></div>'; }
@@ -1589,7 +1590,7 @@ function recapT(n) { var p = 't' + n; return '<div class="rc">' + kv('Contact : 
 function recapFj() { return '<div class="rc">' + kv('Total des lots payés', 'f_lots') + '</div>'; }
 function recapFr() { return '<div class="rc">' + kv('Paiements', 'f_paie') + kv('Annulations paiements', 'f_ann') + '</div>'; }
 function recapNk() { return '<div class="rc">' + kv('Dépôts cash', 'n_dep') + kv('Retraits cash', 'n_ret') + kv('Commissions', 'n_com') + '</div>'; }
-function rowsX() { return tk('Ticket X de la caisse', ['Solde tiroir', ['ESPÈCES', 'xxx,xx'], ['CARTE BANCAIRE   nb', 'xxx,xx'], ['Total', 'xxx,xx'], 'Sorties', ['Remboursement jeux', '-xxx,xx'], ['Retrait Cash Back', '-xxx,xx']]); }
+function rowsX() { return tk('Ticket ' + TX() + ' de la caisse', ['Solde tiroir', ['ESPÈCES', 'xxx,xx'], ['CARTE BANCAIRE   nb', 'xxx,xx'], ['Total', 'xxx,xx'], 'Sorties', ['Remboursement jeux', '-xxx,xx'], ['Retrait Cash Back', '-xxx,xx']]); }
 function rowsT() { return tk('Ticket TPE', ['TOTAUX TRANSACTIONS', 'APPLICATION BANCAIRE (ou CB SANS CONTACT)', ['NBR TRANSACTIONS : Achats', 'nb'], ['MONTANTS EN EUR : Achats', 'xxx,xx']]); }
 function rowsFj() { return tk('Rapport FDJ « journalier »', ['RAPPORT JOURNALIER', 'LOTS PAYES LE jj/mm/aaaa', ['Total des lots payés', 'xxx,x €']]); }
 function rowsFr() { return tk('Rapport FDJ « temps réel »', ['RAPPORT JOURNALIER TEMPS REEL', '-----PAIEMENTS-----', ['TOTAL', 'xxx,xx €'], '-----ANNULATIONS PAIEMENTS-----', ['TOTAL', 'x,xx €']]); }
@@ -1667,7 +1668,7 @@ function clMan(id, on) { CL.man[id] = !!on; clRedraw(); }
 function clS1() {
   var h = '';
   CL.c.forEach(function (n) {
-    h += docCard('x' + n, 'Ticket X de la caisse ' + n, 'Photographiez le <b>ticket X</b> de la caisse ' + n + ' : il doit montrer « Solde tiroir » et « Sorties ».', rowsX(), manX(n), recapX(n));
+    h += docCard('x' + n, 'Ticket ' + TX() + ' de la caisse ' + n, 'Photographiez le <b>ticket ' + TX() + '</b> de la caisse ' + n + ' : il doit montrer « Solde tiroir » et « Sorties ».', rowsX(), manX(n), recapX(n));
     h += docCard('t' + n, 'TPE de la caisse ' + n, 'Photographiez les <b>2 tickets du TPE</b> de la caisse ' + n + ' : « Application bancaire » et « CB sans contact » (ensemble ou l’un après l’autre).', rowsT(), manT(n), recapT(n));
   });
   return h + '<div id="ck"></div>';
@@ -1677,7 +1678,7 @@ function clS2() {
   h += docCard('fj', 'FDJ : rapport journalier', 'Photographiez le <b>rapport FDJ « journalier »</b> (la fin du ticket : « Total des lots payés »).', rowsFj(), manFj(), recapFj());
   h += docCard('fr', 'FDJ : rapport temps réel', 'Photographiez le <b>rapport FDJ « temps réel »</b> (rubriques PAIEMENTS et ANNULATIONS PAIEMENTS).', rowsFr(), manFr(), recapFr());
   h += '<div class="line"><b>Remboursements lus sur les tickets X</b>' + CL.c.map(function (n) { return '<div class="kv"><span>Caisse ' + n + ' : jeux / loto</span><b>' + (cv('x' + n + 'jeux') === null ? '–' : eur(cv('x' + n + 'jeux'))) + ' / ' + (cv('x' + n + 'loto') === null ? '–' : eur(cv('x' + n + 'loto'))) + '</b></div>'; }).join('') +
-    '<p class="lg">Si une ligne reste rouge, la lecture d’un ticket X peut être fausse : reprenez sa photo.</p>' + CL.c.map(function (n) { return docMini('x' + n, 'Reprendre la photo du ticket X caisse ' + n); }).join('') + '</div>';
+    '<p class="lg">Si une ligne reste rouge, la lecture d’un ticket ' + TX() + ' peut être fausse : reprenez sa photo.</p>' + CL.c.map(function (n) { return docMini('x' + n, 'Reprendre la photo du ticket ' + TX() + ' caisse ' + n); }).join('') + '</div>';
   if (cu.n) h += '<p class="lg">Déjà enregistré aujourd’hui : jeux ' + eur(cu.jeux) + ', loto ' + eur(cu.loto) + '. Les rapports FDJ cumulent la journée.</p>';
   return h + '<div id="ck"></div><div id="ovw"></div>';
 }
@@ -1690,18 +1691,18 @@ function ccbDecl(n) {
 }
 function ccbField(n) {
   var id = 'x' + n + 'ccb', rd = CL.rd[n] || 0, rc = cv('x' + n + 'rcb') || 0, v = CL.v[id] === undefined ? '' : CL.v[id];
-  return '<label class="fl" for="' + id + '">Commission cash back (€)<small>' + (rd > 0 ? 'Lue sur le ticket : ' + eur(rd) + '. Si c’est faux, corrigez : ce sera noté « déclaratif ».' : (rc > 0 ? 'Non lue sur la photo : saisissez-la d’après la ligne « Commission Cash Back » du ticket X. Elle sera notée « déclaratif ».' : 'Aucune commission lue. S’il y en a une quand même sur le ticket X, saisissez-la : elle sera notée « déclaratif ».')) + '</small></label><input id="' + id + '" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(v) + '" oninput="clIn(this,0)">';
+  return '<label class="fl" for="' + id + '">Commission cash back (€)<small>' + (rd > 0 ? 'Lue sur le ticket : ' + eur(rd) + '. Si c’est faux, corrigez : ce sera noté « déclaratif ».' : (rc > 0 ? 'Non lue sur la photo : saisissez-la d’après la ligne « Commission Cash Back » du ticket ' + TX() + '. Elle sera notée « déclaratif ».' : 'Aucune commission lue. S’il y en a une quand même sur le ticket ' + TX() + ', saisissez-la : elle sera notée « déclaratif ».')) + '</small></label><input id="' + id + '" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(v) + '" oninput="clIn(this,0)">';
 }
 function clS3() {
-  var h = '<div class="line"><b>Cash back</b><p class="lg">Les montants viennent des tickets X déjà photographiés. La commission est variable : si la photo ne l’a pas lue, ou l’a mal lue, saisissez-la d’après le ticket X.</p></div>';
+  var h = '<div class="line"><b>Cash back</b><p class="lg">Les montants viennent des tickets X déjà photographiés. La commission est variable : si la photo ne l’a pas lue, ou l’a mal lue, saisissez-la d’après le ticket ' + TX() + '.</p></div>';
   CL.c.forEach(function (n) {
-    h += '<div class="line"><b>Caisse ' + n + '</b><div class="rc">' + kv('Retrait cash back', 'x' + n + 'rcb', 1) + kv('Dépôt cash back', 'x' + n + 'dcb') + '</div>' + ccbField(n) + docMini('x' + n, 'Reprendre la photo du ticket X caisse ' + n) + '</div>';
+    h += '<div class="line"><b>Caisse ' + n + '</b><div class="rc">' + kv('Retrait cash back', 'x' + n + 'rcb', 1) + kv('Dépôt cash back', 'x' + n + 'dcb') + '</div>' + ccbField(n) + docMini('x' + n, 'Reprendre la photo du ticket ' + TX() + ' caisse ' + n) + '</div>';
   });
   return h + '<div id="ck"></div><div id="ovw"></div>';
 }
 function clS4() {
   var h = docCard('nk', 'Nickel : rapport d’activité', 'Photographiez le <b>rapport d’activité Nickel</b> (rubriques DEPOTS CASH et RETRAITS CASH).', rowsNk(), manNk(), recapNk());
-  h += '<div class="line"><b>Nickel lu sur les tickets X</b>' + CL.c.map(function (n) { return '<div class="rc"><div class="kv"><span>Caisse ' + n + ' : dépôt / retrait</span><b>' + (cv('x' + n + 'dnk') === null ? '–' : eur(cv('x' + n + 'dnk'))) + ' / ' + (cv('x' + n + 'rnk') === null ? '–' : eur(cv('x' + n + 'rnk'))) + '</b></div></div>' + docMini('x' + n, 'Reprendre la photo du ticket X caisse ' + n); }).join('') + '</div>';
+  h += '<div class="line"><b>Nickel lu sur les tickets X</b>' + CL.c.map(function (n) { return '<div class="rc"><div class="kv"><span>Caisse ' + n + ' : dépôt / retrait</span><b>' + (cv('x' + n + 'dnk') === null ? '–' : eur(cv('x' + n + 'dnk'))) + ' / ' + (cv('x' + n + 'rnk') === null ? '–' : eur(cv('x' + n + 'rnk'))) + '</b></div></div>' + docMini('x' + n, 'Reprendre la photo du ticket ' + TX() + ' caisse ' + n); }).join('') + '</div>';
   return h + '<div id="ck"></div><div id="ovw"></div>';
 }
 function dk(n, d) { return 'k' + n + '_' + String(d).replace('.', 'p'); }
@@ -1727,7 +1728,7 @@ function clS5() {
   var h = '<div class="stk" id="stk"></div>' + (CL.v.cl_mode === 'reprise' && !CL.sm ? '<div class="line"><label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:24px;height:24px;flex:0 0 auto"' + (clNod() ? ' checked' : '') + ' onchange="clNodSet(this.checked)"><span><b>Je n’ai pas le détail des billets</b><br><small>Je connais seulement le total compté : je saisis le montant, sans billets ni pièces.</small></span></label></div>' : '') + '<div class="line"><b>' + (CL.sm ? 'Comptez tout le tiroir' : 'Comptez uniquement la recette') + '</b><p class="lg">' + (CL.sm ? 'Le fond de caisse fait partie du tiroir : comptez-le avec le reste.' + (CL.src === 'photos' ? ' Comptage annoncé par l’employé : il sera noté « non vérifié sur place ».' : '') : 'Le fond de caisse reste dans le tiroir : ne le comptez pas.') + ' Le bandeau en haut reste affiché : il montre ce qui est mis et ce qui reste.</p></div>';
   CL.c.forEach(function (n) {
     var pv = CL.v['k' + n + '_pieces'] === undefined ? '' : CL.v['k' + n + '_pieces'];
-    h += '<div class="line"><b>Caisse ' + n + '</b><div class="rc">' + (CL.sm ? '<div class="kv"><span>Fond de caisse</span><b>' + eur(CL.info.fonds[n]) + '</b></div>' + kv('Espèces du ticket X', 'x' + n + 'esp') + '<div class="kv"><span><b>À trouver dans le tiroir</b></span><b>' + (clRes(n).att === null ? '–' : eur(clRes(n).att)) + '</b></div>' : kv('Espèces du ticket X (à trouver)', 'x' + n + 'esp')) + '</div>' + (clNod() ? '<div class="brow"><span class="bl" style="flex:1">Total compté (€)</span><input id="k' + n + '_tot" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(CL.v['k' + n + '_tot'] === undefined ? '' : CL.v['k' + n + '_tot']) + '" placeholder="recette en €" oninput="clIn(this,0)"></div>' : '<div class="sec">Billets : nombre de chaque sorte</div>' + DEN_B.map(function (d) { return brow(n, d); }).join('') +
+    h += '<div class="line"><b>Caisse ' + n + '</b><div class="rc">' + (CL.sm ? '<div class="kv"><span>Fond de caisse</span><b>' + eur(CL.info.fonds[n]) + '</b></div>' + kv('Espèces du ticket ' + TX() + '', 'x' + n + 'esp') + '<div class="kv"><span><b>À trouver dans le tiroir</b></span><b>' + (clRes(n).att === null ? '–' : eur(clRes(n).att)) + '</b></div>' : kv('Espèces du ticket ' + TX() + ' (à trouver)', 'x' + n + 'esp')) + '</div>' + (clNod() ? '<div class="brow"><span class="bl" style="flex:1">Total compté (€)</span><input id="k' + n + '_tot" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(CL.v['k' + n + '_tot'] === undefined ? '' : CL.v['k' + n + '_tot']) + '" placeholder="recette en €" oninput="clIn(this,0)"></div>' : '<div class="sec">Billets : nombre de chaque sorte</div>' + DEN_B.map(function (d) { return brow(n, d); }).join('') +
       '<div class="brow"><span class="bl">Pièces</span><span class="bx"></span><input id="k' + n + '_pieces" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(pv) + '" placeholder="total en €" oninput="clIn(this,0)"><span class="bt">0 si aucune</span></div>') +
       '<div id="kr' + n + '" style="margin-top:10px"></div></div>';
   });
@@ -1775,25 +1776,25 @@ function clChecks() {
   function add(step, label, a, b, hint, unit, note) { out.push({step: step, label: label, a: a, b: b, hint: hint, unit: unit || '€', note: note || '', ok: (a === null || b === null) ? null : Math.abs(a - b) <= 0.005}); }
   CL.c.forEach(function (n) {
     var cb = cv('x' + n + 'cb'), tA = cv('t' + n + 'a'), tB = cv('t' + n + 'b'), nA = cv('t' + n + 'an'), nB = cv('t' + n + 'bn'), nX = cv('x' + n + 'cbn'), esp = cv('x' + n + 'esp'), tot = cv('x' + n + 'tot');
-    add(1, 'Caisse ' + n + ' : carte du ticket X = tickets du TPE (contact + sans contact)', cb, (tA === null || tB === null) ? null : r2(tA + tB), 'relisez la ligne carte du ticket X et les deux tickets du TPE');
+    add(1, 'Caisse ' + n + ' : carte du ticket ' + TX() + ' = tickets du TPE (contact + sans contact)', cb, (tA === null || tB === null) ? null : r2(tA + tB), 'relisez la ligne carte du ticket ' + TX() + ' et les deux tickets du TPE');
     add(1, 'Caisse ' + n + ' : nombre de paiements carte', nX, (nA === null || nB === null) ? null : nA + nB, 'relisez les nombres de transactions', 'n');
-    add(3, 'Caisse ' + n + ' : retrait cash back = dépôt cash back', cv('x' + n + 'rcb'), cv('x' + n + 'dcb'), 'relisez les lignes cash back du ticket X');
+    add(3, 'Caisse ' + n + ' : retrait cash back = dépôt cash back', cv('x' + n + 'rcb'), cv('x' + n + 'dcb'), 'relisez les lignes cash back du ticket ' + TX() + '');
     var rcn = cv('x' + n + 'rcb');
-    if (rcn !== null && rcn > 0) { var cc = cv('x' + n + 'ccb'); out.push({step: 3, label: 'Caisse ' + n + ' : commission cash back renseignée', a: cc === null ? '–' : eur(cc), b: '', unit: 't', hint: 'saisissez la commission de la ligne « Commission Cash Back » du ticket X', note: '', ok: cc !== null}); }
+    if (rcn !== null && rcn > 0) { var cc = cv('x' + n + 'ccb'); out.push({step: 3, label: 'Caisse ' + n + ' : commission cash back renseignée', a: cc === null ? '–' : eur(cc), b: '', unit: 't', hint: 'saisissez la commission de la ligne « Commission Cash Back » du ticket ' + TX() + '', note: '', ok: cc !== null}); }
     var dd = CL.v['x' + n + 'dates'], att = CL.v.cl_mode === 'reprise' ? CL.v.cl_date : I.aujourdhui;
-    if (dd) { var lst = dd.split(','); out.push({step: 1, label: 'Caisse ' + n + ' : le ticket X est bien de la journée du ' + fr(att), a: fr(lst[0]), b: fr(att), unit: 't', hint: CL.v.cl_mode === 'reprise' ? 'ce ticket n’est pas de la journée choisie : prenez le bon ticket ou corrigez la date à l’étape 1' : 'ce ticket n’est pas d’aujourd’hui : s’il s’agit d’une journée passée, revenez à l’étape 1 et choisissez « Reprise »', note: '', ok: lst.indexOf(att) >= 0}); }
+    if (dd) { var lst = dd.split(','); out.push({step: 1, label: 'Caisse ' + n + ' : le ticket ' + TX() + ' est bien de la journée du ' + fr(att), a: fr(lst[0]), b: fr(att), unit: 't', hint: CL.v.cl_mode === 'reprise' ? 'ce ticket n’est pas de la journée choisie : prenez le bon ticket ou corrigez la date à l’étape 1' : 'ce ticket n’est pas d’aujourd’hui : s’il s’agit d’une journée passée, revenez à l’étape 1 et choisissez « Reprise »', note: '', ok: lst.indexOf(att) >= 0}); }
     var ed = CL.v['x' + n + 'edition'];
-    if (CL.sm && ed) { var age = Math.round((Date.now() - new Date(ed.replace(' ', 'T') + ':00').getTime()) / 60000); out.push({step: 1, soft: true, label: 'Caisse ' + n + ' : ticket X imprimé il y a moins de ' + I.ageMax + ' minutes', a: 'imprimé à ' + ed.slice(11) + ' (il y a ' + age + ' min)', b: '', unit: 't', hint: 'ticket trop ancien : demandez un nouveau ticket X', note: '', ok: age <= I.ageMax && age >= -5}); }
+    if (CL.sm && ed) { var age = Math.round((Date.now() - new Date(ed.replace(' ', 'T') + ':00').getTime()) / 60000); out.push({step: 1, soft: true, label: 'Caisse ' + n + ' : ticket ' + TX() + ' imprimé il y a moins de ' + I.ageMax + ' minutes', a: 'imprimé à ' + ed.slice(11) + ' (il y a ' + age + ' min)', b: '', unit: 't', hint: 'ticket trop ancien : demandez un nouveau ticket ' + TX() + '', note: '', ok: age <= I.ageMax && age >= -5}); }
     add(1, 'Caisse ' + n + ' : espèces + carte = total du tiroir', (esp === null || cb === null) ? null : r2(esp + cb), tot, 'relisez les lignes espèces et total du solde tiroir');
   });
   var jeux = clSum('jeux'), loto = clSum('loto'), dnk = clSum('dnk'), rnk = clSum('rnk'), paie = cv('f_paie'), ann = cv('f_ann'), cu = I.cumul, net = (paie === null || ann === null) ? null : r2(paie - ann);
   // Le ticket X couvre soit toute la journée (non remis à zéro), soit seulement la période : on accepte les deux cas
   function cum(a, s, c) { if (s === null) return null; return (a !== null && Math.abs(a - s) > 0.005 && Math.abs(a - s - c) <= 0.005) ? r2(s + c) : s; }
-  function nt(a, s, c) { if (s === null || !c) return ''; if (a !== null && Math.abs(a - s) <= 0.005) return 'Le ticket X couvre déjà toute la journée : les clôtures précédentes (' + eur(c) + ') ne sont pas ajoutées'; if (a !== null && Math.abs(a - s - c) <= 0.005) return 'Dont ' + eur(c) + ' déjà enregistrés aujourd’hui'; return 'Ni le ticket X seul (' + eur(s) + '), ni le ticket X avec les clôtures précédentes (' + eur(r2(s + c)) + ') ne correspondent au rapport'; }
+  function nt(a, s, c) { if (s === null || !c) return ''; if (a !== null && Math.abs(a - s) <= 0.005) return 'Le ticket ' + TX() + ' couvre déjà toute la journée : les clôtures précédentes (' + eur(c) + ') ne sont pas ajoutées'; if (a !== null && Math.abs(a - s - c) <= 0.005) return 'Dont ' + eur(c) + ' déjà enregistrés aujourd’hui'; return 'Ni le ticket ' + TX() + ' seul (' + eur(s) + '), ni le ticket ' + TX() + ' avec les clôtures précédentes (' + eur(r2(s + c)) + ') ne correspondent au rapport'; }
   add(2, 'Jeux : lots payés FDJ = remboursements jeux (cumul du jour)', cv('f_lots'), cum(cv('f_lots'), jeux, cu.jeux), 'relisez le rapport FDJ et la ligne Remboursement jeux', '€', nt(cv('f_lots'), jeux, cu.jeux));
   add(2, 'Loto : paiements FDJ moins annulations = remboursements loto (cumul du jour)', net, cum(net, loto, cu.loto), 'relisez le rapport temps réel et la ligne Remboursement loto', '€', nt(net, loto, cu.loto));
   add(4, 'Nickel : dépôts cash du rapport = Dépôt Nickel des tickets X (cumul du jour)', cv('n_dep'), cum(cv('n_dep'), dnk, cu.dnk), 'relisez le rapport Nickel et la famille Dépôt Nickel', '€', nt(cv('n_dep'), dnk, cu.dnk));
-  add(4, 'Nickel : retraits cash du rapport = retraits Nickel des tickets X (cumul du jour)', cv('n_ret'), cum(cv('n_ret'), rnk, cu.rnk), 'relisez le rapport Nickel et les sorties du ticket X', '€', nt(cv('n_ret'), rnk, cu.rnk));
+  add(4, 'Nickel : retraits cash du rapport = retraits Nickel des tickets X (cumul du jour)', cv('n_ret'), cum(cv('n_ret'), rnk, cu.rnk), 'relisez le rapport Nickel et les sorties du ticket ' + TX() + '', '€', nt(cv('n_ret'), rnk, cu.rnk));
   return out;
 }
 function ckHtml(c) {
@@ -1842,7 +1843,7 @@ function clCheck() {
     var r = clRes(n), q = CL.info.seuils, el = $('kr' + n); if (!el) return;
     DEN_B.forEach(function (d) { var b = $('bt' + dk(n, d)), x = cv(dk(n, d)); if (b) b.textContent = x ? eur(x * d) : ''; });
     var mis = misSoFar(n), esp = r.att, reste = esp === null ? null : r2(esp - mis);
-    var h = '<div class="rc"><div class="kv"><span>Mis (billets + pièces)</span><b>' + eur(mis) + '</b></div><div class="kv"><span>' + (CL.sm ? 'À trouver (fond + espèces du ticket X)' : 'À trouver (espèces du ticket X)') + '</span><b>' + (esp === null ? '–' : eur(esp)) + '</b></div><div class="kv"><span>' + (reste !== null && reste < 0 ? 'En trop' : 'Reste à compter') + '</span><b style="color:' + (reste === null ? '#555' : (reste === 0 ? '#2e7d32' : (reste < 0 ? '#c62828' : '#8A6440'))) + '">' + (reste === null ? '–' : eur(Math.abs(reste))) + '</b></div></div>';
+    var h = '<div class="rc"><div class="kv"><span>Mis (billets + pièces)</span><b>' + eur(mis) + '</b></div><div class="kv"><span>' + (CL.sm ? 'À trouver (fond + espèces du ticket ' + TX() + ')' : 'À trouver (espèces du ticket ' + TX() + ')') + '</span><b>' + (esp === null ? '–' : eur(esp)) + '</b></div><div class="kv"><span>' + (reste !== null && reste < 0 ? 'En trop' : 'Reste à compter') + '</span><b style="color:' + (reste === null ? '#555' : (reste === 0 ? '#2e7d32' : (reste < 0 ? '#c62828' : '#8A6440'))) + '">' + (reste === null ? '–' : eur(Math.abs(reste))) + '</b></div></div>';
     if (r.compte === null) h += '<p class="lg">Saisissez aussi le total des pièces (0 s’il n’y en a pas) pour terminer.</p>';
     else if (r.att !== null) h += '<div class="tot st-' + st(r.ecart, q.s1, q.s2)[0] + '" style="font-size:20px">Écart : ' + (r.ecart > 0 ? '+' : '') + eur(r.ecart) + ' · ' + st(r.ecart, q.s1, q.s2)[1] + '</div>' + (CL.sm ? '<div>Total du tiroir compté : <b>' + eur(r.compte) + '</b> (fond de caisse ' + eur(r.fond) + ' compris).</div>' : '<div>Recette à sortir : <b>' + eur(r.recette) + '</b>. Le fond de caisse (' + eur(r.fond) + ') reste dans le tiroir.</div>');
     el.innerHTML = h;
@@ -2146,7 +2147,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '3.3';
+var APP_VERSION = '3.4';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2162,6 +2163,7 @@ var APP_VERSION = '3.3';
 })();
 var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '3.4', d: '30 novembre 2026', t: ['Reprise d’une journée passée : l’application demande maintenant le ticket Z de la caisse (comptage clôturé) au lieu du ticket X.']},
   {v: '3.3', d: '30 novembre 2026', t: ['Télécollecte simplifiée : un simple bouton « Apparue » par jour (plus de montant à saisir), avec alerte si une télécollecte n’apparaît pas depuis plus de 3 jours. Reprise d’une clôture passée : possibilité de dire « je n’ai pas le détail des billets » et de saisir seulement le total compté.']},
   {v: '3.2', d: '30 novembre 2026', t: ['Dépôts & télécollecte : on peut maintenant supprimer une ligne de clôture en double (bouton « Supprimer une ligne en double » sous le jour). Nouvel onglet Télécollecte : CB des clôtures jour par jour, montant crédité par la banque, vue semaine et mois avec ce qui reste à recevoir.']},
   {v: '3.1', d: '30 novembre 2026', t: ['Achats Metro : saisie plus rapide. On touche une bulle, une fenêtre s’ouvre en bas avec de gros boutons − et + pour le stock restant (et la quantité à prendre pour les gérants), puis « Valider ». La page ne remonte plus en haut.']},
