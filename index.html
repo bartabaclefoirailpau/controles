@@ -176,6 +176,8 @@ function pgStart(id) {
 }
 function pgStop() { clearInterval(CL.pgt); CL.pg = null; }
 var INFO = {
+  demandes: ['Demandes clients', 'Un client cherche un produit que nous n’avons pas (tabac, vapotage, puff, CBD, chicha…) ? Notez-le avec la fréquence de consommation. Les gérants décident ensuite de le commander ou non.'],
+  cmds: ['Commandes clients', 'Commandes préparées pour un établissement ou un client (CBD, charbon de chicha…) : saisissez les articles, cochez au fur et à mesure de la préparation, puis marquez la commande prête et remise.'],
   metro: ['Achats Metro', 'Liste de courses partagée pour le bar (plus besoin de message dans le groupe) et achats pro du mois. Courses perso : ne pas saisir.'],
   presse: ['Invendus Pyrénées Presse', 'À déclarer chaque soir : touchez le jour dans le calendrier et indiquez le nombre d’invendus de chaque titre. Cela permet de vérifier l’avoir du distributeur.'],
   stock: ['Stock fin de mois', 'À faire le dernier jour du mois : fûts, CO2, café, sucres et déca. En cours : part restante du fût ou du paquet entamé (0,5 = moitié). Neuves : nombre d’unités neuves. Mettre 0 si rien.'],
@@ -203,7 +205,7 @@ function go(v) {
   $('sub').textContent = i ? i[0] : 'Choisissez le contrôle à effectuer';
   $('info').style.display = i ? 'block' : 'none'; $('info').textContent = i ? i[1] : '';
   $('back').style.display = i && (v === 'stock' || v === 'tabac' || v === 'ctrl' || v === 'cloture') ? 'block' : 'none'; $('back2').style.display = i ? 'block' : 'none';
-  if (v === 'stock') stockView(); else if (v === 'tabac') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'metro') metroStart(); else if (v === 'rep') repStart(); else home();
+  if (v === 'stock') stockView(); else if (v === 'tabac') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'metro') metroStart(); else if (v === 'demandes') demStart(); else if (v === 'cmds') cmStart(); else if (v === 'rep') repStart(); else home();
   window.scrollTo(0, 0);
 }
 
@@ -213,6 +215,8 @@ function home() {
   if (!x) t += '<button class="tile" onclick="go(\'stock\')"><b>Stock fin de mois</b><span>Fûts, café, sucres et déca : saisir les quantités du dernier jour du mois.</span></button>' +
     '<button class="tile" onclick="go(\'ctrl\')"><b>Contrôle de stock</b><span id="ct_sub">Tabac, boissons, vape, CBD, articles fumeurs, FDJ, confiserie : écarts entre Strator et le comptage, rapport et validation.</span></button>' +
     '<button class="tile" onclick="go(\'presse\')"><b>Invendus presse</b><span>Déclarer les invendus Pyrénées Presse : titres reçus et invendus du jour.</span></button>' +
+    '<button class="tile" onclick="go(\'demandes\')"><b>Demandes clients</b><span>Un client cherche un produit ? Notez-le avec sa fréquence de consommation : les gérants décident de le prendre ou non.</span></button>' +
+    '<button class="tile" onclick="go(\'cmds\')"><b>Commandes clients</b><span>Commandes préparées pour un établissement ou un client (CBD, charbon de chicha…), avec suivi de la préparation.</span></button>' +
     '<button class="tile" onclick="go(\'metro\')"><b>Achats Metro</b><span>Liste de courses partagée (viennoiseries, oranges, gobelets…) et achats pro du mois.</span></button>' +
     '<button class="tile" onclick="go(\'hist\')"><b>Mes contrôles</b><span>Retrouver les contrôles faits et validés, par date et par type, avec leur rapport.</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'rep\')"><b>Reporting</b><span>Tous les chiffres et contrôles de la semaine ou du mois, retards, conseils : sans ouvrir le PC.</span></button>';
@@ -1320,6 +1324,165 @@ function tcTog(iso) {
   google.script.run.withSuccessHandler(function () {}).withFailureHandler(function (e) { j.bq = !nv; TC.msg = '<div class="msg" style="background:#f8d7da">Non enregistré : ' + esc(e.message) + '</div>'; var y2 = window.scrollY; tcView(); window.scrollTo(0, y2); })
     .telecolSauver({employe: B.user.nom, pin: B.user.pin, extraNom: '', iso: iso, ok: nv});
 }
+// ---------- Demandes clients (besoins) ----------
+var DM = null;
+function cuErr(e) { return '<div class="msg" style="background:#f8d7da">' + esc(e.message || String(e)) + '</div>'; }
+function cuMsg(o, t, ok) { o.msg = '<div class="msg" style="background:' + (ok ? '#d4edda' : '#f8d7da') + '">' + esc(t) + '</div>'; }
+function cuChip(on, label, js) { return '<button type="button" class="nvb" style="width:auto;margin:0 6px 6px 0;padding:8px 12px;font-size:15px;' + (on ? 'background:#8A6440;color:#fff;border-color:#8A6440' : '') + '" onclick="' + js + '">' + esc(label) + '</button>'; }
+function demStart() {
+  ldRun('Chargement des demandes…', ['Demande envoyée', 'Lecture des demandes']);
+  DM = {d: null, msg: '', f: {cat: '', freq: '', prod: '', qte: '', cli: '', info: ''}};
+  demCharge(function () { ldDone(demView); });
+}
+function demCharge(cb) {
+  google.script.run.withSuccessHandler(function (r) { DM.d = r; cb(); })
+    .withFailureHandler(function (e) { $('view').innerHTML = cuErr(e); }).demandeLire({employe: B.user.nom, pin: B.user.pin, extraNom: ''});
+}
+function demSync() { ['prod', 'qte', 'cli', 'info'].forEach(function (k) { var e = $('dm_' + k); if (e) DM.f[k] = e.value; }); var s = $('dm_freq'); if (s) DM.f.freq = s.value; }
+function demPick(k, v) { demSync(); DM.f[k] = v; var y = window.scrollY; demView(); window.scrollTo(0, y); }
+function demCard(x, ger) {
+  var cl = {'À étudier': 'o', 'À commander': 'b', 'Commandé': 'v', 'Déjà en stock': 'v', 'Refusé': 'r'}[x.st] || '';
+  var h = '<div class="dj ' + cl + '"><div class="dj1"><div style="flex:1"><b>' + esc(x.prod) + '</b><small>' + esc(x.cat) + ' · ' + esc(x.freq) + ' · ' + esc(x.qte) + '</small></div>' + (x.nb > 1 ? '<span class="dst wa" style="margin:0">demandé ' + x.nb + ' fois</span>' : '') + '</div>';
+  if (x.cli) h += '<div class="dj3">Client : ' + esc(x.cli) + '</div>';
+  if (x.info) h += '<div class="dj4" style="font-size:13px">' + esc(x.info) + '</div>';
+  h += '<div class="dj4">Noté par ' + esc(x.emp) + ' le ' + esc(mtFr(x.d)) + '</div>';
+  h += '<span class="dst ' + (cl === 'v' ? 'ok' : (cl === 'r' ? 'ko' : (cl === 'b' ? 'bl' : 'wa'))) + '">' + esc(x.st) + '</span>';
+  if (x.com) h += '<div class="dj4" style="font-size:13px">Gérant : ' + esc(x.com) + (x.par ? ' (' + esc(x.par) + ')' : '') + '</div>';
+  if (ger && (x.st === 'À étudier' || x.st === 'À commander')) {
+    var b = function (st, lib) { return '<button class="nvb" style="width:auto;margin:6px 6px 0 0;padding:8px 12px;font-size:14px" onclick="demDecide(' + x.id + ',\'' + st + '\')">' + lib + '</button>'; };
+    h += '<input id="dc' + x.id + '" maxlength="160" placeholder="Commentaire pour l’équipe (facultatif)" style="margin-top:8px">' + (x.st === 'À étudier' ? b('À commander', 'On le prend') + b('Déjà en stock', 'Déjà en stock') + b('Refusé', 'On ne le prend pas') : b('Commandé', 'Marqué commandé') + b('Refusé', 'Finalement non'));
+  }
+  return h + '</div>';
+}
+function demView() {
+  var d = DM.d, f = DM.f, ger = d.gerant, items = d.items;
+  var h = '<div class="bn" style="background:#2E2E2E">' + IC.clip + '<span>Demandes clients</span></div>' + DM.msg; DM.msg = '';
+  h += '<div class="line"><b>Un client cherche un produit ?</b><p class="lg">Notez-le ici. Nasim et Wuissem décident ensuite de le commander ou non.</p>';
+  h += '<label class="fl">Type de produit</label><div>' + d.cats.map(function (c) { return cuChip(f.cat === c, c, 'demPick(\'cat\',\'' + c.replace(/'/g, '') + '\')'); }).join('') + '</div>';
+  h += '<label class="fl" for="dm_prod">Produit demandé</label><input id="dm_prod" maxlength="80" placeholder="Ex : Peter Stuyvesant rouge, paquet normal" value="' + esc(f.prod) + '">';
+  h += '<label class="fl" for="dm_freq">Il en consomme…</label><select id="dm_freq" onchange="demSync()"><option value="">Choisir la fréquence</option>' + d.freqs.map(function (q) { return '<option' + (f.freq === q ? ' selected' : '') + '>' + esc(q) + '</option>'; }).join('') + '</select>';
+  h += '<label class="fl" for="dm_qte">Quantité achetée à chaque fois</label><input id="dm_qte" maxlength="40" placeholder="Ex : 1 paquet, 1 cartouche, 2 puffs" value="' + esc(f.qte) + '">';
+  h += '<label class="fl" for="dm_cli">Client (prénom ou surnom, facultatif)</label><input id="dm_cli" maxlength="40" value="' + esc(f.cli) + '">';
+  h += '<label class="fl" for="dm_info">Autres infos utiles (marque, goût, taille, prix qu’il accepte…)</label><input id="dm_info" maxlength="160" value="' + esc(f.info) + '">';
+  h += '<button id="dm_go" style="margin-top:10px" onclick="demSend()">Envoyer la demande</button></div>';
+  var att = items.filter(function (x) { return x.st === 'À étudier'; }), cmd = items.filter(function (x) { return x.st === 'À commander'; }), rec = items.filter(function (x) { return x.st !== 'À étudier' && x.st !== 'À commander'; });
+  h += '<div class="sec">À étudier par les gérants (' + att.length + ')</div>' + (att.length ? att.map(function (x) { return demCard(x, ger); }).join('') : '<p class="lg">Aucune demande en attente.</p>');
+  if (cmd.length) h += '<div class="sec">Acceptées, à commander (' + cmd.length + ')</div>' + cmd.map(function (x) { return demCard(x, ger); }).join('');
+  if (rec.length) h += '<div class="sec">Décisions récentes</div>' + rec.map(function (x) { return demCard(x, ger); }).join('');
+  $('view').innerHTML = h;
+}
+function demSend() {
+  demSync(); var f = DM.f;
+  if (!f.cat) { cuMsg(DM, 'Choisissez le type de produit.'); demView(); return; }
+  if (!f.prod.trim()) { cuMsg(DM, 'Indiquez le produit demandé.'); demView(); return; }
+  if (!f.freq) { cuMsg(DM, 'Indiquez la fréquence de consommation.'); demView(); return; }
+  if (!f.qte.trim()) { cuMsg(DM, 'Indiquez la quantité achetée à chaque fois.'); demView(); return; }
+  var b = $('dm_go'); b.disabled = true; b.textContent = 'Envoi…';
+  google.script.run.withSuccessHandler(function (r) {
+    DM.f = {cat: '', freq: '', prod: '', qte: '', cli: '', info: ''};
+    demCharge(function () { cuMsg(DM, r.fusion ? 'Cette demande existait déjà : elle compte maintenant ' + r.nb + ' fois. Merci !' : 'Demande envoyée aux gérants. Merci !', true); demView(); window.scrollTo(0, 0); });
+  }).withFailureHandler(function (e) { cuMsg(DM, e.message); demView(); })
+    .demandeAjouter({employe: B.user.nom, pin: B.user.pin, extraNom: '', cat: f.cat, prod: f.prod, freq: f.freq, qte: f.qte, cli: f.cli, info: f.info});
+}
+function demDecide(id, st) {
+  var c = $('dc' + id), y = window.scrollY;
+  google.script.run.withSuccessHandler(function () { demCharge(function () { cuMsg(DM, 'Décision enregistrée : ' + st + '.', true); demView(); window.scrollTo(0, y); }); })
+    .withFailureHandler(function (e) { cuMsg(DM, e.message); demView(); }).demandeDecider({employe: B.user.nom, pin: B.user.pin, extraNom: '', id: id, statut: st, com: c ? c.value : ''});
+}
+// ---------- Commandes clients (préparation) ----------
+var CM = null, CM_U = ['pièce', 'carton', 'boîte', 'rouleau', 'sachet', 'paquet', 'kg', 'g'], CM_SUG = ['Charbon naturel', 'Charbon auto-allumant (rouleau)', 'Fleurs CBD', 'Résine CBD', 'Pré-roulés CBD', 'Aluminium chicha'];
+function cmNew() { return {client: '', type: 'Établissement', pour: '', note: '', l: [{a: '', q: '1', u: 'carton'}]}; }
+function cmStart() {
+  ldRun('Chargement des commandes…', ['Demande envoyée', 'Lecture des commandes']);
+  CM = {d: null, msg: '', f: cmNew(), open: false, fin: false};
+  cmCharge(function () { ldDone(cmView); });
+}
+function cmCharge(cb) {
+  google.script.run.withSuccessHandler(function (r) { CM.d = r; cb(); })
+    .withFailureHandler(function (e) { $('view').innerHTML = cuErr(e); }).cmdLire({employe: B.user.nom, pin: B.user.pin, extraNom: ''});
+}
+function cmSync() {
+  var f = CM.f; if (!$('cm_cli')) return;
+  f.client = $('cm_cli').value; f.type = $('cm_type').value; f.pour = $('cm_pour').value; f.note = $('cm_note').value;
+  f.l.forEach(function (l, i) { l.a = $('cm_a' + i).value; l.q = $('cm_q' + i).value; l.u = $('cm_u' + i).value; });
+}
+function cmToggle() { cmSync(); CM.open = !CM.open; cmView(); }
+function cmAddL() { cmSync(); if (CM.f.l.length < 20) CM.f.l.push({a: '', q: '1', u: CM.f.l.length ? CM.f.l[CM.f.l.length - 1].u : 'carton'}); cmView(); var e = $('cm_a' + (CM.f.l.length - 1)); if (e) e.focus(); }
+function cmDelL(i) { cmSync(); CM.f.l.splice(i, 1); if (!CM.f.l.length) CM.f.l.push({a: '', q: '1', u: 'carton'}); cmView(); }
+function cmForm() {
+  var f = CM.f, d = CM.d, cl = Object.keys(d.clients).sort();
+  var h = '<div class="line"><b>Nouvelle commande</b>';
+  h += '<label class="fl" for="cm_cli">Client</label><input id="cm_cli" list="cm_cls" maxlength="60" placeholder="Nom de l’établissement ou du client" value="' + esc(f.client) + '" onchange="cmTypeAuto()"><datalist id="cm_cls">' + cl.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>';
+  h += '<label class="fl" for="cm_type">Type</label><select id="cm_type"><option' + (f.type === 'Établissement' ? ' selected' : '') + '>Établissement</option><option' + (f.type === 'Particulier' ? ' selected' : '') + '>Particulier</option></select>';
+  h += '<label class="fl" for="cm_pour">Pour le (facultatif)</label><input id="cm_pour" type="date" value="' + esc(f.pour) + '">';
+  h += '<div class="sec">Articles à préparer</div><datalist id="cm_sug">' + CM_SUG.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>';
+  f.l.forEach(function (l, i) {
+    h += '<div style="border-top:1px solid #E3D3B8;padding:8px 0"><input id="cm_a' + i + '" list="cm_sug" maxlength="70" placeholder="Article" value="' + esc(l.a) + '"><div style="display:flex;gap:8px;margin-top:6px"><input id="cm_q' + i + '" type="number" inputmode="decimal" min="0" step="any" style="flex:1;margin:0;font-size:20px" value="' + esc(l.q) + '"><select id="cm_u' + i + '" style="flex:1;margin:0">' + CM_U.map(function (u) { return '<option' + (l.u === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select><button type="button" class="nvb" style="width:48px;margin:0;padding:0" onclick="cmDelL(' + i + ')" aria-label="Retirer la ligne">✕</button></div></div>';
+  });
+  h += '<button type="button" class="nvb" style="margin-top:6px" onclick="cmAddL()">＋ Ajouter un article</button>';
+  h += '<label class="fl" for="cm_note">Note (retrait, livraison, remarque…)</label><input id="cm_note" maxlength="200" value="' + esc(f.note) + '">';
+  return h + '<button id="cm_go" style="margin-top:10px" onclick="cmSend()">Enregistrer la commande</button></div>';
+}
+function cmTypeAuto() { var v = $('cm_cli').value, t = CM.d.clients[v]; if (t && $('cm_type')) $('cm_type').value = t; }
+function cmLn(l) { var q = String(Math.round(l.q * 100) / 100).replace('.', ','); return q + ' ' + (l.u && l.q > 1 && /^(carton|boîte|rouleau|sachet|paquet|pièce)$/.test(l.u) ? (l.u === 'carton' ? 'cartons' : l.u + 's') : (l.u || '')) + ' · ' + l.a; }
+function cmCard(c, ger) {
+  var nb = c.l.filter(function (l) { return l.ok; }).length, cl = c.st === 'Prête' ? 'b' : (c.st === 'À préparer' ? 'o' : (c.st === 'Remise' ? 'v' : 'r')), ouv = c.st === 'À préparer' || c.st === 'Prête';
+  var h = '<div class="dj ' + cl + '"><div class="dj1"><div style="flex:1"><b>' + esc(c.cli) + '</b><small>' + esc(c.type) + (c.pour ? ' · pour le ' + esc(mtFr(c.pour)) : '') + ' · saisie par ' + esc(c.par) + '</small></div><span class="dst ' + (cl === 'b' ? 'bl' : (cl === 'v' ? 'ok' : (cl === 'r' ? 'ko' : 'wa'))) + '" style="margin:0">' + esc(c.st) + '</span></div>';
+  if (ouv) h += '<div class="dj4" style="font-size:13px">Préparation : ' + nb + ' sur ' + c.l.length + '</div><div class="fbar"><i style="width:' + Math.round(nb / c.l.length * 100) + '%"></i></div>';
+  h += c.l.map(function (l, i) { return ouv ? '<label style="display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #EFE3CF;font-size:16px' + (l.ok ? ';color:#6a5f4d;text-decoration:line-through' : '') + '"><input type="checkbox" style="width:26px;height:26px;flex:0 0 auto"' + (l.ok ? ' checked' : '') + ' onchange="cmLigne(' + c.id + ',' + i + ',this.checked)">' + esc(cmLn(l)) + '</label>' : '<div class="dj4" style="font-size:14px;color:#4a4033">' + esc(cmLn(l)) + '</div>'; }).join('');
+  if (c.note) h += '<div class="dj4" style="font-size:13px">Note : ' + esc(c.note) + '</div>';
+  if (c.st === 'Prête') h += '<div class="dj4">Prête le ' + esc(mtFr(c.prete)) + '</div>';
+  if (c.st === 'Remise') h += '<div class="dj4">Remise le ' + esc(mtFr(c.remise)) + '</div>';
+  var b = function (js, lib, dg) { return '<button class="nvb" style="width:auto;margin:8px 6px 0 0;padding:9px 13px;font-size:15px' + (dg ? ';background:#f8d7da;color:#8a1f1f' : '') + '" onclick="' + js + '">' + lib + '</button>'; };
+  if (c.st === 'À préparer') h += b('cmOp(' + c.id + ',\'prete\')', 'Commande prête');
+  if (c.st === 'Prête') h += b('cmOp(' + c.id + ',\'remise\')', 'Remise au client');
+  h += b('cmRefaire(' + c.id + ')', 'Refaire cette commande');
+  if (ger) {
+    if (ouv) h += '<div style="margin-top:8px"><label class="fl" for="cmm' + c.id + '">Montant TTC (gérants)</label><div style="display:flex;gap:8px;align-items:center"><input id="cmm' + c.id + '" inputmode="decimal" style="flex:1;margin:0" placeholder="€" value="' + (c.m === null ? '' : String(c.m).replace('.', ',')) + '"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="cmp' + c.id + '" style="width:24px;height:24px"' + (c.paye ? ' checked' : '') + '>Payée</label></div>' + b('cmMontant(' + c.id + ')', 'Enregistrer') + b('cmOp(' + c.id + ',\'annuler\',1)', 'Annuler la commande', 1) + '</div>';
+    else if (c.m !== null || c.paye) h += '<div class="dj4">' + (c.m !== null ? eur(c.m) : '') + (c.paye ? ' · payée' : ' · non payée') + '</div>';
+    if (!ouv) h += b('cmOp(' + c.id + ',\'rouvrir\')', 'Rouvrir');
+  }
+  return h + '</div>';
+}
+function cmView() {
+  var d = CM.d, h = '<div class="bn" style="background:#5f6b30">' + IC.check + '<span>Commandes clients</span></div>' + CM.msg; CM.msg = '';
+  h += '<button class="nvb" style="margin:0 0 10px;' + (CM.open ? '' : 'background:#8A6440;color:#fff') + '" onclick="cmToggle()">' + (CM.open ? 'Fermer le formulaire' : '＋ Nouvelle commande') + '</button>';
+  if (CM.open) h += cmForm();
+  var ord = {'À préparer': 0, 'Prête': 1}, ouv = d.cmds.filter(function (c) { return ord[c.st] !== undefined; }).sort(function (a, b) { return ord[a.st] - ord[b.st] || (a.pour || '9999').localeCompare(b.pour || '9999'); });
+  var fin = d.cmds.filter(function (c) { return ord[c.st] === undefined; }).reverse();
+  h += '<div class="sec">En cours (' + ouv.length + ')</div>' + (ouv.length ? ouv.map(function (c) { return cmCard(c, d.gerant); }).join('') : '<p class="lg">Aucune commande en cours.</p>');
+  if (fin.length) h += '<button class="nvb" style="margin:6px 0 10px" onclick="CM.fin=!CM.fin;cmView()">' + (CM.fin ? 'Masquer' : 'Voir') + ' les commandes terminées (' + fin.length + ')</button>' + (CM.fin ? fin.map(function (c) { return cmCard(c, d.gerant); }).join('') : '');
+  $('view').innerHTML = h;
+}
+function cmSend() {
+  cmSync(); var f = CM.f;
+  if (!f.client.trim()) { cuMsg(CM, 'Indiquez le client.'); cmView(); return; }
+  var lg = f.l.filter(function (l) { return l.a.trim(); });
+  if (!lg.length) { cuMsg(CM, 'Ajoutez au moins un article.'); cmView(); return; }
+  for (var i = 0; i < lg.length; i++) if (!(Number(String(lg[i].q).replace(',', '.')) > 0)) { cuMsg(CM, 'Quantité à vérifier : ' + lg[i].a); cmView(); return; }
+  var b = $('cm_go'); b.disabled = true; b.textContent = 'Enregistrement…';
+  google.script.run.withSuccessHandler(function () { CM.f = cmNew(); CM.open = false; cmCharge(function () { cuMsg(CM, 'Commande enregistrée : elle est à préparer.', true); cmView(); window.scrollTo(0, 0); }); })
+    .withFailureHandler(function (e) { cuMsg(CM, e.message); cmView(); })
+    .cmdCreer({employe: B.user.nom, pin: B.user.pin, extraNom: '', client: f.client, type: f.type, pour: f.pour, note: f.note, lignes: lg.map(function (l) { return {a: l.a, q: Number(String(l.q).replace(',', '.')), u: l.u}; })});
+}
+function cmRun(args, okMsg, keep) {
+  var y = window.scrollY; args.employe = B.user.nom; args.pin = B.user.pin; args.extraNom = '';
+  google.script.run.withSuccessHandler(function () { cmCharge(function () { if (okMsg) cuMsg(CM, okMsg, true); cmView(); if (keep) window.scrollTo(0, y); }); })
+    .withFailureHandler(function (e) { cuMsg(CM, e.message); cmView(); window.scrollTo(0, y); }).cmdMaj(args);
+}
+function cmLigne(id, i, ok) {
+  var c = CM.d.cmds.filter(function (x) { return x.id === id; })[0]; if (c) c.l[i].ok = ok;
+  cmRun({id: id, op: 'ligne', i: i, ok: ok}, '', true);
+}
+function cmOp(id, op, conf) {
+  if (conf && !window.confirm('Annuler cette commande ?')) return;
+  cmRun({id: id, op: op}, op === 'prete' ? 'Commande prête.' : (op === 'remise' ? 'Commande remise au client.' : (op === 'annuler' ? 'Commande annulée.' : 'Commande rouverte.')), false);
+}
+function cmMontant(id) { cmRun({id: id, op: 'montant', montant: $('cmm' + id).value, paye: $('cmp' + id).checked}, 'Montant enregistré.', true); }
+function cmRefaire(id) {
+  var c = CM.d.cmds.filter(function (x) { return x.id === id; })[0]; if (!c) return;
+  CM.f = {client: c.cli, type: c.type, pour: '', note: '', l: c.l.map(function (l) { return {a: l.a, q: String(l.q), u: l.u}; })}; CM.open = true; cmView(); window.scrollTo(0, 0);
+}
 function depotsResume() {
   google.script.run.withSuccessHandler(function (r) {
     var e = $('dp_sub'); if (!e) return;
@@ -2158,7 +2321,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '3.6';
+var APP_VERSION = '3.7';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2174,6 +2337,7 @@ var APP_VERSION = '3.6';
 })();
 var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '3.7', d: '30 novembre 2026', t: ['Deux nouveaux blocs : « Demandes clients » (besoins des clients, avec fréquence de consommation, décision des gérants) et « Commandes clients » (commandes préparées pour un établissement ou un client, avec cases de préparation, remise et refaire une commande).']},
   {v: '3.6', d: '30 novembre 2026', t: ['Contrôle du stock de tabac : les Terea et Heets ont maintenant leur propre famille « Tabac à chauffer · Terea / Heets » dans la liste des familles (avant, ils étaient cachés dans « Autres tabacs à fumer / chauffer »).']},
   {v: '3.5', d: '30 novembre 2026', t: ['Clôture : le créneau passe automatiquement (et ne se change plus) sur « Après midi » quand le type est « Clôture du soir ». Corrections d’affichage : case « Total compté » désormais pleine largeur (reprise sans détail) et champ date qui ne déborde plus.']},
   {v: '3.4', d: '30 novembre 2026', t: ['Reprise d’une journée passée : l’application demande maintenant le ticket Z de la caisse (comptage clôturé) au lieu du ticket X.']},
