@@ -2023,9 +2023,23 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '2.8';
+var APP_VERSION = '2.9';
+// Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
+(function () {
+  try {
+    if (location.protocol === 'file:' || !window.fetch) return;
+    fetch(location.pathname + '?chk=' + Date.now(), {cache: 'no-store'}).then(function (r) { return r.text(); }).then(function (t) {
+      var m = t.match(/var APP_VERSION = '([0-9.]+)'/);
+      if (m && m[1] !== APP_VERSION) {
+        var k = 'foirail_reload_' + m[1];
+        if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); location.replace(location.pathname + '?v=' + m[1] + '&t=' + Date.now()); }
+      }
+    }).catch(function () {});
+  } catch (e) {}
+})();
 var APP_DATE = '30 novembre 2026';
 var APP_NOTES = [
+  {v: '2.9', d: '30 novembre 2026', t: ['L’appli se met à jour toute seule à l’ouverture quand une nouvelle version est en ligne (fini les anciennes versions qui restent sur le téléphone).']},
   {v: '2.8', d: '30 novembre 2026', t: ['Achats Metro : celui qui signale un manque indique combien il en reste chez nous ; un gérant décide ensuite la quantité à acheter.']},
   {v: '2.7', d: '30 novembre 2026', t: ['Achats Metro : les articles s’ajoutent d’un seul appui (boutons), rangés en alimentaire pro et non alimentaire.']},
   {v: '2.6', d: '30 novembre 2026', t: ['Nouveau : « Achats Metro ». Liste de courses partagée (on ajoute, on coche ce qui est acheté) et saisie des achats pro du mois, pour éviter les messages dans le groupe.']},
