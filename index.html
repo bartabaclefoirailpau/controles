@@ -2311,14 +2311,27 @@ function hiCouvHtml(x) {
 function hiVoir(ref) {
   var x = HI.r.items.filter(function (i) { return i.ref === ref; })[0]; if (!x) return;
   HI.sy = window.pageYOffset || 0;
-  var m = String(x.pdf || '').match(/\/d\/([\w-]+)|[?&]id=([\w-]+)/), u = m ? 'https://drive.google.com/file/d/' + (m[1] || m[2]) + '/preview' : x.pdf;
+  var m = String(x.pdf || '').match(/\/d\/([\w-]+)|[?&]id=([\w-]+)/);
   var st = x.st ? ' <b style="color:' + (HST[x.st] || '#777') + '">● ' + esc(x.st) + '</b>' : '';
   $('view').innerHTML = '<div class="bn" style="background:#8A6440"><span>Détail du contrôle</span></div><button class="nvb" style="width:auto;padding:6px 12px;font-size:14px;margin:8px 0" onclick="hiRetour()">‹ Retour à la liste</button>' +
     '<div class="line">' + hiBadge(x.t) + ' <b>' + esc(x.d.slice(8, 10) + '/' + x.d.slice(5, 7) + '/' + x.d.slice(0, 4)) + ' · ' + esc(x.h) + ' · ' + esc(x.par) + '</b>' + st + '<p class="lg">' + esc(x.res) + '</p>' + hiCouvHtml(x) + '</div>' +
-    '<iframe src="' + esc(u) + '" style="width:100%;height:70vh;border:1px solid #ddd;border-radius:8px;background:#fff" title="Rapport"></iframe>' +
-    '<p class="lg"><a href="' + esc(x.pdf) + '" target="_blank" rel="noopener">Si le rapport ne s’affiche pas : l’ouvrir à part</a></p>' +
+    '<div id="hi_pdf" class="lg" style="margin:10px 0">Chargement du rapport…</div>' +
     '<button class="nvb" style="margin:8px 0" onclick="hiRetour()">‹ Retour à la liste</button>';
   window.scrollTo(0, 0);
+  if (!x.pdf) { $('hi_pdf').textContent = 'Aucun rapport enregistré pour ce contrôle.'; return; }
+  google.script.run.withSuccessHandler(function (r) {
+    if (!$('hi_pdf')) return;
+    try {
+      var bin = atob(r.b64), by = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) by[i] = bin.charCodeAt(i);
+      var bu = URL.createObjectURL(new Blob([by], {type: 'application/pdf'}));
+      $('hi_pdf').innerHTML = '<a class="nvb" style="display:block;text-align:center;text-decoration:none;margin:0 0 10px" href="' + bu + '" target="_blank" rel="noopener">Ouvrir le rapport en grand</a>' +
+        '<iframe src="' + bu + '" style="width:100%;height:70vh;border:1px solid #ddd;border-radius:8px;background:#fff" title="Rapport"></iframe>' +
+        '<p class="lg"><a href="' + bu + '" download="' + esc(r.nom || 'rapport.pdf') + '">Télécharger le rapport (PDF)</a></p>';
+    } catch (e) { $('hi_pdf').textContent = 'Le rapport n’a pas pu être affiché : ' + e.message; }
+  }).withFailureHandler(function (e) {
+    if ($('hi_pdf')) $('hi_pdf').innerHTML = '<div class="msg" style="background:#f8d7da">Rapport indisponible : ' + esc(e.message) + '</div>';
+  }).getRapportPdf({employe: B.user.nom, pin: B.user.pin, url: x.pdf});
 }
 function hiRetour() { histView(); setTimeout(function () { window.scrollTo(0, HI.sy || 0); }, 30); }
 function hiCarte(x) {
@@ -2450,7 +2463,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.1';
+var APP_VERSION = '4.2';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2464,8 +2477,9 @@ var APP_VERSION = '4.1';
     }).catch(function () {});
   } catch (e) {}
 })();
-var APP_DATE = '30 novembre 2026';
+var APP_DATE = '1er décembre 2026';
 var APP_NOTES = [
+  {v: '4.2', d: '1er décembre 2026', t: ['Mes contrôles : le rapport PDF s’ouvre directement dans l’application, sans passer par Google Drive (plus d’erreur 401).']},
   {v: '4.1', d: '30 novembre 2026', t: ['Demandes clients : la date limite de commande Logista se recalcule toutes les 2 semaines. Les gérants peuvent la décaler (jour férié) et la suite est recalculée.']},
   {v: '4.0', d: '30 novembre 2026', t: ['Nouveau bloc réservé aux gérants : « Suivi Strator » (prix d’achat à vérifier, stocks négatifs, prix de vente à corriger), avec statut et note par ligne.']},
   {v: '3.9', d: '30 novembre 2026', t: ['Demandes clients : la date limite de commande Logista est maintenant celle de Strator (mardi 8 décembre, livraison jeudi 10).']},
