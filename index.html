@@ -1888,7 +1888,17 @@ function docLabel(id) { return DOCLAB[id] || ((id.charAt(0) === 'x' ? 'ticket ' 
 function docType(id) { var c = id.charAt(0); return c === 'x' ? 'x' : (c === 't' ? 'tpe' : id); }
 function kv(l, id, neg) { var v = cv(id); return '<div class="kv"><span>' + l + '</span><b>' + (v === null ? '–' : (neg && v ? '−' : '') + eur(v)) + '</b></div>'; }
 function kvn(l, id) { var v = cv(id); return '<div class="kv"><span>' + l + '</span><b>' + (v === null ? '–' : v) + '</b></div>'; }
-function recapX(n) { var p = 'x' + n; return '<div class="rc">' + kv('Espèces', p + 'esp') + kv('Carte bancaire', p + 'cb') + kvn('Paiements carte', p + 'cbn') + kv('Total du tiroir', p + 'tot') + kv('Remboursement jeux', p + 'jeux', 1) + kv('Remboursement loto', p + 'loto', 1) + kv('Retrait cash back', p + 'rcb', 1) + kv('Dépôt cash back', p + 'dcb') + kv('Commission cash back', p + 'ccb') + kv('Dépôt Nickel', p + 'dnk') + kv('Retrait Nickel', p + 'rnk', 1) + '</div>'; }
+function recapX(n) { var p = 'x' + n; return '<div class="rc">' + kv('Espèces', p + 'esp') + kv('Carte bancaire', p + 'cb') + kvn('Paiements carte', p + 'cbn') + (virV0(n) > 0 ? kv('Virement', p + 'vir') : '') + kv('Total du tiroir', p + 'tot') + kv('Remboursement jeux', p + 'jeux', 1) + kv('Remboursement loto', p + 'loto', 1) + kv('Retrait cash back', p + 'rcb', 1) + kv('Dépôt cash back', p + 'dcb') + kv('Commission cash back', p + 'ccb') + kv('Dépôt Nickel', p + 'dnk') + kv('Retrait Nickel', p + 'rnk', 1) + '</div>' + virAsk(n); }
+function virV0(n) { var v = cv('x' + n + 'vir'); return v === null ? 0 : v; }
+function virV(n) { return CL.v['x' + n + 'virok'] === '1' ? virV0(n) : 0; }
+function virSet(n, on) { CL.v['x' + n + 'virok'] = on ? '1' : '0'; clRedraw(); }
+function virAsk(n) {
+  var v = virV0(n); if (!(v > 0)) return '';
+  var d = CL.v['x' + n + 'virok'];
+  return '<div class="line" style="border:2px solid #8A6440;background:#F1E4CE"><b>Virement de ' + eur(v) + ' détecté sur le ticket ' + TX() + '</b><p class="lg">Ce paiement est arrivé sur le compte : il n’est pas dans le tiroir (ni en espèces, ni en carte). Voulez-vous l’ajouter au solde du contrôle ? Les espèces à trouver ne changent pas.</p>' +
+    '<button type="button" onclick="virSet(\'' + n + '\',1)"' + (d === '1' ? ' style="background:#8A6440;color:#fff"' : '') + '>Oui, ajouter au solde</button> <button type="button" onclick="virSet(\'' + n + '\',0)"' + (d === '0' ? ' style="background:#8A6440;color:#fff"' : '') + '>Non, ne pas l’ajouter</button>' +
+    (d === '1' ? '<p class="lg" style="color:#2e7d32"><b>Ajouté : espèces + carte + virement = total du tiroir.</b></p>' : (d === '0' ? '<p class="lg">Non ajouté : le total du tiroir ne tombera pas juste.</p>' : '<p class="lg"><b>Choix à faire.</b></p>')) + '</div>';
+}
 function recapT(n) { var p = 't' + n; return '<div class="rc">' + kv('Contact : achats', p + 'a') + kvn('Contact : nombre', p + 'an') + kv('Sans contact : achats', p + 'b') + kvn('Sans contact : nombre', p + 'bn') + '</div>'; }
 function recapFj() { return '<div class="rc">' + kv('Total des lots payés', 'f_lots') + '</div>'; }
 function recapFr() { return '<div class="rc">' + kv('Paiements', 'f_paie') + kv('Annulations paiements', 'f_ann') + '</div>'; }
@@ -1898,7 +1908,7 @@ function rowsT() { return tk('Ticket TPE', ['TOTAUX TRANSACTIONS', 'APPLICATION 
 function rowsFj() { return tk('Rapport FDJ « journalier »', ['RAPPORT JOURNALIER', 'LOTS PAYES LE jj/mm/aaaa', ['Total des lots payés', 'xxx,x €']]); }
 function rowsFr() { return tk('Rapport FDJ « temps réel »', ['RAPPORT JOURNALIER TEMPS REEL', '-----PAIEMENTS-----', ['TOTAL', 'xxx,xx €'], '-----ANNULATIONS PAIEMENTS-----', ['TOTAL', 'x,xx €']]); }
 function rowsNk() { return tk('Rapport d’activité Nickel', ['DEPOTS CASH', ['Total:', 'xxx,xx EUR'], 'RETRAITS CASH', ['Total:', 'xxx,xx EUR']]); }
-function manX(n) { var p = 'x' + n; return fld(p + 'cb', 'Carte bancaire : montant (€)', '') + fld(p + 'cbn', 'Carte bancaire : nombre de paiements', '', true) + fld(p + 'esp', 'ESPÈCES du Solde tiroir (€)', '') + fld(p + 'tot', 'Total du Solde tiroir (€)', '') +
+function manX(n) { var p = 'x' + n; return fld(p + 'cb', 'Carte bancaire : montant (€)', '') + fld(p + 'cbn', 'Carte bancaire : nombre de paiements', '', true) + fld(p + 'esp', 'ESPÈCES du Solde tiroir (€)', '') + fld(p + 'vir', 'VIREMENT du Solde tiroir (€)', '0 si aucune ligne virement') + fld(p + 'tot', 'Total du Solde tiroir (€)', '') +
   fld(p + 'jeux', 'Remboursement jeux (€)', 'Sans le signe : le moins est déjà mis.', false, true) + fld(p + 'loto', 'Remboursement loto (€)', '', false, true) + fld(p + 'rcb', 'Retrait cash back (€)', '0 si aucun', false, true) + fld(p + 'dcb', 'Dépôt cash back (€)', '0 si aucun') + fld(p + 'ccb', 'Commission cash back (€)', '0 si aucune') +
   fld(p + 'dnk', 'Dépôt Nickel (€)', '0 si aucun') + fld(p + 'rnk', 'Retrait Nickel (€)', '0 si aucune ligne', false, true); }
 function manT(n) { var p = 't' + n; return fld(p + 'a', 'Contact : Achats, montant (€)', '') + fld(p + 'an', 'Contact : nombre d’achats', '', true) + fld(p + 'b', 'Sans contact : Achats, montant (€)', '') + fld(p + 'bn', 'Sans contact : nombre d’achats', '', true) + fld(p + 'r', 'Remboursements du TPE : montant (€)', '0 si aucun'); }
@@ -1954,7 +1964,7 @@ function clApply(id, r, data) {
     CL.err[id] = (r && r.message ? r.message + ' ' : '') + 'Reprenez la photo : ticket entier, bien à plat, bien éclairé, sans reflet.';
   } else {
     var c = r.champs || {}, k = id.charAt(0), n = id.slice(1), S0 = function (x) { return String(x === undefined || x === null ? 0 : x); };
-    if (k === 'x') { ['cb', 'cbn', 'esp', 'tot', 'jeux', 'loto', 'rcb', 'dcb', 'dnk', 'rnk'].forEach(function (f) { CL.v['x' + n + f] = S0(c[f]); }); CL.v['x' + n + 'dates'] = (c.dates || []).join(','); CL.v['x' + n + 'edition'] = c.edition || ''; CL.rd[n] = Number(c.ccb) || 0; CL.v['x' + n + 'ccb'] = CL.rd[n] > 0 ? String(CL.rd[n]) : ''; }
+    if (k === 'x') { ['cb', 'cbn', 'esp', 'vir', 'tot', 'jeux', 'loto', 'rcb', 'dcb', 'dnk', 'rnk'].forEach(function (f) { CL.v['x' + n + f] = S0(c[f]); }); CL.v['x' + n + 'virok'] = ''; CL.v['x' + n + 'dates'] = (c.dates || []).join(','); CL.v['x' + n + 'edition'] = c.edition || ''; CL.rd[n] = Number(c.ccb) || 0; CL.v['x' + n + 'ccb'] = CL.rd[n] > 0 ? String(CL.rd[n]) : ''; }
     else if (k === 't') {
       if (c.contact) { CL.v['t' + n + 'a'] = S0(c.contact.m); CL.v['t' + n + 'an'] = S0(c.contact.n); CL.v['t' + n + 'rc'] = S0(c.contact.r); }
       if (c.sans) { CL.v['t' + n + 'b'] = S0(c.sans.m); CL.v['t' + n + 'bn'] = S0(c.sans.n); CL.v['t' + n + 'rs'] = S0(c.sans.r); }
@@ -2088,7 +2098,7 @@ function clChecks() {
     if (dd) { var lst = dd.split(','); out.push({step: 1, label: 'Caisse ' + n + ' : le ticket ' + TX() + ' est bien de la journée du ' + fr(att), a: fr(lst[0]), b: fr(att), unit: 't', hint: CL.v.cl_mode === 'reprise' ? 'ce ticket n’est pas de la journée choisie : prenez le bon ticket ou corrigez la date à l’étape 1' : 'ce ticket n’est pas d’aujourd’hui : s’il s’agit d’une journée passée, revenez à l’étape 1 et choisissez « Reprise »', note: '', ok: lst.indexOf(att) >= 0}); }
     var ed = CL.v['x' + n + 'edition'];
     if (CL.sm && ed) { var age = Math.round((Date.now() - new Date(ed.replace(' ', 'T') + ':00').getTime()) / 60000); out.push({step: 1, soft: true, label: 'Caisse ' + n + ' : ticket ' + TX() + ' imprimé il y a moins de ' + I.ageMax + ' minutes', a: 'imprimé à ' + ed.slice(11) + ' (il y a ' + age + ' min)', b: '', unit: 't', hint: 'ticket trop ancien : demandez un nouveau ticket ' + TX() + '', note: '', ok: age <= I.ageMax && age >= -5}); }
-    add(1, 'Caisse ' + n + ' : espèces + carte = total du tiroir', (esp === null || cb === null) ? null : r2(esp + cb), tot, 'relisez les lignes espèces et total du solde tiroir');
+    add(1, 'Caisse ' + n + (virV(n) > 0 ? ' : espèces + carte + virement = total du tiroir' : ' : espèces + carte = total du tiroir'), (esp === null || cb === null) ? null : r2(esp + cb + virV(n)), tot, (virV0(n) > 0 && virV(n) === 0) ? 'un virement de ' + eur(virV0(n)) + ' est lu sur le ticket : choisissez de l’ajouter au solde' : 'relisez les lignes espèces et total du solde tiroir');
   });
   var jeux = clSum('jeux'), loto = clSum('loto'), dnk = clSum('dnk'), rnk = clSum('rnk'), paie = cv('f_paie'), ann = cv('f_ann'), cu = I.cumul, net = (paie === null || ann === null) ? null : r2(paie - ann);
   // Le ticket X couvre soit toute la journée (non remis à zéro), soit seulement la période : on accepte les deux cas
@@ -2175,12 +2185,13 @@ function clStep() {
   clCheck();
 }
 function mailMsg(r) { return r.mail === true ? '<div class="msg" style="background:#d4edda">Rapport PDF envoyé par e-mail.</div>' : (r.mail === false ? '<div class="msg">Le rapport PDF n’a pas pu être envoyé par e-mail (voir l’onglet Connexions).</div>' : ''); }
+function comTxt(c) { var s = ''; CL.c.forEach(function (n) { if (virV(n) > 0) s += ' [Caisse ' + n + ' : virement de ' + eur(virV(n)) + ' reçu hors tiroir, ajouté au solde du contrôle]'; }); return String(c || '') + s; }
 function clSave() {
   var b = $('save'); b.disabled = true; b.textContent = 'Enregistrement…';
   var g = function (id) { var n = cv(id); return CL.v[id] === undefined ? '' : (n !== null && /^x\d(jeux|loto|rcb|rnk)$/.test(id) ? String(n) : CL.v[id]); };
   var caisses = CL.c.map(function (n) {
     return {n: n, compte: clRes(n).compte, complement: g('k' + n + 'comp'), retire: g('k' + n + 'ret'), billets: clNod() ? null : (function () { var o = {}; DEN_B.forEach(function (d) { o[d] = Math.round(cz(dk(n, d))); }); return o; })(), pieces: clNod() ? 0 : cz('k' + n + '_pieces'),
-      x: {edition: g('x' + n + 'edition'), esp: g('x' + n + 'esp'), cb: g('x' + n + 'cb'), cbn: g('x' + n + 'cbn'), tot: g('x' + n + 'tot'), jeux: g('x' + n + 'jeux'), loto: g('x' + n + 'loto'), rcb: g('x' + n + 'rcb'), dcb: g('x' + n + 'dcb'), ccb: g('x' + n + 'ccb'), dnk: g('x' + n + 'dnk'), rnk: g('x' + n + 'rnk')},
+      x: {edition: g('x' + n + 'edition'), esp: g('x' + n + 'esp'), cb: g('x' + n + 'cb'), cbn: g('x' + n + 'cbn'), tot: g('x' + n + 'tot'), vir: virV(n) > 0 ? String(virV(n)) : '', jeux: g('x' + n + 'jeux'), loto: g('x' + n + 'loto'), rcb: g('x' + n + 'rcb'), dcb: g('x' + n + 'dcb'), ccb: g('x' + n + 'ccb'), dnk: g('x' + n + 'dnk'), rnk: g('x' + n + 'rnk')},
       tpe: {a: g('t' + n + 'a'), an: g('t' + n + 'an'), b: g('t' + n + 'b'), bn: g('t' + n + 'bn'), r: g('t' + n + 'r')}};
   });
   if (CL.sm) {
@@ -2189,7 +2200,7 @@ function clSave() {
       $('msg').innerHTML = '<div class="msg" style="background:#d4edda">Contrôle surprise enregistré : ' + r.nb + ' caisse(s), total compté ' + eur(r.total) + ', écart total ' + eur(r.ecart) + ' · ' + r.statut + (r.photos ? ', ' + r.photos + ' photo(s) rangée(s).' : '.') + '</div>' + mailMsg(r) +
         (r.alertes.length ? '<div class="msg" style="background:#f8d7da">Alertes notées : ' + esc(r.alertes.join(' ; ')) + '</div>' : '') + '<button onclick="go(\'home\')">Retour au menu</button>';
     }).withFailureHandler(function (e) { b.textContent = 'Enregistrer le contrôle'; check(); $('msg').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; })
-    .enregistrerControle({employe: B.user.nom, pin: B.user.pin, extraNom: B.user.extra || '', source: CL.src, envoyePar: CL.v.sm_from || '', commentaire: g('cl_com'), caisses: caisses,
+    .enregistrerControle({employe: B.user.nom, pin: B.user.pin, extraNom: B.user.extra || '', source: CL.src, envoyePar: CL.v.sm_from || '', commentaire: comTxt(g('cl_com')), caisses: caisses,
       fdj: {lots: g('f_lots'), paie: g('f_paie'), ann: g('f_ann')}, nickel: {dep: g('n_dep'), ret: g('n_ret'), com: g('n_com')},
       photos: Object.keys(CL.pics).map(function (k) { return CL.pics[k]; }).concat(CL.photos).slice(-10),
       validations: Object.keys(CL.ov).filter(function (k) { return CL.ov[k]; }).map(function (k) { return {etape: CL_STEPS[k], gerant: CL.ov[k], gpin: CL.ovpin[k]}; }),
@@ -2202,7 +2213,7 @@ function clSave() {
     $('msg').innerHTML = '<div class="msg" style="background:#d4edda">Clôture enregistrée : ' + r.nb + ' caisse(s), recette totale ' + eur(r.recette) + ', écart total ' + eur(r.ecart) + ' · ' + r.statut + (r.photos ? ', ' + r.photos + ' photo(s) rangée(s).' : '.') + '</div>' +
       mailMsg(r) + (r.alertes.length ? '<div class="msg" style="background:#f8d7da">Alertes notées : ' + esc(r.alertes.join(' ; ')) + '</div>' : '') + '<button onclick="go(\'home\')">Retour au menu</button>';
   }).withFailureHandler(function (e) { b.textContent = 'Enregistrer la clôture'; check(); $('msg').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; })
-  .enregistrerCloture({employe: B.user.nom, pin: B.user.pin, extraNom: B.user.extra || '', mode: CL.v.cl_mode || 'direct', date: CL.v.cl_date || '', repGerant: CL.rep ? {nom: CL.rep.nom, pin: CL.rep.pin} : null, entrant: g('cl_ent'), type: g('cl_type'), creneau: g('cl_cre'), commentaire: g('cl_com'), caisses: caisses,
+  .enregistrerCloture({employe: B.user.nom, pin: B.user.pin, extraNom: B.user.extra || '', mode: CL.v.cl_mode || 'direct', date: CL.v.cl_date || '', repGerant: CL.rep ? {nom: CL.rep.nom, pin: CL.rep.pin} : null, entrant: g('cl_ent'), type: g('cl_type'), creneau: g('cl_cre'), commentaire: comTxt(g('cl_com')), caisses: caisses,
     fdj: {lots: g('f_lots'), paie: g('f_paie'), ann: g('f_ann')}, nickel: {dep: g('n_dep'), ret: g('n_ret'), com: g('n_com')},
     photos: Object.keys(CL.pics).map(function (k) { return CL.pics[k]; }).concat(CL.photos).slice(-10),
     validations: Object.keys(CL.ov).filter(function (k) { return CL.ov[k]; }).map(function (k) { return {etape: CL_STEPS[k], gerant: CL.ov[k], gpin: CL.ovpin[k]}; }),
@@ -2463,7 +2474,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.2';
+var APP_VERSION = '4.3';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2477,8 +2488,9 @@ var APP_VERSION = '4.2';
     }).catch(function () {});
   } catch (e) {}
 })();
-var APP_DATE = '1er décembre 2026';
+var APP_DATE = '3 décembre 2026';
 var APP_NOTES = [
+  {v: '4.3', d: '3 décembre 2026', t: ['Contrôle de caisse : si le ticket X contient une ligne VIREMENT (paiement reçu sur le compte, pas dans le tiroir), l’appli le détecte et demande s’il faut l’ajouter au solde du contrôle. Les espèces à trouver ne changent pas et l’écart n’est plus faussé.']},
   {v: '4.2', d: '1er décembre 2026', t: ['Mes contrôles : le rapport PDF s’ouvre directement dans l’application, sans passer par Google Drive (plus d’erreur 401).']},
   {v: '4.1', d: '30 novembre 2026', t: ['Demandes clients : la date limite de commande Logista se recalcule toutes les 2 semaines. Les gérants peuvent la décaler (jour férié) et la suite est recalculée.']},
   {v: '4.0', d: '30 novembre 2026', t: ['Nouveau bloc réservé aux gérants : « Suivi Strator » (prix d’achat à vérifier, stocks négatifs, prix de vente à corriger), avec statut et note par ligne.']},
