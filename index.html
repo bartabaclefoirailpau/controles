@@ -2472,8 +2472,13 @@ function srvCard(X, tend) {
   h += '<div style="display:flex;align-items:center;gap:12px;margin:4px 0 8px"><span class="bub" style="background:' + l[1] + '"><b>' + l[0] + '</b><small>sérieux</small></span><div><b>' + esc(l[2]) + '</b><br><small class="mu">Moyenne de la régularité des contrôles et de l’exactitude des caisses.</small></div></div>';
   h += '<div class="rps">Régularité des contrôles · <b style="color:' + lr[1] + '">' + lr[0] + '</b></div>' + srvBar(X.reg) +
     '<small class="mu">Un contrôle fait à la date prévue (1 jour près) vaut 1 point, à 2 ou 3 jours 0,5, au-delà ou jamais fait 0. ' + (X.manques ? X.manques + ' créneau(x) prévu(s) sans contrôle.' : 'Aucun créneau manqué.') + '</small>';
-  h += (X.fam || []).map(function (f) {
-    return '<div class="rpr"><span>' + esc(f.nom) + '<small>' + (f.nb ? f.aTemps + ' / ' + f.nb + ' à la date prévue · dérive moyenne ' + srvSign(f.derive) + (f.derive > 0 ? ' (en retard)' : (f.derive < 0 ? ' (en avance)' : '')) : 'aucun contrôle fait') + (f.manques ? ' · ' + f.manques + ' manqué(s)' : '') + '</small></span><b>' + (f.nb ? srvSign(f.ecart).replace(/^[+−]/, '') + ' d’écart' : '–') + '</b></div>';
+  h += '<div class="rps" style="margin-top:6px">Par famille de contrôle</div>' + (X.fam || []).map(function (f) {
+    var lf = srvLbl(f.score), det = [];
+    if (f.nb) det.push(f.aTemps + ' / ' + f.nb + ' à la date prévue', 'dérive ' + srvSign(f.derive) + (f.derive > 0 ? ' (retard)' : (f.derive < 0 ? ' (avance)' : '')), 'impact stock ' + stkEur(f.imp));
+    else det.push(f.jamais ? 'jamais fait' : 'aucun contrôle sur la période' + (f.dernier ? ' (dernier le ' + f.dernier.split('-').reverse().join('/') + ')' : ''));
+    if (f.manques) det.push(f.manques + ' créneau(x) manqué(s)');
+    if (f.retard > 0) det.push('en retard de ' + f.retard + ' j');
+    return '<div class="rpr"><span>' + esc(f.nom) + '<small>' + det.join(' · ') + '</small></span><b style="color:' + lf[1] + '">' + (f.score === null ? '–' : lf[0]) + '</b></div>';
   }).join('');
   h += '<div class="rps" style="margin-top:12px">Exactitude des caisses · <b style="color:' + le[1] + '">' + le[0] + '</b></div>' + srvBar(X.exa);
   h += C.n ? '<small class="mu">' + C.n + ' caisse(s) : ' + C.vert + ' verte(s), ' + C.orange + ' orange(s), ' + C.rouge + ' rouge(s) · écart moyen ' + eur(C.ecartMoy) + ' par caisse. Vert = 1 point, orange 0,5, rouge 0.</small>' : '<small class="mu">Aucune caisse sur la période.</small>';
@@ -2517,7 +2522,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.6';
+var APP_VERSION = '4.7';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2533,6 +2538,7 @@ var APP_VERSION = '4.6';
 })();
 var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
+  {v: '4.7', d: '4 décembre 2026', t: ['Reporting : le niveau de sérieux détaille maintenant toutes les familles de contrôle (FDJ, soft, CBD, confiserie, fumeurs, e-liquide, tabac) : score de régularité, dérive en jours, impact stock, créneaux manqués et retard en cours, y compris pour celles sans contrôle sur la période.']},
   {v: '4.6', d: '4 décembre 2026', t: ['Planning et reporting : un contrôle jamais fait affiche maintenant son retard en jours (à partir du premier créneau suivant le 20 novembre) pour sensibiliser l’équipe. Un contrôle en retard indique la date prévue, le nombre de créneaux manqués et le prochain créneau à venir : les dates ne restent plus bloquées sur novembre.']},
   {v: '4.5', d: '4 décembre 2026', t: ['Contrôle tabac : désormais une fois par semaine, le mercredi. Le planning, les retards et le reporting suivent ce rythme ; la date réelle du contrôle reste la référence, ce qui permet de mesurer la dérive par rapport au mercredi.', 'Reporting : nouveau bloc « Niveau de sérieux » (gérants) : régularité des contrôles (écart à la date prévue, créneaux manqués) et exactitude des caisses (vertes, orange, rouges), par personne et sur 6 semaines.']},
   {v: '4.4', d: '4 décembre 2026', t: ['Contrôle de stock et contrôle tabac : si quelqu’un doit partir avant la fin, un collègue (ou un gérant) peut reprendre le contrôle là où il s’est arrêté. Il apparaît dans « Contrôles en pause » sur l’accueil, avec le bouton « Reprendre ce contrôle ». Les références déjà comptées sont conservées.']},
