@@ -225,7 +225,7 @@ function home() {
   if (gr) t += '<button class="tile" onclick="go(\'prix\')"><b>Prix & offres</b><span>Mettre à jour un prix d’achat ou comparer l’offre d’un fournisseur à votre prix actuel.</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'strator\')"><b>Suivi Strator</b><span>Prix d’achat à vérifier, stocks négatifs, prix à corriger : suivre les mises à jour à faire dans Strator.</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'depots\')"><b>Dépôts & télécollecte</b><span id="dp_sub">Calcul en cours…</span></button>';
-  DRRES = null; $('view').innerHTML = (PAUSEMSG ? '<div class="msg" style="background:#d4edda">Contrôle mis en pause : vous pourrez le reprendre plus tard, sur ce téléphone ou sur un autre. Rien n’est envoyé aux gérants tant qu’il n’est pas terminé.</div>' : '') + '<div id="hm_pause">' + drBanner() + '</div>' + (x ? '' : '<div id="hm_imp"></div>') + t; PAUSEMSG = false; pauseSync();
+  DRRES = null; $('view').innerHTML = (PAUSEMSG ? '<div class="msg" style="background:#d4edda">Contrôle mis en pause : vous pourrez le reprendre plus tard, sur ce téléphone ou sur un autre. Rien n’est envoyé aux gérants tant qu’il n’est pas terminé.</div>' : '') + '<div id="hm_pause">' + drBanner() + '</div>' + (x ? '' : '<div id="hm_imp"></div>') + '<div id="hm_pz"></div>' + (x ? '' : '<div id="hm_gj"></div>') + t; PAUSEMSG = false; pauseSync();
   if (!x) homeStock();
   if (gr) depotsResume();
 }
@@ -530,20 +530,23 @@ function pauseAgo(ts) {
   if (new Date().toDateString() === d.toDateString()) return 'depuis ' + h;
   return 'depuis le ' + d.toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'}) + ' à ' + h;
 }
+function pauseRing(pc) {
+  return '<svg width="68" height="68" viewBox="0 0 36 36" style="flex:none"><circle cx="18" cy="18" r="15.9" fill="none" stroke="#eadfcb" stroke-width="3.6"/><circle cx="18" cy="18" r="15.9" fill="none" stroke="#8A6440" stroke-width="3.6" stroke-linecap="round" pathLength="100" stroke-dasharray="' + pc + ' 100" transform="rotate(-90 18 18)"/><text x="18" y="21.6" text-anchor="middle" font-size="9.5" font-weight="800" fill="#6b4a2b">' + pc + ' %</text></svg>';
+}
 function pauseGer(a) {
   if (!a || !a.length) return '';
-  return '<div style="margin:16px 0"><div style="display:flex;align-items:center;gap:8px;margin:0 2px 6px"><span style="font-size:20px">⏸️</span><b style="font-size:18px">Contrôles en pause</b><span style="background:#8A6440;color:#fff;border-radius:12px;padding:1px 10px;font-size:13px;font-weight:700">' + a.length + '</span></div>' + a.map(function (p) {
+  return '<div style="margin:18px 0"><div style="display:flex;align-items:center;gap:8px;margin:0 2px 4px"><span style="font-size:20px">⏸️</span><b style="font-size:18px">Contrôles en pause</b><span style="background:#8A6440;color:#fff;border-radius:12px;padding:1px 10px;font-size:13px;font-weight:700">' + a.length + '</span></div>' + a.map(function (p) {
     var pr = {}; try { pr = JSON.parse(p.prog || '{}') || {}; } catch (e) {}
     var pc = pr.total ? Math.round(pr.counted / pr.total * 100) : null, kind = String(p.resume || '').split(' · ')[0] || 'Contrôle', mo = /commencé par ([^·]+)/.exec(p.resume || ''), orig = mo ? mo[1].trim() : '';
-    var chips = (pr.fam || []).map(function (f) { var ok = f[2] > 0 && f[1] >= f[2], z = !f[1]; return '<span style="display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px;margin:3px 5px 0 0;background:' + (ok ? '#d4edda;color:#1e5a2e' : (z ? '#efe6d4;color:#7a6a5c' : '#fdebc2;color:#8a5a00')) + '">' + (ok ? '✓ ' : '') + esc(f[0]) + ' ' + f[1] + '/' + f[2] + '</span>'; }).join('');
-    return '<div style="background:#FCF8F1;border:1px solid #E3D3B8;border-radius:20px;padding:14px;margin:10px 0;box-shadow:0 2px 6px rgba(0,0,0,.07)">' +
-      '<div style="display:flex;align-items:center;gap:12px"><span style="flex:none;width:46px;height:46px;border-radius:23px;background:#8A6440;color:#fff;font-weight:800;font-size:21px;display:flex;align-items:center;justify-content:center">' + esc(String(p.emp).charAt(0)) + '</span>' +
-      '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:18px;line-height:1.2">' + esc(p.emp) + '</div><div style="margin-top:3px"><span style="font-weight:700;font-size:12px;color:#8A6440;background:#F1E6D2;border-radius:10px;padding:2px 9px">' + esc(kind) + '</span></div></div>' +
-      (pc !== null ? '<b style="font-size:26px;color:#8A6440;letter-spacing:-.5px">' + pc + ' %</b>' : '') + '</div>' +
-      (pc !== null ? '<div style="height:10px;border-radius:5px;background:#eadfcb;margin:12px 0 6px;overflow:hidden"><i style="display:block;height:100%;width:' + pc + '%;background:linear-gradient(90deg,#8A6440,#c29a63)"></i></div><div class="mu" style="font-size:13px"><b>' + pr.counted + '</b> références comptées sur ' + pr.total + '</div>' : '') +
-      (chips ? '<div style="margin-top:6px">' + chips + '</div>' : '') +
-      '<div class="mu" style="font-size:13px;margin-top:8px">⏱ En pause ' + pauseAgo(p.ts) + (orig && orig !== p.emp ? ' · commencé par ' + esc(orig) : '') + '</div>' +
-      '<button onclick="pauseTake(\'' + esc(p.emp).replace(/'/g, '') + '\')" style="margin:12px 0 0;height:48px;font-size:16px">▶ Reprendre ce contrôle</button></div>';
+    var fam = pr.fam || [], fait = fam.filter(function (f) { return f[2] > 0 && f[1] >= f[2]; }), reste = fam.filter(function (f) { return !(f[2] > 0 && f[1] >= f[2]); }).sort(function (x, y) { return (y[2] - y[1]) - (x[2] - x[1]); });
+    var chips = reste.map(function (f) { var r = f[2] - f[1]; return '<span style="display:inline-block;padding:4px 11px;border-radius:12px;font-size:12.5px;margin:4px 5px 0 0;background:' + (f[1] ? '#fdebc2;color:#7a4f00' : '#f3dedb;color:#9a2f27') + '"><b>' + esc(f[0]) + '</b> · reste ' + r + '</span>'; }).join('');
+    return '<div style="background:#FCF8F1;border:1px solid #E3D3B8;border-radius:22px;padding:16px;margin:10px 0;box-shadow:0 3px 10px rgba(80,50,20,.09)">' +
+      '<div style="display:flex;align-items:center;gap:14px">' + (pc !== null ? pauseRing(pc) : '<span style="flex:none;width:56px;height:56px;border-radius:28px;background:#8A6440;color:#fff;font-weight:800;font-size:24px;display:flex;align-items:center;justify-content:center">' + esc(String(p.emp).charAt(0)) + '</span>') +
+      '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:19px;line-height:1.2">' + esc(p.emp) + '</div><div style="margin-top:4px"><span style="font-weight:700;font-size:12px;color:#8A6440;background:#F1E6D2;border-radius:10px;padding:2px 9px">' + esc(kind) + '</span></div><div class="mu" style="font-size:13px;margin-top:5px">⏱ En pause ' + pauseAgo(p.ts) + (orig && orig !== p.emp ? '<br>Commencé par ' + esc(orig) : '') + '</div></div></div>' +
+      (pr.total ? '<div style="margin-top:12px;font-size:14px"><b>' + pr.counted + '</b> références comptées sur ' + pr.total + (pr.total > pr.counted ? ' · <b style="color:#8A6440">il en reste ' + (pr.total - pr.counted) + '</b>' : '') + '</div>' : '') +
+      (chips ? '<div style="margin-top:2px">' + chips + '</div>' : '') +
+      (fait.length ? '<div style="margin-top:8px;font-size:12.5px;color:#1e5a2e">✓ Terminé : ' + fait.map(function (f) { return esc(f[0]); }).join(', ') + '</div>' : '') +
+      '<button onclick="pauseTake(\'' + esc(p.emp).replace(/'/g, '') + '\')" style="margin:14px 0 0;height:50px;font-size:16.5px;border-radius:14px">▶ Reprendre ce contrôle</button></div>';
   }).join('') + '<p class="lg" style="margin:6px 2px">Rien à valider tant que le contrôle n’est pas envoyé. N’importe qui peut le reprendre là où il s’est arrêté.</p></div>';
 }
 function pauseTake(emp) {
@@ -570,7 +573,7 @@ function pauseSync() {
       var loc = null; try { loc = JSON.parse(localStorage.getItem(DRK) || 'null'); } catch (e) {}
       if (!loc || loc.emp !== B.user.nom || loc.ts < m.ts) { try { var d = JSON.parse(m.etat); d.ts = Date.now(); d.emp = B.user.nom; localStorage.setItem(DRK, JSON.stringify(d)); } catch (e) {} }
     }
-    var el = $('hm_pause'); if (el) el.innerHTML = drBanner() + pauseGer(B.user.nom === 'Extra' ? null : (r && r.autres));
+    var el = $('hm_pause'); if (el) el.innerHTML = drBanner(); var pz = $('hm_pz'); if (pz) pz.innerHTML = pauseGer(B.user.nom === 'Extra' ? null : (r && r.autres));
   }).withFailureHandler(function () {}).pauseLire({employe: B.user.nom, pin: B.user.pin});
 }
 document.addEventListener('visibilitychange', function () { if (document.hidden && DRM && B && B.user) { drSave(); drPush(); } });
@@ -1006,12 +1009,30 @@ function stkJauge(imp, o, r) {
     '<div class="gl"><span>0 €</span><span>orange ' + o + ' €</span><span>rouge ' + r + ' €</span></div>' +
     '<small class="mu">' + (rest > 0 ? 'Encore ' + rest + ' € avant le seuil rouge' : 'Seuil rouge dépassé') + '</small>';
 }
+var MG = {m30: null, t: 0};
+function mgTrio(m, imp) {
+  if (!m) return '<div class="mu" style="font-size:12px;margin-top:10px">Calcul de la marge…</div>';
+  var mc = m.mg < 0 ? '#c62828' : '#2e7d32';
+  function c(l, v, col) { return '<div style="flex:1;text-align:center;background:#fff;border:1px solid #eadfcb;border-radius:12px;padding:8px 2px"><div style="font-size:11.5px;color:#7a6a5c">' + l + '</div><b style="font-size:16px;color:' + col + '">' + stkEur(v) + '</b></div>'; }
+  return '<div style="display:flex;gap:8px;margin-top:12px">' + c('Vente TTC', m.pv, '#3a2a1a') + c('Achat HT', m.pa, '#3a2a1a') + c('Marge', m.mg, mc) + '</div>' +
+    '<div class="mu" style="font-size:11.5px;margin-top:6px">Marge : commission pour le tabac et la FDJ, marge sur prix d’achat pour les autres produits.</div>';
+}
+function mgLoad(force) {
+  if (!B || !B.user || !(B.gerants || []).length || B.gerants.indexOf(B.user.nom) < 0) return;
+  if (!force && MG.m30 && Date.now() - MG.t < 60000) { mgPaint(); return; }
+  google.script.run.withSuccessHandler(function (r) { MG.m30 = r.m30; MG.t = Date.now(); AV.mg = r.aValider; AV.mgf = r.fam || {}; mgPaint(); })
+    .withFailureHandler(function () {}).getMargesStock(stkP());
+}
+function mgPaint() {
+  var q = document.querySelectorAll('.mg30'); for (var i = 0; i < q.length; i++) q[i].innerHTML = mgTrio(MG.m30, Number(q[i].getAttribute('data-imp')));
+  var e = $('av_b'); if (e && AV.n) e.innerHTML = avHtml(AV.n);
+}
 // Bandeau d'accueil : impact des 30 derniers jours
 function homeStock() {
   google.script.run.withSuccessHandler(function (h) {
     var e = $('hm_imp'); if (!e) return;
     avBanner(h.aValider);
-    e.innerHTML = '<div id="av_b">' + avHtml(h.aValider) + '</div><div class="ic ' + st(h.impact30, h.orange, h.rouge)[0] + '"><small>Impact des contrôles de stock · 30 derniers jours</small><b class="n">' + stkEur(h.impact30) + '</b>' + stkJauge(h.impact30, h.orange, h.rouge) + '</div>';
+    e.innerHTML = '<div id="av_b">' + avHtml(h.aValider) + '</div>'; var gj = $('hm_gj'); if (gj) gj.innerHTML = healthHtml(h); mgLoad();
     var s = $('ct_sub'); if (s && h.aValider) s.textContent = h.aValider + (h.aValider > 1 ? ' rapports à valider' : ' rapport à valider') + ' · Boissons, vape, CBD, articles fumeurs, FDJ, confiserie.';
   }).withFailureHandler(function () {}).getStockHub(stkP());
 }
@@ -1023,17 +1044,29 @@ function avData() {
   google.script.run.withSuccessHandler(function (r) {
     var m = {}, imp = 0; (r.rapports || []).filter(function (x) { return x.etat === 'À valider'; }).forEach(function (x) { imp += x.impact; (x.fam || []).forEach(function (f) { m[f.nom] = (m[f.nom] || 0) + Number(f.impact); }); });
     AV.imp = imp; AV.fam = Object.keys(m).map(function (k) { return [k, m[k]]; }).sort(function (a, b) { return a[1] - b[1]; });
-    var e = $('av_b'); if (e) e.innerHTML = avHtml(AV.n);
+    var e = $('av_b'); if (e) e.innerHTML = avHtml(AV.n); mgLoad(true);
   }).withFailureHandler(function () {}).getRapportsStock(stkP());
 }
 function avHtml(n) {
   if (!n) return '';
+  var q = B.seuilsTabac || {t1: 50, t2: 200}, mx = Math.max(q.t2, 1);
+  var worst = AV.fam ? Math.max.apply(null, AV.fam.map(function (f) { return Math.abs(f[1]); }).concat([Math.abs(AV.imp || 0)])) : 0;
+  var tone = worst > q.t2 ? ['#c62828', '#FCF0EE', '#f0d9d5', '🚨', 'Écart important : à regarder en priorité'] : (worst > q.t1 ? ['#c27803', '#FFF7E6', '#f1deb5', '⚠️', 'Écart à surveiller'] : ['#8A6440', '#FBF4E8', '#e7d6b8', '✅', 'Écarts faibles : validation rapide']);
   var notif = (window.Notification && Notification.permission === 'default') ? '<p class="lg" style="margin:8px 0 0;text-align:center"><a href="#" onclick="avNotif();return false">🔔 Activer les notifications sur cet appareil</a></p>' : '';
   var rows = '';
-  if (AV.fam) rows = '<div style="margin:12px 0 4px;background:#fff;border-radius:14px;padding:2px 14px;border:1px solid #f0d9d5"><div style="display:flex;justify-content:space-between;align-items:baseline;padding:10px 0"><span style="font-weight:800">Impact total</span><b style="font-size:26px;letter-spacing:-.5px;color:' + avCol(AV.imp) + '">' + stkEur(AV.imp) + '</b></div>' +
-    AV.fam.map(function (f) { return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid #f3e6e3"><span style="display:flex;align-items:center;gap:9px"><i style="flex:none;width:11px;height:11px;border-radius:50%;background:' + avCol(f[1]) + '"></i>' + esc(f[0]) + '</span><b style="color:' + avCol(f[1]) + '">' + stkEur(f[1]) + '</b></div>'; }).join('') + '</div>';
-  return '<div style="border-radius:20px;border:2px solid #c62828;background:#FCF0EE;padding:14px;margin:12px 0;box-shadow:0 2px 10px rgba(198,40,40,.18)"><div style="display:flex;align-items:center;gap:12px"><span style="flex:none;width:50px;height:50px;border-radius:25px;background:#c62828;color:#fff;font-weight:800;font-size:26px;display:flex;align-items:center;justify-content:center">' + n + '</span><div><div style="font-weight:800;font-size:19px;color:#c62828;line-height:1.2">' + (n > 1 ? 'Contrôles à valider' : 'Contrôle à valider') + '</div><div class="mu" style="font-size:13px">Envoyé par l’équipe · attend votre validation</div></div></div>' + rows +
-    '<button onclick="ctrlValider()" style="margin:12px 0 0;height:52px;font-size:17px;background:#c62828;border-color:#c62828">Vérifier maintenant →</button>' + notif + '</div>';
+  if (AV.fam) rows = '<div style="margin:12px 0 4px;background:#fff;border-radius:16px;padding:4px 14px;border:1px solid ' + tone[2] + '"><div style="display:flex;justify-content:space-between;align-items:baseline;padding:10px 0 8px"><span style="font-weight:800">Impact total</span><b style="font-size:28px;letter-spacing:-.5px;color:' + avCol(AV.imp) + '">' + stkEur(AV.imp) + '</b></div>' + (AV.mg ? mgTrio(AV.mg, AV.imp).replace('margin-top:12px', 'margin:0 0 6px') : '') +
+    AV.fam.map(function (f) { var w = Math.max(3, Math.min(100, Math.abs(f[1]) / mx * 100)); return '<div style="padding:8px 0;border-top:1px solid #f3e9e6"><div style="display:flex;justify-content:space-between;align-items:center"><span>' + esc(f[0]) + '</span><b style="color:' + avCol(f[1]) + '">' + stkEur(f[1]) + '</b></div><div style="height:6px;border-radius:3px;background:#f1ebe3;margin-top:6px;overflow:hidden"><i style="display:block;height:100%;width:' + w + '%;border-radius:3px;background:' + avCol(f[1]) + '"></i></div>' + (AV.mgf && AV.mgf[f[0]] ? '<div class="mu" style="font-size:11.5px;margin-top:5px">Vente ' + stkEur(AV.mgf[f[0]].pv) + ' · achat ' + stkEur(AV.mgf[f[0]].pa) + ' · marge <b>' + stkEur(AV.mgf[f[0]].mg) + '</b></div>' : '') + '</div>'; }).join('') + '<div class="mu" style="font-size:11.5px;padding:2px 0 8px">La barre se remplit jusqu’au seuil rouge (' + q.t2 + ' €).</div></div>';
+  return '<div style="border-radius:22px;border:2px solid ' + tone[0] + ';background:' + tone[1] + ';padding:16px;margin:12px 0;box-shadow:0 4px 14px rgba(0,0,0,.10)"><div style="display:flex;align-items:center;gap:13px"><span style="flex:none;width:54px;height:54px;border-radius:27px;background:' + tone[0] + ';color:#fff;font-weight:800;font-size:28px;display:flex;align-items:center;justify-content:center">' + n + '</span><div><div style="font-weight:800;font-size:20px;color:' + tone[0] + ';line-height:1.2">' + (n > 1 ? 'Contrôles à valider' : 'Contrôle à valider') + '</div><div style="font-size:13.5px;color:#5c4a3a;margin-top:2px">' + (AV.fam ? tone[3] + ' ' + tone[4] : 'Envoyé par l’équipe · attend votre validation') + '</div></div></div>' + rows +
+    '<button onclick="ctrlValider()" style="margin:12px 0 0;height:54px;font-size:17.5px;border-radius:14px;background:' + tone[0] + ';border-color:' + tone[0] + '">Vérifier maintenant →</button>' + notif + '</div>';
+}
+function healthHtml(h) {
+  var s = st(h.impact30, h.orange, h.rouge)[0], col = {g: '#2e7d32', o: '#b7791f', r: '#c62828'}[s], lab = {g: '✅ Dans la norme', o: '⚠️ À surveiller', r: '🚨 Seuil rouge dépassé'}[s], bg = {g: '#e3f1e6', o: '#fbefd2', r: '#f8dedb'}[s];
+  var max = h.rouge * 1.5, a = Math.round(h.orange / max * 100), b = Math.round(h.rouge / max * 100), pos = Math.min(97, Math.round(Math.abs(h.impact30) / max * 100)), rest = Math.round(h.rouge - Math.abs(h.impact30));
+  return '<div style="background:#FCF8F1;border:1px solid #E3D3B8;border-radius:22px;padding:16px;margin:12px 0;box-shadow:0 3px 10px rgba(80,50,20,.08)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px">📦 Santé du stock <span class="mu" style="font-weight:400">· 30 jours</span></b><span style="background:' + bg + ';color:' + col + ';font-weight:800;font-size:12.5px;border-radius:12px;padding:4px 10px;white-space:nowrap">' + lab + '</span></div>' +
+    '<div style="font-size:46px;font-weight:800;letter-spacing:-1.5px;line-height:1.05;margin:10px 0 2px;color:' + col + '">' + stkEur(h.impact30) + '</div><div class="mu" style="font-size:13px">Impact cumulé des contrôles de stock (valeur de vente TTC)</div>' +
+    '<div style="position:relative;height:14px;border-radius:7px;margin:18px 0 6px;background:linear-gradient(90deg,#cfe8d6 0 ' + a + '%,#f6dfa8 ' + a + '% ' + b + '%,#f0b8af ' + b + '%)"><i style="position:absolute;top:-5px;left:calc(' + pos + '% - 12px);width:24px;height:24px;border-radius:12px;background:' + col + ';border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)"></i></div>' +
+    '<div style="display:flex;justify-content:space-between;font-size:11.5px;color:#7a6a5c"><span>0 €</span><span>orange ' + h.orange + ' €</span><span>rouge ' + h.rouge + ' €</span></div>' +
+    '<div style="margin-top:10px;font-size:13.5px;font-weight:700;color:' + col + '">' + (rest > 0 ? 'Encore ' + rest + ' € avant le seuil rouge' : 'Seuil rouge dépassé de ' + (-rest) + ' €') + '</div><div class="mg30" data-imp="' + h.impact30 + '">' + mgTrio(MG.m30, h.impact30) + '</div></div>';
 }
 function avNotif() { try { Notification.requestPermission().then(function () { var e = $('av_b'); if (e) e.innerHTML = avHtml(AV.n); }); } catch (e) {} }
 function avBanner(n) {
@@ -1054,7 +1087,7 @@ function ctrlHub() {
   var h = STK.hub, gr = (B.gerants || []).indexOf(B.user.nom) >= 0, ok = 0;
   DRM = 'ctrl'; DRF = false;
   L = []; done = false; window.okSave = false; chk = function () { return false; };
-  var t = stkIc('Impact · 30 derniers jours', h.impact30, h.orange, h.rouge, '', '') .replace('</div>', stkJauge(h.impact30, h.orange, h.rouge) + '</div>');
+  var t = healthHtml(h); mgLoad();
   if (gr) t += '<button class="tile" onclick="ctrlValider()"><b>À valider' + (h.aValider ? ' (' + h.aValider + ')' : '') + '</b><span>Rapports envoyés par l’équipe, tableau de bord et suivi Strator.</span></button>';
   t += '<h2>Quelles familles contrôlez-vous ?</h2><p class="lg">Cochez une ou plusieurs familles : vous les enchaînez l’une après l’autre.</p>';
   var tl = STK.last && STK.last['Contrôle tabac'], tp, now0 = new Date(), iso0 = plIso(new Date(now0.getFullYear(), now0.getMonth(), now0.getDate()));
@@ -2647,7 +2680,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.10';
+var APP_VERSION = '4.11';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2663,7 +2696,7 @@ var APP_VERSION = '4.10';
 })();
 var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
-  {v: '4.10', d: '4 décembre 2026', t: ['Accueil gérant, plus lisible : « Contrôles en pause » devient une carte par personne (initiale, type de contrôle, pourcentage et barre de progression, familles terminées en vert, depuis quand, bouton « Reprendre »). « Contrôle à valider » est une alerte claire avec le nombre, l’impact total et le détail par famille.']},
+  {v: '4.11', d: '4 décembre 2026', t: ['Accueil gérant refait : alerte « Contrôle à valider » en premier, colorée selon la gravité, avec l’impact total et une jauge par famille ; puis « Contrôles en pause », une carte par personne avec anneau de progression, ce qu’il reste à compter par famille et bouton « Reprendre » ; puis « Santé du stock » (impact sur 30 jours, statut, distance au seuil rouge). Impact en vente TTC, achat et marge sur tous les produits : commission pour le tabac et la FDJ (taux modifiables dans l’onglet « Taux par famille » du Sheet), marge sur prix d’achat pour les autres.']},
   {v: '4.9', d: '4 décembre 2026', t: ['« Invendus : presse et viennoiseries » : l’écran a maintenant deux onglets distincts, Presse et Viennoiseries, chacun avec son calendrier.', 'Presse : nouveau bloc « Magazines reçus (jamais vendus) ». L’équipe ajoute le titre, le nombre d’exemplaires (prix facultatif) et une photo gardée dans le Drive, que les gérants peuvent rouvrir pour les déclarer comme invendus ; les titres déjà saisis sont proposés, et une ligne se retire d’un appui. Les gérants voient le total du mois.', 'Présentation retravaillée : onglets avec icônes, gros boutons − et + pour les quantités, cartes colorées pour les viennoiseries et les magazines. Viennoiseries : le jour est vert dès que les consommées et les jetées sont saisies, rouge sinon. Les gérants voient les totaux du mois et par semaine.']},
   {v: '4.8', d: '4 décembre 2026', t: ['Contrôle boissons : tous les Pago 20 cl sont regroupés en une seule ligne « PAGO 20CL (tous parfums regroupés) », valorisée au prix d’achat du plus cher (1,316 €), puisque le prix de vente est le même.', 'Contrôle de stock : la famille « Café et gâteaux » est retirée de la liste.', 'Invendus presse : nouveau bloc « Viennoiseries du jour » à renseigner chaque soir (nombre consommé par l’équipe et nombre jeté, 0 si aucun). Un jour dont les viennoiseries ne sont pas déclarées reste orange dans le calendrier. Les gérants voient les totaux du mois.', 'Achats Metro : nouvelle catégorie « Alcools forts » (vodka, Get 27, Get 31, Ricard, pastis, whisky, rhum, gin…).']},
   {v: '4.7', d: '4 décembre 2026', t: ['Reporting : le niveau de sérieux détaille maintenant toutes les familles de contrôle (FDJ, soft, CBD, confiserie, fumeurs, e-liquide, tabac) : score de régularité, dérive en jours, impact stock, créneaux manqués et retard en cours, y compris pour celles sans contrôle sur la période.']},
