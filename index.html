@@ -180,7 +180,7 @@ var INFO = {
   strator: ['Suivi Strator', 'Réservé aux gérants : les prix d’achat à vérifier, les stocks négatifs et les prix de vente à corriger dans Strator. Notez où vous en êtes sur chaque ligne.'],
   cmds: ['Commandes clients', 'Commandes préparées pour un établissement ou un client (CBD, charbon de chicha…) : saisissez les articles, cochez au fur et à mesure de la préparation, puis marquez la commande prête et remise.'],
   metro: ['Achats Metro', 'Liste de courses partagée pour le bar (plus besoin de message dans le groupe) et achats pro du mois. Courses perso : ne pas saisir.'],
-  presse: ['Invendus Pyrénées Presse', 'À déclarer chaque soir : touchez le jour dans le calendrier et indiquez le nombre d’invendus de chaque titre. Cela permet de vérifier l’avoir du distributeur.'],
+  presse: ['Invendus Pyrénées Presse', 'À déclarer chaque soir : touchez le jour dans le calendrier et indiquez le nombre d’invendus de chaque titre, puis les viennoiseries consommées par l’équipe et jetées. Cela permet de vérifier l’avoir du distributeur.'],
   stock: ['Stock fin de mois', 'À faire le dernier jour du mois : fûts, CO2, café, sucres et déca. En cours : part restante du fût ou du paquet entamé (0,5 = moitié). Neuves : nombre d’unités neuves. Mettre 0 si rien.'],
   cloture: ['Contrôle de caisse', 'À faire à chaque changement d’équipe et à la clôture du soir. Suivez les étapes dans l’ordre : chaque étape compare les tickets entre eux. Si une ligne est rouge, relisez le ticket indiqué. Après la préparation, vous photographiez chaque document : l’application lit les chiffres toute seule. Une étape ne se débloque que si tous ses contrôles sont verts. Les rapports FDJ et Nickel cumulent la journée : l’application ajoute les clôtures déjà enregistrées aujourd’hui.'],
   surprise: ['Contrôle surprise', 'Réservé aux gérants. À faire à tout moment : sur place avec les tickets, ou avec les photos envoyées par un employé. Mêmes tickets que la clôture (ticket X, TPE, FDJ, Nickel), mais le tiroir est compté fond de caisse compris. Le rapport PDF est envoyé par e-mail.'],
@@ -590,7 +590,7 @@ function metroView() {
   var sheet = MT.ask ? mtSheet(req) : '';
   // --- bulles
   h += '<h2>Stock et besoins</h2><p class="lg">Touchez une bulle pour indiquer ce qu’il reste chez nous' + (MT.gerant ? ' et ce qu’il faut prendre' : '') + '.</p>';
-  [['Alimentaire', '🥐 Alimentaire pro'], ['Boissons', '🥤 Boissons'], ['Non alimentaire', '🧴 Entretien et consommables']].forEach(function (g) {
+  [['Alimentaire', '🥐 Alimentaire pro'], ['Boissons', '🥤 Boissons'], ['Alcools forts', '🥃 Alcools forts'], ['Non alimentaire', '🧴 Entretien et consommables']].forEach(function (g) {
     var arts = MT.articles.filter(function (a) { return a.c === g[0]; });
     if (!arts.length) return;
     h += '<div style="font-weight:bold;margin:14px 0 8px">' + g[1] + '</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + arts.map(function (a) {
@@ -671,7 +671,7 @@ function mtAchat() {
   mtRun('metroAchatSauver', {date: $('mt_d').value, montant: m, note: $('mt_n').value}, 'Achat Metro enregistré.');
 }
 // ---------- Invendus Pyrénées Presse : calendrier, un clic sur le jour pour déclarer (v2.4)
-var PR = null, PRCOM = 0.14;
+var PR = null, PRCOM = 0.14, VI_DEBUT = '2026-12-05';
 function prIso(d) { return d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate(); }
 function prJourSem(iso) { var j = new Date(iso + 'T12:00:00').getDay(); return j === 0 ? 7 : j; }
 function prAttendus(iso) { return PR.titres.filter(function (t) { return !t.opt && t.jours.indexOf(prJourSem(iso)) >= 0; }); }
@@ -688,7 +688,10 @@ function presseStart() {
 function prCharge(cb) {
   google.script.run.withSuccessHandler(function (l) {
     PR.data = {}; (l.lignes || []).forEach(function (x) { (PR.data[x.d] = PR.data[x.d] || {})[x.t] = x; });
-    PR.gerant = !!l.gerant; PR.synth = l.synth || []; cb();
+    PR.gerant = !!l.gerant; PR.synth = l.synth || [];
+    google.script.run.withSuccessHandler(function (v) {
+      PR.vi = {}; (v.lignes || []).forEach(function (x) { PR.vi[x.d] = x; }); cb();
+    }).withFailureHandler(function () { PR.vi = PR.vi || {}; cb(); }).viennoLire({employe: B.user.nom, pin: B.user.pin, du: prBorne(1), au: prBorne(2)});
   }).withFailureHandler(function (e) { PR.msg = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; cb(); }).presseLire({employe: B.user.nom, pin: B.user.pin, mois: PR.mois, du: prBorne(1), au: prBorne(2)});
 }
 function prBorne(w) {
@@ -724,7 +727,8 @@ function prSemaineHtml() {
 function prEtat(iso) {
   var att = prAttendus(iso), d = PR.data[iso] || {}, n = att.filter(function (t) { return d[t.t]; }).length, today = prIso(new Date());
   if (iso > today) return 'futur';
-  if (att.length && n === att.length) return 'ok';
+  var vm = iso >= VI_DEBUT && !(PR.vi && PR.vi[iso]);
+  if (att.length && n === att.length) return vm ? 'part' : 'ok';
   if (n > 0) return 'part';
   return iso === today ? 'auj' : (att.length ? 'manque' : 'rien');
 }
@@ -766,8 +770,21 @@ function prDay() {
     var ouvert = op.some(function (t) { return d[t.t]; });
     h += '<details style="margin-top:10px"' + (ouvert ? ' open' : '') + '><summary>Autres titres (si livrés ce jour-là)</summary>' + op.map(function (t) { var x = d[t.t]; return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0"><span><b>' + esc(t.t) + '</b><br><small class="mu">' + (t.prix ? prEur(t.prix) + ' l’exemplaire' : '') + (x ? ' · saisi par ' + esc(x.emp) : '') + '</small></span><label style="margin:0;font-size:13px;text-align:center">Invendus<input class="pr_i" data-opt="1" data-t="' + esc(t.t) + '" type="number" inputmode="numeric" min="0" step="1" style="width:84px" value="' + (x ? x.i : '') + '" oninput="prCheck()"></label></div>'; }).join('') + '<p class="lg">Laissez vide si ce titre n’a pas été livré.</p></details>';
   }
+  var vx = (PR.vi || {})[iso];
+  h += '<div style="margin-top:14px;padding-top:10px;border-top:1px solid #D9C7AA"><b>🥐 Viennoiseries du jour</b><p class="lg">À renseigner chaque soir, même s’il n’y a rien : combien l’équipe en a consommé et combien ont été jetées (0 si aucune).</p>' +
+    '<div style="display:flex;gap:10px"><label style="flex:1;margin:0;font-size:13px">Consommées par l’équipe<input id="vi_eq" type="number" inputmode="numeric" min="0" step="1" value="' + (vx ? vx.eq : '') + '" oninput="viCheck()"></label><label style="flex:1;margin:0;font-size:13px">Jetées<input id="vi_jet" type="number" inputmode="numeric" min="0" step="1" value="' + (vx ? vx.jet : '') + '" oninput="viCheck()"></label></div>' +
+    (vx ? '<small class="mu">Saisi par ' + esc(vx.emp) + '</small>' : '') + '<div id="vi_msg"></div><button id="vi_save" disabled onclick="viSave()">Enregistrer les viennoiseries du ' + esc(iso.slice(8, 10) + '/' + iso.slice(5, 7)) + '</button></div>';
   h += '<div id="pr_tot" class="lg"></div><div id="pr_msg"></div>' + (att.length || op.length ? '<button id="pr_save" disabled onclick="prSave()">Enregistrer les invendus du ' + esc(iso.slice(8, 10) + '/' + iso.slice(5, 7)) + '</button>' : '') + '</div>';
-  e.innerHTML = h; prCheck();
+  e.innerHTML = h; prCheck(); viCheck();
+}
+function viOk(v) { if (v === '') return false; var n = Number(v); return n >= 0 && n <= 999 && Math.round(n) === n; }
+function viCheck() { var b = $('vi_save'); if (b) b.disabled = !(viOk($('vi_eq').value) && viOk($('vi_jet').value)); }
+function viSave() {
+  var b = $('vi_save'); b.disabled = true; b.textContent = 'Enregistrement…';
+  google.script.run.withSuccessHandler(function () {
+    prCharge(function () { PR.msg = '<div class="msg" style="background:#d4edda">Viennoiseries enregistrées pour le ' + esc(PR.jour.slice(8, 10) + '/' + PR.jour.slice(5, 7)) + '.</div>'; PR.jour = ''; presseView(); window.scrollTo(0, 0); });
+  }).withFailureHandler(function (e) { b.disabled = false; b.textContent = 'Enregistrer les viennoiseries'; $('vi_msg').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; })
+  .viennoSauver({employe: B.user.nom, pin: B.user.pin, date: PR.jour, equipe: Number($('vi_eq').value), jetees: Number($('vi_jet').value)});
 }
 function prCheck() {
   var inputs = document.querySelectorAll('.pr_i'), ok = true, any = false, brut = 0, err = '';
@@ -790,7 +807,8 @@ function prSave() {
 }
 function prSynthHtml() {
   var jm = []; for (var d = 1; d <= new Date(Number(PR.mois.slice(0, 4)), Number(PR.mois.slice(5, 7)), 0).getDate(); d++) jm.push(PR.mois + '-' + (d < 10 ? '0' : '') + d);
-  var A = prAgg(jm), h = '<h2>Total du mois · gérants</h2><div class="line">' + prTableHtml(A, true) + '</div>';
+  var A = prAgg(jm), vq = 0, vj = 0, vn = 0; jm.forEach(function (i) { var x = (PR.vi || {})[i]; if (x) { vq += x.eq; vj += x.jet; vn++; } });
+  var h = '<h2>Total du mois · gérants</h2><div class="line">' + prTableHtml(A, true) + '<p class="lg" style="margin:8px 0 0">🥐 Viennoiseries sur ' + vn + ' jour' + (vn > 1 ? 's' : '') + ' déclaré' + (vn > 1 ? 's' : '') + ' : <b>' + vq + '</b> consommées par l’équipe, <b>' + vj + '</b> jetées.</p></div>';
   var lun = prJoursSemaine(PR.mois + '-01')[0], fin = new Date(PR.mois.slice(0, 4), PR.mois.slice(5, 7), 0), sem = [], dd = new Date(lun + 'T12:00:00');
   while (dd <= fin) { var js = prJoursSemaine(prIso(dd)), B2 = prAgg(js); sem.push('<div class="li2"><span>Semaine du ' + prFr(js[0]) + ' au ' + prFr(js[6]) + '<small class="mu">' + B2.tot.i + ' invendus</small></span><b>' + prEur(B2.tot.v) + '<small class="mu"> · net ' + prEur(B2.tot.v * (1 - PRCOM)) + '</small></b></div>'); dd.setDate(dd.getDate() + 7); }
   return h + '<h2>Semaine par semaine</h2>' + sem.join('') + '<p class="lg">Le crédit attendu sur la facture = invendus × prix, moins la commission (14 %). Comparez-le à la ligne « Invendus » de la facture et au relevé de fourniture.</p>';
@@ -2522,7 +2540,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.7';
+var APP_VERSION = '4.8';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2538,6 +2556,7 @@ var APP_VERSION = '4.7';
 })();
 var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
+  {v: '4.8', d: '4 décembre 2026', t: ['Contrôle boissons : tous les Pago 20 cl sont regroupés en une seule ligne « PAGO 20CL (tous parfums regroupés) », valorisée au prix d’achat du plus cher (1,316 €), puisque le prix de vente est le même.', 'Contrôle de stock : la famille « Café et gâteaux » est retirée de la liste.', 'Invendus presse : nouveau bloc « Viennoiseries du jour » à renseigner chaque soir (nombre consommé par l’équipe et nombre jeté, 0 si aucun). Un jour dont les viennoiseries ne sont pas déclarées reste orange dans le calendrier. Les gérants voient les totaux du mois.', 'Achats Metro : nouvelle catégorie « Alcools forts » (vodka, Get 27, Get 31, Ricard, pastis, whisky, rhum, gin…).']},
   {v: '4.7', d: '4 décembre 2026', t: ['Reporting : le niveau de sérieux détaille maintenant toutes les familles de contrôle (FDJ, soft, CBD, confiserie, fumeurs, e-liquide, tabac) : score de régularité, dérive en jours, impact stock, créneaux manqués et retard en cours, y compris pour celles sans contrôle sur la période.']},
   {v: '4.6', d: '4 décembre 2026', t: ['Planning et reporting : un contrôle jamais fait affiche maintenant son retard en jours (à partir du premier créneau suivant le 20 novembre) pour sensibiliser l’équipe. Un contrôle en retard indique la date prévue, le nombre de créneaux manqués et le prochain créneau à venir : les dates ne restent plus bloquées sur novembre.']},
   {v: '4.5', d: '4 décembre 2026', t: ['Contrôle tabac : désormais une fois par semaine, le mercredi. Le planning, les retards et le reporting suivent ce rythme ; la date réelle du contrôle reste la référence, ce qui permet de mesurer la dérive par rapport au mercredi.', 'Reporting : nouveau bloc « Niveau de sérieux » (gérants) : régularité des contrôles (écart à la date prévue, créneaux manqués) et exactitude des caisses (vertes, orange, rouges), par personne et sur 6 semaines.']},
