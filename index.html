@@ -530,8 +530,24 @@ function pauseGer(a) {
     var pr = {}; try { pr = JSON.parse(p.prog || '{}') || {}; } catch (e) {}
     var dt = new Date(p.ts), pc = pr.total ? Math.round(pr.counted / pr.total * 100) + ' %' : '';
     return '<p class="lg"><b>' + esc(p.emp) + '</b> · ' + esc(p.resume || '') + (pc ? ' · ' + pc : '') + ' · ' + dt.toLocaleDateString('fr-FR') + ' à ' + dt.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}) +
-      (pr.fam ? '<br><small>' + pr.fam.map(function (f) { return esc(f[0]) + ' ' + f[1] + '/' + f[2]; }).join(' · ') + '</small>' : '') + '</p>';
-  }).join('') + '<p class="lg">En pause : rien à valider tant que le contrôle n’est pas terminé et envoyé.</p></div>';
+      (pr.fam ? '<br><small>' + pr.fam.map(function (f) { return esc(f[0]) + ' ' + f[1] + '/' + f[2]; }).join(' · ') + '</small>' : '') + '<br><button class="bs2" style="margin:6px 0 0;padding:6px 10px;font-size:13px" onclick="pauseTake(\'' + esc(p.emp).replace(/'/g, '') + '\')">Reprendre ce contrôle</button></p>';
+  }).join('') + '<p class="lg">En pause : rien à valider tant que le contrôle n’est pas terminé et envoyé. Toute personne peut reprendre un contrôle là où il s’est arrêté.</p></div>';
+}
+function pauseTake(emp) {
+  if (!B || !B.user || !emp) return;
+  var mine = drGet();
+  if (mine && !confirm('Vous avez déjà un contrôle en cours. Le remplacer par celui de ' + emp + ' ?')) return;
+  if (!mine && !confirm('Reprendre le contrôle commencé par ' + emp + ' ? Il vous sera attribué et disparaîtra de sa liste.')) return;
+  ldRun('Reprise du contrôle de ' + emp + '…', ['Demande envoyée', 'Lecture du contrôle en pause']);
+  google.script.run.withSuccessHandler(function (r) {
+    var d = null; try { d = JSON.parse(r.etat); } catch (e) {}
+    if (!d) { ldDone(function () { alert('Ce contrôle est illisible.'); go('home'); }); return; }
+    d.ts = Date.now(); d.emp = B.user.nom; d.orig = d.orig || emp;
+    try { localStorage.setItem(DRK, JSON.stringify(d)); } catch (e) {}
+    DRRES = d;
+    ldDone(function () { go(d.kind); });
+  }).withFailureHandler(function (e) { ldDone(function () { alert(e && e.message ? e.message : 'Reprise impossible.'); go('home'); }); })
+    .pauseReprendre({employe: B.user.nom, pin: B.user.pin, cible: emp});
 }
 function pauseSync() {
   if (!B || !B.user) return;
@@ -541,7 +557,7 @@ function pauseSync() {
       var loc = null; try { loc = JSON.parse(localStorage.getItem(DRK) || 'null'); } catch (e) {}
       if (!loc || loc.emp !== B.user.nom || loc.ts < m.ts) { try { var d = JSON.parse(m.etat); d.ts = Date.now(); d.emp = B.user.nom; localStorage.setItem(DRK, JSON.stringify(d)); } catch (e) {} }
     }
-    var el = $('hm_pause'); if (el) el.innerHTML = drBanner() + pauseGer(r && r.autres);
+    var el = $('hm_pause'); if (el) el.innerHTML = drBanner() + pauseGer(B.user.nom === 'Extra' ? null : (r && r.autres));
   }).withFailureHandler(function () {}).pauseLire({employe: B.user.nom, pin: B.user.pin});
 }
 document.addEventListener('visibilitychange', function () { if (document.hidden && DRM && B && B.user) { drSave(); drPush(); } });
@@ -820,6 +836,7 @@ function drSave(force) {
     if ($('typ')) { d.typ = $('typ').value; d.cre = $('cre').value; d.eff = $('eff').value; }
     if (DRM === 'ctrl') { d.done = STK.done; d.sel = STK.sel; d.meta = STK.meta; d.cur = DRF && STK.cur ? STK.cur.id : ''; d.curNom = DRF && STK.cur ? STK.cur.nom : ''; d.queue = STK.queue.map(function (g) { return g.id; }); }
     if (!d.L.length && !(d.done && d.done.length)) { drClear(); return; }
+    var o0 = drGet(); if (o0 && o0.orig) d.orig = o0.orig;
     d.prog = PGX; drPut(d);
   } catch (e) {}
 }
@@ -827,7 +844,7 @@ function drDesc(d) {
   var n = (d.L || []).length, nd = (d.done || []).length, dt = new Date(d.ts), t = dt.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
   var x = d.kind === 'tabac' ? 'Contrôle tabac · ' + n + ' référence(s) saisie(s)' : 'Contrôle de stock' + (d.cur ? ' · ' + esc(d.curNom) + ' · ' + n + ' référence(s) en cours' : '') + (nd ? ' · ' + nd + ' famille(s) déjà enregistrée(s)' : '');
   if (d.prog && d.prog.total) x += ' · ' + d.prog.counted + ' / ' + d.prog.total + ' comptées';
-  return x + ' · dernière saisie à ' + t;
+  return x + (d.orig ? ' · commencé par ' + esc(d.orig) : '') + ' · dernière saisie à ' + t;
 }
 function drBanner() {
   var c = clDrGet(), cb = c ? '<div class="line" style="border-color:#8A6440"><b>Contrôle de caisse en cours</b><p class="lg">' + clDrDesc(c) + '</p><button onclick="go(\'cloture\')">Continuer</button><button class="bs2" onclick="if(confirm(\'Effacer les saisies du contrôle de caisse en cours ?\')){clDrClear();go(\'home\')}">Repartir de zéro</button></div>' : '';
@@ -2474,7 +2491,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.3';
+var APP_VERSION = '4.4';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2488,8 +2505,9 @@ var APP_VERSION = '4.3';
     }).catch(function () {});
   } catch (e) {}
 })();
-var APP_DATE = '3 décembre 2026';
+var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
+  {v: '4.4', d: '4 décembre 2026', t: ['Contrôle de stock et contrôle tabac : si quelqu’un doit partir avant la fin, un collègue (ou un gérant) peut reprendre le contrôle là où il s’est arrêté. Il apparaît dans « Contrôles en pause » sur l’accueil, avec le bouton « Reprendre ce contrôle ». Les références déjà comptées sont conservées.']},
   {v: '4.3', d: '3 décembre 2026', t: ['Contrôle de caisse : si le ticket X contient une ligne VIREMENT (paiement reçu sur le compte, pas dans le tiroir), l’appli le détecte et demande s’il faut l’ajouter au solde du contrôle. Les espèces à trouver ne changent pas et l’écart n’est plus faussé.']},
   {v: '4.2', d: '1er décembre 2026', t: ['Mes contrôles : le rapport PDF s’ouvre directement dans l’application, sans passer par Google Drive (plus d’erreur 401).']},
   {v: '4.1', d: '30 novembre 2026', t: ['Demandes clients : la date limite de commande Logista se recalcule toutes les 2 semaines. Les gérants peuvent la décaler (jour férié) et la suite est recalculée.']},
