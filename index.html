@@ -2242,6 +2242,8 @@ function clSave() {
 
 // ---------- Planning théorique des contrôles (fréquence fixée par les gérants)
 var PLAN = {fdj: {j: [1, 5], every: 7, lib: 'lundi et vendredi, fin de journée'}, boissons: {j: [3], every: 7, lib: 'mercredi (soft)'}, cbd: {j: [2], every: 14, lib: 'mardi, tous les 15 jours'}, confiserie: {j: [2], every: 14, lib: 'mardi, tous les 15 jours'}, fumeurs: {j: [2], every: 14, lib: 'mardi, tous les 15 jours'}, vape: {j: [4], every: 14, lib: 'jeudi, tous les 15 jours'}, tabac: {j: [3], every: 7, lib: 'mercredi, une fois par semaine'}};
+// Date du premier contrôle enregistré : un contrôle jamais fait est en retard depuis son premier créneau suivant cette date.
+var PLAN_BASE = '2026-11-20';
 var JSEM = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 function plJ0(iso) { var p = iso.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); }
 function plIso(d) { return d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate(); }
@@ -2266,7 +2268,7 @@ function plNext(id, lastIso) {
   var pl = PLAN[id]; if (!pl) return null;
   var now = new Date(), auj = new Date(now.getFullYear(), now.getMonth(), now.getDate()), d;
   if (lastIso) d = plSlotNext(pl, plCovered(pl, lastIso));
-  else { d = new Date(auj); for (var i = 0; i < 20 && pl.j.indexOf(d.getDay()) < 0; i++) d.setDate(d.getDate() + 1); }
+  else { d = plJ0(PLAN_BASE); for (var i = 0; i < 20 && pl.j.indexOf(d.getDay()) < 0; i++) d.setDate(d.getDate() + 1); }
   return {d: d, retard: d < auj, auj: d.getTime() === auj.getTime(), lib: pl.lib};
 }
 function plRet(n) { var now = new Date(), auj = new Date(now.getFullYear(), now.getMonth(), now.getDate()); return Math.max(0, Math.round((auj - n.d) / 86400000)); }
@@ -2500,7 +2502,7 @@ function repView() {
   var cs = '<div class="rpg">' + tile(S.caisse.nb, 'Clôtures', S.caisse.oranges + ' orange · ' + S.caisse.rouges + ' rouge') + tile(stkEur(S.caisse.manques), 'Manques', '', 'cvr') + tile(stkEur(S.caisse.exces), 'Excédents', '', 'cvg') + '</div>';
   [['Par jour', S.caisse.jours], ['Par créneau', S.caisse.creneaux], ['Par clôture de', S.caisse.emp]].forEach(function (x) { var ks = tri(x[1]).filter(function (k) { return x[1][k].abs > 0; }); if (ks.length) cs += '<div class="rps">' + x[0] + ' · écarts cumulés</div>' + ks.map(function (k) { return '<div class="rpr"><span>' + esc(k) + '<small>' + x[1][k].n + ' caisse(s)</small></span><b>' + eur(Math.round(x[1][k].abs * 100) / 100) + '</b></div>'; }).join(''); });
   h += card('Caisse', cs);
-  h += card('Planning · où en est-on ?', R.retards.map(function (r) { var c = plCoul(r.retard), pv = plJ0(r.prevu), auj0 = new Date(), auj1 = new Date(auj0.getFullYear(), auj0.getMonth(), auj0.getDate()), chip = r.retard > 0 ? '<span class="sb" style="background:' + c[0] + ';color:' + c[1] + '">En retard de ' + r.retard + ' j</span>' : (!r.dernier ? (pv.getTime() <= auj1.getTime() ? '<span class="sb todo">À faire</span>' : '<span class="sb todo">À faire · ' + esc(plAff(pv)) + '</span>') : (r.valide ? '<span class="sb fait">À jour</span>' : '<span class="sb cours">Fait · à valider dans Strator</span>')); return '<div class="rpr"><span>' + esc(r.nom) + '<small>Dernier : ' + (r.dernier ? esc(r.dernier.split('-').reverse().join('/')) + (r.valide ? ' · validé' : ' · pas encore validé') : 'jamais fait') + ' · prochain : ' + esc(plAff(plJ0(r.prevu))) + '</small></span>' + chip + '</div>'; }).join(''));
+  h += card('Planning · où en est-on ?', R.retards.map(function (r) { var c = plCoul(r.retard), pv = plJ0(r.prevu), auj0 = new Date(), auj1 = new Date(auj0.getFullYear(), auj0.getMonth(), auj0.getDate()), chip = r.retard > 0 ? '<span class="sb" style="background:' + c[0] + ';color:' + c[1] + '">En retard de ' + r.retard + ' j</span>' : (!r.dernier ? (pv.getTime() <= auj1.getTime() ? '<span class="sb todo">À faire</span>' : '<span class="sb todo">À faire · ' + esc(plAff(pv)) + '</span>') : (r.valide ? '<span class="sb fait">À jour</span>' : '<span class="sb cours">Fait · à valider dans Strator</span>')); return '<div class="rpr"><span>' + esc(r.nom) + '<small>Dernier : ' + (r.dernier ? esc(r.dernier.split('-').reverse().join('/')) + (r.valide ? ' · validé' : ' · pas encore validé') : 'jamais fait') + (r.retard > 0 ? ' · prévu le ' + esc(plAff(plJ0(r.prevu))) + (r.manquesN > 1 ? ' · ' + r.manquesN + ' créneaux manqués' : '') + ' · prochain créneau : ' + esc(plAff(plJ0(r.suivant || r.prevu))) : ' · prochain : ' + esc(plAff(plJ0(r.prevu)))) + '</small></span>' + chip + '</div>'; }).join(''));
   var C = R.conseils, ul = function (a) { return '<ul class="rpu">' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; };
   h += card('Pour l’équipe', ul(C.equipe)) + card('Points de vigilance gérants', C.gerants.length ? ul(C.gerants) : '<p class="lg">Rien de particulier.</p>', 'border-left:4px solid #c62828') + card('Le planning colle-t-il à la réalité ?', ul(C.planning));
   $('view').innerHTML = h; window.scrollTo(0, 0);
@@ -2515,7 +2517,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.5';
+var APP_VERSION = '4.6';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2531,6 +2533,7 @@ var APP_VERSION = '4.5';
 })();
 var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
+  {v: '4.6', d: '4 décembre 2026', t: ['Planning et reporting : un contrôle jamais fait affiche maintenant son retard en jours (à partir du premier créneau suivant le 20 novembre) pour sensibiliser l’équipe. Un contrôle en retard indique la date prévue, le nombre de créneaux manqués et le prochain créneau à venir : les dates ne restent plus bloquées sur novembre.']},
   {v: '4.5', d: '4 décembre 2026', t: ['Contrôle tabac : désormais une fois par semaine, le mercredi. Le planning, les retards et le reporting suivent ce rythme ; la date réelle du contrôle reste la référence, ce qui permet de mesurer la dérive par rapport au mercredi.', 'Reporting : nouveau bloc « Niveau de sérieux » (gérants) : régularité des contrôles (écart à la date prévue, créneaux manqués) et exactitude des caisses (vertes, orange, rouges), par personne et sur 6 semaines.']},
   {v: '4.4', d: '4 décembre 2026', t: ['Contrôle de stock et contrôle tabac : si quelqu’un doit partir avant la fin, un collègue (ou un gérant) peut reprendre le contrôle là où il s’est arrêté. Il apparaît dans « Contrôles en pause » sur l’accueil, avec le bouton « Reprendre ce contrôle ». Les références déjà comptées sont conservées.']},
   {v: '4.3', d: '3 décembre 2026', t: ['Contrôle de caisse : si le ticket X contient une ligne VIREMENT (paiement reçu sur le compte, pas dans le tiroir), l’appli le détecte et demande s’il faut l’ajouter au solde du contrôle. Les espèces à trouver ne changent pas et l’écart n’est plus faussé.']},
