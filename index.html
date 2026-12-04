@@ -180,7 +180,7 @@ var INFO = {
   strator: ['Suivi Strator', 'Réservé aux gérants : les prix d’achat à vérifier, les stocks négatifs et les prix de vente à corriger dans Strator. Notez où vous en êtes sur chaque ligne.'],
   cmds: ['Commandes clients', 'Commandes préparées pour un établissement ou un client (CBD, charbon de chicha…) : saisissez les articles, cochez au fur et à mesure de la préparation, puis marquez la commande prête et remise.'],
   metro: ['Achats Metro', 'Liste de courses partagée pour le bar (plus besoin de message dans le groupe) et achats pro du mois. Courses perso : ne pas saisir.'],
-  presse: ['Invendus Pyrénées Presse', 'À déclarer chaque soir : touchez le jour dans le calendrier et indiquez le nombre d’invendus de chaque titre, puis les viennoiseries consommées par l’équipe et jetées. Cela permet de vérifier l’avoir du distributeur.'],
+  presse: ['Invendus : presse et viennoiseries', 'À déclarer chaque soir. Onglet Presse : touchez le jour, indiquez les invendus de chaque titre et ajoutez les magazines reçus (jamais vendus). Onglet Viennoiseries : combien l’équipe a consommé et combien ont été jetées.'],
   stock: ['Stock fin de mois', 'À faire le dernier jour du mois : fûts, CO2, café, sucres et déca. En cours : part restante du fût ou du paquet entamé (0,5 = moitié). Neuves : nombre d’unités neuves. Mettre 0 si rien.'],
   cloture: ['Contrôle de caisse', 'À faire à chaque changement d’équipe et à la clôture du soir. Suivez les étapes dans l’ordre : chaque étape compare les tickets entre eux. Si une ligne est rouge, relisez le ticket indiqué. Après la préparation, vous photographiez chaque document : l’application lit les chiffres toute seule. Une étape ne se débloque que si tous ses contrôles sont verts. Les rapports FDJ et Nickel cumulent la journée : l’application ajoute les clôtures déjà enregistrées aujourd’hui.'],
   surprise: ['Contrôle surprise', 'Réservé aux gérants. À faire à tout moment : sur place avec les tickets, ou avec les photos envoyées par un employé. Mêmes tickets que la clôture (ticket X, TPE, FDJ, Nickel), mais le tiroir est compté fond de caisse compris. Le rapport PDF est envoyé par e-mail.'],
@@ -215,7 +215,7 @@ function home() {
   var t = '<button class="tile" onclick="go(\'cloture\')"><b>Contrôle de caisse</b><span>Changement d’équipe ou clôture du soir : ticket X, TPE, FDJ, cash back, Nickel puis comptage. Le calcul se fait tout seul.</span></button>';
   if (!x) t += '<button class="tile" onclick="go(\'stock\')"><b>Stock fin de mois</b><span>Fûts, café, sucres et déca : saisir les quantités du dernier jour du mois.</span></button>' +
     '<button class="tile" onclick="go(\'ctrl\')"><b>Contrôle de stock</b><span id="ct_sub">Tabac, boissons, vape, CBD, articles fumeurs, FDJ, confiserie : écarts entre Strator et le comptage, rapport et validation.</span></button>' +
-    '<button class="tile" onclick="go(\'presse\')"><b>Invendus presse</b><span>Déclarer les invendus Pyrénées Presse : titres reçus et invendus du jour.</span></button>' +
+    '<button class="tile" onclick="go(\'presse\')"><b>Invendus : presse et viennoiseries</b><span>Invendus Pyrénées Presse et magazines, viennoiseries consommées ou jetées.</span></button>' +
     '<button class="tile" onclick="go(\'demandes\')"><b>Demandes clients</b><span>Un client cherche un produit ? Notez-le avec sa fréquence de consommation : les gérants décident de le prendre ou non.</span></button>' +
     '<button class="tile" onclick="go(\'cmds\')"><b>Commandes clients</b><span>Commandes préparées pour un établissement ou un client (CBD, charbon de chicha…), avec suivi de la préparation.</span></button>' +
     '<button class="tile" onclick="go(\'metro\')"><b>Achats Metro</b><span>Liste de courses partagée (viennoiseries, oranges, gobelets…) et achats pro du mois.</span></button>' +
@@ -679,7 +679,7 @@ function prOptionnels() { return PR.titres.filter(function (t) { return t.opt; }
 function prEur(x) { return (Math.round(x * 100) / 100).toFixed(2).replace('.', ',') + ' €'; }
 function presseStart() {
   ldRun('Chargement des invendus…', ['Demande envoyée', 'Lecture des titres']);
-  PR = {titres: [], mois: dpMoisNow(), jour: '', data: {}, gerant: false, synth: [], msg: ''};
+  PR = {titres: [], mois: dpMoisNow(), jour: '', data: {}, gerant: false, synth: [], msg: '', tab: 'presse', vi: {}, mag: {lignes: [], titres: []}, mmsg: ''};
   google.script.run.withSuccessHandler(function (t) {
     PR.titres = t.titres || [];
     prCharge(function () { ldDone(presseView); });
@@ -690,9 +690,13 @@ function prCharge(cb) {
     PR.data = {}; (l.lignes || []).forEach(function (x) { (PR.data[x.d] = PR.data[x.d] || {})[x.t] = x; });
     PR.gerant = !!l.gerant; PR.synth = l.synth || [];
     google.script.run.withSuccessHandler(function (v) {
-      PR.vi = {}; (v.lignes || []).forEach(function (x) { PR.vi[x.d] = x; }); cb();
-    }).withFailureHandler(function () { PR.vi = PR.vi || {}; cb(); }).viennoLire({employe: B.user.nom, pin: B.user.pin, du: prBorne(1), au: prBorne(2)});
+      PR.vi = {}; (v.lignes || []).forEach(function (x) { PR.vi[x.d] = x; }); magCharge(cb);
+    }).withFailureHandler(function () { PR.vi = PR.vi || {}; magCharge(cb); }).viennoLire({employe: B.user.nom, pin: B.user.pin, du: prBorne(1), au: prBorne(2)});
   }).withFailureHandler(function (e) { PR.msg = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; cb(); }).presseLire({employe: B.user.nom, pin: B.user.pin, mois: PR.mois, du: prBorne(1), au: prBorne(2)});
+}
+function magCharge(cb) {
+  google.script.run.withSuccessHandler(function (m) { PR.mag = {lignes: m.lignes || [], titres: m.titres || []}; cb(); })
+    .withFailureHandler(function () { cb(); }).magLire({employe: B.user.nom, pin: B.user.pin, du: prBorne(1), au: prBorne(2)});
 }
 function prBorne(w) {
   var y = Number(PR.mois.slice(0, 4)), mo = Number(PR.mois.slice(5, 7)), d = w === 1 ? new Date(y, mo - 1, 1) : new Date(y, mo, 0), k = (d.getDay() + 6) % 7;
@@ -727,25 +731,42 @@ function prSemaineHtml() {
 function prEtat(iso) {
   var att = prAttendus(iso), d = PR.data[iso] || {}, n = att.filter(function (t) { return d[t.t]; }).length, today = prIso(new Date());
   if (iso > today) return 'futur';
-  var vm = iso >= VI_DEBUT && !(PR.vi && PR.vi[iso]);
-  if (att.length && n === att.length) return vm ? 'part' : 'ok';
+  if (att.length && n === att.length) return 'ok';
   if (n > 0) return 'part';
   return iso === today ? 'auj' : (att.length ? 'manque' : 'rien');
 }
+function viEtat(iso) {
+  var today = prIso(new Date());
+  if (iso > today) return 'futur';
+  if ((PR.vi || {})[iso]) return 'ok';
+  if (iso < VI_DEBUT) return 'rien';
+  return iso === today ? 'auj' : 'manque';
+}
+function prTabsHtml() {
+  var v = PR.tab === 'vienn', st = function (on) { return 'flex:1;margin:0;padding:13px 6px;border-radius:16px;font-size:15px;font-weight:bold;' + (on ? 'background:#8A6440;color:#fff;border:1.5px solid #8A6440;box-shadow:0 2px 6px rgba(138,100,64,.35)' : 'background:#FCF8F1;border:1.5px solid #D9C7AA;color:#8A6440'); };
+  return '<div style="display:flex;gap:10px;margin:0 0 14px"><button class="nvb" style="' + st(!v) + '" onclick="prTab(\'presse\')">📰 Presse</button><button class="nvb" style="' + st(v) + '" onclick="prTab(\'vienn\')">🥐 Viennoiseries</button></div>';
+}
+function stpHtml(id, icon, label, val, fn, ph) {
+  var b = 'width:42px;height:42px;border-radius:21px;margin:0;padding:0;font-size:26px;line-height:1;flex:none';
+  return '<div style="flex:1;text-align:center">' + (icon ? '<div style="font-size:28px;line-height:1">' + icon + '</div>' : '') + '<div style="font-weight:bold;font-size:13px;margin:4px 0 8px">' + label + '</div><div style="display:flex;align-items:center;justify-content:center;gap:5px"><button type="button" style="' + b + '" onclick="stpStep(\'' + id + '\',-1,\'' + fn + '\')">−</button><input id="' + id + '" type="number" inputmode="numeric" min="0" step="1" value="' + (val === '' || val == null ? '' : val) + '" placeholder="' + (ph || '') + '" oninput="' + fn + '()" style="width:56px;min-width:0;margin:0;text-align:center;font-size:22px;font-weight:bold;padding:8px 2px"><button type="button" style="' + b + '" onclick="stpStep(\'' + id + '\',1,\'' + fn + '\')">+</button></div></div>';
+}
+function stpStep(id, d, fn) { var e = $(id), v = e.value === '' ? null : Number(e.value); v = v === null ? (d > 0 ? 1 : 0) : Math.min(999, Math.max(0, Math.round(v + d))); e.value = v; window[fn](); }
+function magChk() {}
+function prTab(t) { PR.mgPhoto = ''; PR.tab = t; PR.jour = ''; PR.msg = ''; presseView(); window.scrollTo(0, 0); }
 function presseView() {
   var m = PR.mois, y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)), nbj = new Date(y, mo, 0).getDate(), off = (new Date(y, mo - 1, 1).getDay() + 6) % 7, today = prIso(new Date());
-  var h = PR.msg + '<p class="lg">Employé : <b>' + esc(B.user.aff) + '</b> · Touchez un jour pour déclarer les invendus du soir.</p>';
+  var vv = PR.tab === 'vienn', h = prTabsHtml() + PR.msg + '<p class="lg">Employé : <b>' + esc(B.user.aff) + '</b> · Touchez un jour pour déclarer ' + (vv ? 'les viennoiseries du soir' : 'les invendus du soir') + '.</p>';
   PR.msg = '';
   h += '<div class="calh"><button class="nvb calb" onclick="prNav(-1)" aria-label="Mois précédent">‹</button><b>' + esc(dpMoisLib(m)) + '</b><button class="nvb calb" onclick="prNav(1)" aria-label="Mois suivant">›</button></div><div class="cal">' + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(function (x) { return '<span class="cdw">' + x + '</span>'; }).join('');
   for (var i = 0; i < off; i++) h += '<span class="cd e"></span>';
   var col = {ok: '#2e7d32', part: '#e08a00', manque: '#d32f2f', auj: '#8A6440'};
   for (var d = 1; d <= nbj; d++) {
-    var iso = m + '-' + (d < 10 ? '0' : '') + d, e = prEtat(iso), dot = col[e] ? '<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + col[e] + (e === 'auj' ? ';opacity:.45' : '') + '"></i>' : '';
+    var iso = m + '-' + (d < 10 ? '0' : '') + d, e = (vv ? viEtat(iso) : prEtat(iso)), dot = col[e] ? '<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + col[e] + (e === 'auj' ? ';opacity:.45' : '') + '"></i>' : '';
     h += '<div class="cd' + (PR.jour === iso ? ' sel' : '') + '" style="cursor:' + (e === 'futur' ? 'default;opacity:.45' : 'pointer') + (iso === today ? ';background:#FFF4D6' : '') + '"' + (e === 'futur' ? '' : ' onclick="prJour(\'' + iso + '\')"') + '><b>' + d + '</b><span style="display:flex;justify-content:center;margin-top:2px">' + dot + '</span></div>';
   }
   h += '</div><div class="leg"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2e7d32"></i>Déclaré</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e08a00"></i>Incomplet</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#d32f2f"></i>Pas déclaré</span></div>';
-  h += '<div id="pr_day"></div>' + prSemaineHtml();
-  if (PR.gerant) h += prSynthHtml();
+  h += '<div id="pr_day"></div>' + (vv ? '' : prSemaineHtml());
+  if (PR.gerant) h += vv ? viSynthHtml() : prSynthHtml();
   $('view').innerHTML = h; prDay();
 }
 function prNav(s) {
@@ -753,10 +774,11 @@ function prNav(s) {
   var k = y + '-' + (m < 10 ? '0' : '') + m; if (k > dpMoisNow()) return;
   PR.mois = k; PR.jour = ''; ldRun('Chargement…', ['Lecture']); prCharge(function () { ldDone(presseView); });
 }
-function prJour(iso) { PR.jour = PR.jour === iso ? '' : iso; presseView(); if (PR.jour) { var e = $('pr_day'); if (e && e.scrollIntoView) e.scrollIntoView({block: 'nearest'}); } }
+function prJour(iso) { PR.mgPhoto = ''; PR.jour = PR.jour === iso ? '' : iso; presseView(); if (PR.jour) { var e = $('pr_day'); if (e && e.scrollIntoView) e.scrollIntoView({block: 'nearest'}); } }
 function prDay() {
   var e = $('pr_day'); if (!e) return;
   if (!PR.jour) { e.innerHTML = ''; return; }
+  if (PR.tab === 'vienn') { viDay(); return; }
   var iso = PR.jour, att = prAttendus(iso), d = PR.data[iso] || {}, jl = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][prJourSem(iso)];
   var h = '<div class="line"><b>' + jl + ' ' + esc(iso.slice(8, 10) + '/' + iso.slice(5, 7)) + '</b>';
   if (!att.length && !prOptionnels().length) h += '<p class="lg">Aucun titre prévu ce jour-là.</p>';
@@ -770,12 +792,82 @@ function prDay() {
     var ouvert = op.some(function (t) { return d[t.t]; });
     h += '<details style="margin-top:10px"' + (ouvert ? ' open' : '') + '><summary>Autres titres (si livrés ce jour-là)</summary>' + op.map(function (t) { var x = d[t.t]; return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0"><span><b>' + esc(t.t) + '</b><br><small class="mu">' + (t.prix ? prEur(t.prix) + ' l’exemplaire' : '') + (x ? ' · saisi par ' + esc(x.emp) : '') + '</small></span><label style="margin:0;font-size:13px;text-align:center">Invendus<input class="pr_i" data-opt="1" data-t="' + esc(t.t) + '" type="number" inputmode="numeric" min="0" step="1" style="width:84px" value="' + (x ? x.i : '') + '" oninput="prCheck()"></label></div>'; }).join('') + '<p class="lg">Laissez vide si ce titre n’a pas été livré.</p></details>';
   }
-  var vx = (PR.vi || {})[iso];
-  h += '<div style="margin-top:14px;padding-top:10px;border-top:1px solid #D9C7AA"><b>🥐 Viennoiseries du jour</b><p class="lg">À renseigner chaque soir, même s’il n’y a rien : combien l’équipe en a consommé et combien ont été jetées (0 si aucune).</p>' +
-    '<div style="display:flex;gap:10px"><label style="flex:1;margin:0;font-size:13px">Consommées par l’équipe<input id="vi_eq" type="number" inputmode="numeric" min="0" step="1" value="' + (vx ? vx.eq : '') + '" oninput="viCheck()"></label><label style="flex:1;margin:0;font-size:13px">Jetées<input id="vi_jet" type="number" inputmode="numeric" min="0" step="1" value="' + (vx ? vx.jet : '') + '" oninput="viCheck()"></label></div>' +
-    (vx ? '<small class="mu">Saisi par ' + esc(vx.emp) + '</small>' : '') + '<div id="vi_msg"></div><button id="vi_save" disabled onclick="viSave()">Enregistrer les viennoiseries du ' + esc(iso.slice(8, 10) + '/' + iso.slice(5, 7)) + '</button></div>';
+  h += magHtml(iso);
   h += '<div id="pr_tot" class="lg"></div><div id="pr_msg"></div>' + (att.length || op.length ? '<button id="pr_save" disabled onclick="prSave()">Enregistrer les invendus du ' + esc(iso.slice(8, 10) + '/' + iso.slice(5, 7)) + '</button>' : '') + '</div>';
-  e.innerHTML = h; prCheck(); viCheck();
+  e.innerHTML = h; prCheck();
+}
+function viDay() {
+  var e = $('pr_day'), iso = PR.jour, jl = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][prJourSem(iso)], vx = (PR.vi || {})[iso], dm = iso.slice(8, 10) + '/' + iso.slice(5, 7);
+  e.innerHTML = '<div style="background:#FFF8E8;border:1.5px solid #E7D3A8;border-radius:20px;padding:16px;margin-top:10px"><div style="font-size:17px;font-weight:bold">🥐 Viennoiseries · ' + jl + ' ' + dm + '</div>' +
+    (vx ? '<div style="margin-top:10px;padding:8px 12px;border-radius:12px;background:#d4edda;color:#1e5a2e;font-size:14px">✓ Déjà déclaré par <b>' + esc(vx.emp) + '</b> : ' + vx.eq + ' consommée' + (vx.eq > 1 ? 's' : '') + ' · ' + vx.jet + ' jetée' + (vx.jet > 1 ? 's' : '') + '. Vous pouvez corriger ci-dessous.</div>' : '<p class="lg" style="margin:8px 0 0">À renseigner chaque soir, même s’il n’y a rien (mettez 0).</p>') +
+    '<div style="display:flex;gap:12px;margin:16px 0 10px">' + stpHtml('vi_eq', '🍽️', 'Consommées par l’équipe', vx ? vx.eq : '', 'viCheck', '–') + stpHtml('vi_jet', '🗑️', 'Jetées', vx ? vx.jet : '', 'viCheck', '–') + '</div>' +
+    '<div id="vi_msg"></div><button id="vi_save" disabled onclick="viSave()" style="height:52px;font-size:17px">Enregistrer · ' + dm + '</button></div>';
+  viCheck();
+}
+function viSynthHtml() {
+  var nbj = new Date(Number(PR.mois.slice(0, 4)), Number(PR.mois.slice(5, 7)), 0).getDate(), vq = 0, vj = 0, vn = 0, d, x;
+  for (d = 1; d <= nbj; d++) { x = (PR.vi || {})[PR.mois + '-' + (d < 10 ? '0' : '') + d]; if (x) { vq += x.eq; vj += x.jet; vn++; } }
+  var h = '<h2>Total du mois · gérants</h2><div class="line"><p class="lg" style="margin:0">🥐 ' + vn + ' jour' + (vn > 1 ? 's' : '') + ' déclaré' + (vn > 1 ? 's' : '') + ' : <b>' + vq + '</b> consommées par l’équipe, <b>' + vj + '</b> jetées.</p></div>';
+  var lun = prJoursSemaine(PR.mois + '-01')[0], fin = new Date(PR.mois.slice(0, 4), PR.mois.slice(5, 7), 0), dd = new Date(lun + 'T12:00:00'), sem = [];
+  while (dd <= fin) { var js = prJoursSemaine(prIso(dd)), q = 0, j = 0; js.forEach(function (i) { var y = (PR.vi || {})[i]; if (y) { q += y.eq; j += y.jet; } }); sem.push('<div class="li2"><span>Semaine du ' + prFr(js[0]) + ' au ' + prFr(js[6]) + '<small class="mu">' + q + ' consommées par l’équipe</small></span><b>' + j + ' jetées</b></div>'); dd.setDate(dd.getDate() + 7); }
+  return h + '<h2>Semaine par semaine</h2>' + sem.join('');
+}
+function magHtml(iso) {
+  var L = (PR.mag.lignes || []).filter(function (x) { return x.d === iso; });
+  var h = '<div style="background:#F6F0E4;border:1.5px solid #E2D4B8;border-radius:20px;padding:16px;margin-top:16px"><div style="font-size:17px;font-weight:bold">📰 Magazines reçus</div><p class="lg" style="margin:4px 0 10px">Envoyés par Pyrénées Presse, jamais vendus : à déclarer ici comme invendus.</p>';
+  L.forEach(function (x) { h += '<div style="display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:8px 10px;margin:6px 0;border:1px solid #eadfcb"><span style="flex:none;min-width:40px;height:40px;padding:0 4px;box-sizing:border-box;border-radius:20px;background:#8A6440;color:#fff;font-weight:bold;display:flex;align-items:center;justify-content:center">× ' + x.q + '</span><span style="flex:1;min-width:0"><b>' + esc(x.t) + '</b><small class="mu" style="display:block">' + (x.p ? prEur(x.p) + ' l’exemplaire · ' : '') + 'saisi par ' + esc(x.emp) + (x.ph ? (PR.gerant ? ' · <a href="' + esc(x.ph) + '" target="_blank" rel="noopener">📷 voir la photo</a>' : ' · 📷 photo gardée') : '') + '</small></span><button class="x" onclick="magSuppr(' + x.r + ')">Retirer</button></div>'; });
+  if (!L.length) h += '<p class="lg" style="font-style:italic;margin:0 0 8px">Aucun magazine déclaré ce jour-là.</p>';
+  h += '<div style="background:#fff;border-radius:16px;padding:12px;margin-top:10px;border:1px solid #eadfcb"><b style="font-size:14px">＋ Ajouter un magazine</b>' +
+    '<datalist id="mg_dl">' + (PR.mag.titres || []).map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>' +
+    '<input id="mg_t" list="mg_dl" maxlength="80" placeholder="Titre (ex. Télé 7 Jours)" autocomplete="off" style="margin-top:8px">' +
+    '<div style="display:flex;gap:12px;align-items:flex-end;margin-top:6px">' + stpHtml('mg_q', '', 'Exemplaires', 1, 'magChk') + '<div style="flex:1;text-align:center"><div style="font-weight:bold;font-size:13px;margin:4px 0 8px">Prix (€, facultatif)</div><input id="mg_p" type="number" inputmode="decimal" min="0" step="0.01" placeholder="–" style="margin:0;text-align:center;font-size:18px;padding:11px 4px"></div></div>' +
+    '<div id="mg_ph" style="margin-top:10px">' + magPhView() + '</div><div id="mg_msg" style="margin-top:8px">' + PR.mmsg + '</div><button onclick="magAdd()" style="margin-top:6px">＋ Ajouter ce magazine</button></div></div>';
+  PR.mmsg = '';
+  return h;
+}
+function magPhView() {
+  if (PR.mgPhoto) return '<div style="text-align:center"><img src="' + PR.mgPhoto + '" style="max-width:55%;border-radius:12px;box-shadow:0 1px 6px rgba(0,0,0,.25)" alt=""><br><button type="button" class="x" style="margin-top:6px" onclick="magPhDel()">Retirer la photo</button></div>';
+  return '<label class="cam sm">' + CAMSVG + 'Photo du magazine (recommandé)<input type="file" accept="image/*" capture="environment" onchange="magPhoto(this)"></label>';
+}
+function magPhoto(inp) {
+  var f = inp.files && inp.files[0]; if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function () {
+    var im = new Image();
+    im.onload = function () {
+      var k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      var q = 0.72, u = c.toDataURL('image/jpeg', q); while (u.length > 380000 && q > 0.3) { q -= 0.1; u = c.toDataURL('image/jpeg', q); }
+      PR.mgPhoto = u; var e = $('mg_ph'); if (e) e.innerHTML = magPhView();
+    };
+    im.onerror = function () { var e = $('mg_msg'); if (e) e.innerHTML = '<div class="msg">Photo illisible, reprenez-la.</div>'; };
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+}
+function magPhDel() { PR.mgPhoto = ''; var e = $('mg_ph'); if (e) e.innerHTML = magPhView(); }
+function magKeep() { var k = {}; document.querySelectorAll('.pr_i').forEach(function (el) { k[el.getAttribute('data-t')] = el.value; }); return k; }
+function magReload(k, msg) {
+  magCharge(function () {
+    PR.mmsg = msg; prDay();
+    document.querySelectorAll('.pr_i').forEach(function (el) { var v = k[el.getAttribute('data-t')]; if (v !== undefined && v !== '') el.value = v; });
+    prCheck();
+  });
+}
+function magAdd() {
+  var t = $('mg_t').value.trim(), q = Number($('mg_q').value), p = $('mg_p').value, bad = function (m) { $('mg_msg').innerHTML = '<div class="msg">' + esc(m) + '</div>'; };
+  if (!t) { bad('Indiquez le titre du magazine.'); return; }
+  if (!(q >= 1 && q <= 999 && Math.round(q) === q)) { bad('Indiquez le nombre d’exemplaires (entier, 1 minimum).'); return; }
+  var k = magKeep();
+  var btn = document.querySelector('#mg_ph ~ button'); if (btn) { btn.disabled = true; btn.textContent = 'Enregistrement…'; }
+  google.script.run.withSuccessHandler(function () { PR.mgPhoto = ''; magReload(k, '<div class="msg" style="background:#d4edda">' + esc(t) + ' × ' + q + ' : ajouté.</div>'); })
+    .withFailureHandler(function (e) { if (btn) { btn.disabled = false; btn.textContent = '＋ Ajouter ce magazine'; } bad(e.message); }).magAjouter({employe: B.user.nom, pin: B.user.pin, date: PR.jour, titre: t, quantite: q, prix: p, photo: PR.mgPhoto || ''});
+}
+function magSuppr(r) {
+  var x = (PR.mag.lignes || []).filter(function (y) { return y.r === r; })[0]; if (!x || !confirm('Retirer ' + x.t + ' × ' + x.q + ' ?')) return;
+  var k = magKeep();
+  google.script.run.withSuccessHandler(function () { magReload(k, '<div class="msg" style="background:#d4edda">Ligne retirée.</div>'); })
+    .withFailureHandler(function (e) { $('mg_msg').innerHTML = '<div class="msg">' + esc(e.message) + '</div>'; }).magSupprimer({employe: B.user.nom, pin: B.user.pin, date: x.d, titre: x.t, row: r});
 }
 function viOk(v) { if (v === '') return false; var n = Number(v); return n >= 0 && n <= 999 && Math.round(n) === n; }
 function viCheck() { var b = $('vi_save'); if (b) b.disabled = !(viOk($('vi_eq').value) && viOk($('vi_jet').value)); }
@@ -807,8 +899,8 @@ function prSave() {
 }
 function prSynthHtml() {
   var jm = []; for (var d = 1; d <= new Date(Number(PR.mois.slice(0, 4)), Number(PR.mois.slice(5, 7)), 0).getDate(); d++) jm.push(PR.mois + '-' + (d < 10 ? '0' : '') + d);
-  var A = prAgg(jm), vq = 0, vj = 0, vn = 0; jm.forEach(function (i) { var x = (PR.vi || {})[i]; if (x) { vq += x.eq; vj += x.jet; vn++; } });
-  var h = '<h2>Total du mois · gérants</h2><div class="line">' + prTableHtml(A, true) + '<p class="lg" style="margin:8px 0 0">🥐 Viennoiseries sur ' + vn + ' jour' + (vn > 1 ? 's' : '') + ' déclaré' + (vn > 1 ? 's' : '') + ' : <b>' + vq + '</b> consommées par l’équipe, <b>' + vj + '</b> jetées.</p></div>';
+  var A = prAgg(jm), mq = 0, mv = 0, mt = {}; (PR.mag.lignes || []).forEach(function (x) { if (x.d.slice(0, 7) !== PR.mois) return; mq += x.q; mv += x.q * x.p; mt[x.t] = (mt[x.t] || 0) + x.q; });
+  var h = '<h2>Total du mois · gérants</h2><div class="line">' + prTableHtml(A, true) + '<p class="lg" style="margin:8px 0 0">📰 Magazines non vendus : <b>' + mq + '</b> exemplaire' + (mq > 1 ? 's' : '') + (mv ? ' · valeur ' + prEur(mv) : '') + (mq ? ' (' + Object.keys(mt).map(function (k) { return esc(k) + ' × ' + mt[k]; }).join(', ') + ')' : '') + '</p></div>';
   var lun = prJoursSemaine(PR.mois + '-01')[0], fin = new Date(PR.mois.slice(0, 4), PR.mois.slice(5, 7), 0), sem = [], dd = new Date(lun + 'T12:00:00');
   while (dd <= fin) { var js = prJoursSemaine(prIso(dd)), B2 = prAgg(js); sem.push('<div class="li2"><span>Semaine du ' + prFr(js[0]) + ' au ' + prFr(js[6]) + '<small class="mu">' + B2.tot.i + ' invendus</small></span><b>' + prEur(B2.tot.v) + '<small class="mu"> · net ' + prEur(B2.tot.v * (1 - PRCOM)) + '</small></b></div>'); dd.setDate(dd.getDate() + 7); }
   return h + '<h2>Semaine par semaine</h2>' + sem.join('') + '<p class="lg">Le crédit attendu sur la facture = invendus × prix, moins la commission (14 %). Comparez-le à la ligne « Invendus » de la facture et au relevé de fourniture.</p>';
@@ -2540,7 +2632,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.8';
+var APP_VERSION = '4.9';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2556,6 +2648,7 @@ var APP_VERSION = '4.8';
 })();
 var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
+  {v: '4.9', d: '4 décembre 2026', t: ['« Invendus : presse et viennoiseries » : l’écran a maintenant deux onglets distincts, Presse et Viennoiseries, chacun avec son calendrier.', 'Presse : nouveau bloc « Magazines reçus (jamais vendus) ». L’équipe ajoute le titre, le nombre d’exemplaires (prix facultatif) et une photo gardée dans le Drive, que les gérants peuvent rouvrir pour les déclarer comme invendus ; les titres déjà saisis sont proposés, et une ligne se retire d’un appui. Les gérants voient le total du mois.', 'Présentation retravaillée : onglets avec icônes, gros boutons − et + pour les quantités, cartes colorées pour les viennoiseries et les magazines. Viennoiseries : le jour est vert dès que les consommées et les jetées sont saisies, rouge sinon. Les gérants voient les totaux du mois et par semaine.']},
   {v: '4.8', d: '4 décembre 2026', t: ['Contrôle boissons : tous les Pago 20 cl sont regroupés en une seule ligne « PAGO 20CL (tous parfums regroupés) », valorisée au prix d’achat du plus cher (1,316 €), puisque le prix de vente est le même.', 'Contrôle de stock : la famille « Café et gâteaux » est retirée de la liste.', 'Invendus presse : nouveau bloc « Viennoiseries du jour » à renseigner chaque soir (nombre consommé par l’équipe et nombre jeté, 0 si aucun). Un jour dont les viennoiseries ne sont pas déclarées reste orange dans le calendrier. Les gérants voient les totaux du mois.', 'Achats Metro : nouvelle catégorie « Alcools forts » (vodka, Get 27, Get 31, Ricard, pastis, whisky, rhum, gin…).']},
   {v: '4.7', d: '4 décembre 2026', t: ['Reporting : le niveau de sérieux détaille maintenant toutes les familles de contrôle (FDJ, soft, CBD, confiserie, fumeurs, e-liquide, tabac) : score de régularité, dérive en jours, impact stock, créneaux manqués et retard en cours, y compris pour celles sans contrôle sur la période.']},
   {v: '4.6', d: '4 décembre 2026', t: ['Planning et reporting : un contrôle jamais fait affiche maintenant son retard en jours (à partir du premier créneau suivant le 20 novembre) pour sensibiliser l’équipe. Un contrôle en retard indique la date prévue, le nombre de créneaux manqués et le prochain créneau à venir : les dates ne restent plus bloquées sur novembre.']},
