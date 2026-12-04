@@ -1064,6 +1064,17 @@ function strHtml(d) {
     if (d.nbAValider > 8) h += '<div class="mu" style="font-size:12px;margin-top:6px">… et ' + (d.nbAValider - 8) + ' autre(s) plus anciens.</div>';
     h += '<button class="btn" style="margin-top:10px" onclick="strVu()">J’ai vu, c’est bon</button></div>';
   }
+  var an = d.anomalies;
+  if (an) {
+    var bloc = function (ico, titre, liste, ligne, ouvert) {
+      if (!liste || !liste.length) return '<div class="mu" style="font-size:13px;margin-top:10px">' + ico + ' ' + titre + ' : rien à signaler ✅</div>';
+      return '<details' + (ouvert ? ' open' : '') + ' style="margin-top:10px;background:#fff;border:1px solid #eadfcb;border-radius:14px;padding:10px 12px"><summary style="font-weight:800;font-size:13.5px;cursor:pointer">' + ico + ' ' + titre + ' (' + liste.length + ')</summary><div style="max-height:320px;overflow:auto;margin-top:6px">' +
+        liste.map(function (x) { return '<div style="font-size:13px;padding:6px 0;border-top:1px solid #f1e8d6"><b>' + x.nom + '</b> <span class="mu">· ' + x.src + '</span><br><span class="mu">' + ligne(x) + '</span></div>'; }).join('') + '</div></details>';
+    };
+    h += bloc('📉', 'Stocks négatifs à recompter', an.neg, function (x) { return 'Stock ' + x.stock + ' · vente ' + Number(x.pv).toFixed(2).replace('.', ',') + ' €'; }, true);
+    h += bloc('💶', 'Prix d’achat à vérifier', an.achat, function (x) { return x.pb + ' · stock ' + x.stock; }, false);
+    h += bloc('🔎', 'À contrôler de près', an.ctrl, function (x) { return x.pb; }, false);
+  }
   h += '<button class="btn" style="margin-top:12px;width:100%" onclick="strHow()">🔄 Synchroniser maintenant</button>' +
     '<div id="str_how" style="display:none;margin-top:10px;font-size:13.5px;line-height:1.5"><ol style="padding-left:18px;margin:0">' +
     '<li><a href="https://gestion.prod4.strator.eu/PortalGamme6/pages/start.jsf" target="_blank" rel="noopener"><b>Ouvrir Strator</b></a> et vous connecter (profil API).</li>' +
@@ -2726,7 +2737,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.12';
+var APP_VERSION = '4.13';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2742,6 +2753,7 @@ var APP_VERSION = '4.12';
 })();
 var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
+  {v: '4.13', d: '4 décembre 2026', t: ['La carte « Stock Strator » détecte maintenant seule les anomalies : stocks négatifs à recompter, prix d’achat à vérifier (manquant, trop bas ou égal au prix de vente) et produits à contrôler de près (doublons, stocks très élevés).']},
   {v: '4.12', d: '4 décembre 2026', t: ['Nouvelle carte « Stock Strator » sur l’accueil gérant : date de la dernière synchro, stock valorisé, et liste des nouveaux produits ou prix modifiés détectés dans Strator, à vérifier.', 'Synchronisation en un clic depuis Strator (favori « Synchro appli »), sans mémoriser aucun mot de passe.']},
   {v: '4.11', d: '4 décembre 2026', t: ['Accueil gérant refait : alerte « Contrôle à valider » en premier, colorée selon la gravité, avec l’impact total et une jauge par famille ; puis « Contrôles en pause », une carte par personne avec anneau de progression, ce qu’il reste à compter par famille et bouton « Reprendre » ; puis « Santé du stock » (impact sur 30 jours, statut, distance au seuil rouge). Impact en vente TTC, achat et marge sur tous les produits : commission pour le tabac et la FDJ (taux modifiables dans l’onglet « Taux par famille » du Sheet), marge sur prix d’achat pour les autres.']},
   {v: '4.9', d: '4 décembre 2026', t: ['« Invendus : presse et viennoiseries » : l’écran a maintenant deux onglets distincts, Presse et Viennoiseries, chacun avec son calendrier.', 'Presse : nouveau bloc « Magazines reçus (jamais vendus) ». L’équipe ajoute le titre, le nombre d’exemplaires (prix facultatif) et une photo gardée dans le Drive, que les gérants peuvent rouvrir pour les déclarer comme invendus ; les titres déjà saisis sont proposés, et une ligne se retire d’un appui. Les gérants voient le total du mois.', 'Présentation retravaillée : onglets avec icônes, gros boutons − et + pour les quantités, cartes colorées pour les viennoiseries et les magazines. Viennoiseries : le jour est vert dès que les consommées et les jetées sont saisies, rouge sinon. Les gérants voient les totaux du mois et par semaine.']},
