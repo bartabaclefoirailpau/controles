@@ -101,7 +101,7 @@ input[type=date]{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 .ic small{display:block;color:#7a6a5c;font-size:13px}.ic .n{display:block;font-size:30px;font-weight:800;letter-spacing:-.5px;line-height:1.15}.ic.g .n{color:#2e7d32}.ic.o .n{color:#b7791f}.ic.r .n{color:#c62828}
 .gj{height:7px;border-radius:4px;position:relative;margin:12px 0 4px}.gj i{position:absolute;top:-4px;width:4px;height:15px;background:#3d2b1c;border-radius:2px}.gl{display:flex;justify-content:space-between;font-size:11px;color:#7a6a5c}.mu{color:#7a6a5c}
 .fm{display:flex;gap:10px;align-items:flex-start;border:1px solid #D9C7AA;border-radius:10px;padding:11px;margin-bottom:8px;background:#FCF8F1;cursor:pointer}.fm.sel{border-color:#3d2b1c;box-shadow:0 0 0 1px #3d2b1c}.fm input{width:22px;height:22px;margin-top:1px;flex:none}.fm small{display:block;margin-top:3px;font-size:13px}
-.bub{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;border-radius:20px;padding:8px 14px;min-width:88px;color:#fff;text-align:center;line-height:1.15}.bub b{font-size:20px;font-weight:700}.bub small{font-size:11px;opacity:.92}
+.bub{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;border-radius:20px;padding:8px 14px;min-width:88px;color:#fff;text-align:center;line-height:1.15}.bub b{font-size:20px;font-weight:700}.bub small{font-size:11px;color:#fff}
 .sb{font-size:11px;font-weight:700;border-radius:9px;padding:2px 8px;white-space:nowrap;margin-left:auto}.sb.fait{background:#e1f2e5;color:#1e6b36}.sb.cours{background:#fbefd5;color:#8a5a00}.sb.todo{background:#eee;color:#666}.sb.late{background:#fbe3df;color:#a52f20}
 .cvg{color:#2e7d32}.cvo{color:#b7791f}.cvr{color:#c62828}.sx{position:sticky;top:0;z-index:5}.li2 input[type=checkbox]{width:auto;margin-right:6px}.br{height:6px;background:#eee;border-radius:3px;margin:3px 0 8px}.br i{display:block;height:6px;border-radius:3px}
 .li2{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #E3D3B8;padding:7px 0;font-size:14px}.li2 small{display:block;font-size:12px}
@@ -524,14 +524,27 @@ function pauseNow() {
     PAUSEMSG = true; DRRES = null; go('home');
   });
 }
+function pauseAgo(ts) {
+  var d = new Date(ts), m = Math.round((Date.now() - ts) / 60000), h = d.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
+  if (m < 1) return 'à l’instant'; if (m < 60) return 'depuis ' + m + ' min';
+  if (new Date().toDateString() === d.toDateString()) return 'depuis ' + h;
+  return 'depuis le ' + d.toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'}) + ' à ' + h;
+}
 function pauseGer(a) {
   if (!a || !a.length) return '';
-  return '<div class="line"><b>Contrôles en pause</b>' + a.map(function (p) {
+  return '<div style="margin:16px 0"><div style="display:flex;align-items:center;gap:8px;margin:0 2px 6px"><span style="font-size:20px">⏸️</span><b style="font-size:18px">Contrôles en pause</b><span style="background:#8A6440;color:#fff;border-radius:12px;padding:1px 10px;font-size:13px;font-weight:700">' + a.length + '</span></div>' + a.map(function (p) {
     var pr = {}; try { pr = JSON.parse(p.prog || '{}') || {}; } catch (e) {}
-    var dt = new Date(p.ts), pc = pr.total ? Math.round(pr.counted / pr.total * 100) + ' %' : '';
-    return '<p class="lg"><b>' + esc(p.emp) + '</b> · ' + esc(p.resume || '') + (pc ? ' · ' + pc : '') + ' · ' + dt.toLocaleDateString('fr-FR') + ' à ' + dt.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}) +
-      (pr.fam ? '<br><small>' + pr.fam.map(function (f) { return esc(f[0]) + ' ' + f[1] + '/' + f[2]; }).join(' · ') + '</small>' : '') + '<br><button class="bs2" style="margin:6px 0 0;padding:6px 10px;font-size:13px" onclick="pauseTake(\'' + esc(p.emp).replace(/'/g, '') + '\')">Reprendre ce contrôle</button></p>';
-  }).join('') + '<p class="lg">En pause : rien à valider tant que le contrôle n’est pas terminé et envoyé. Toute personne peut reprendre un contrôle là où il s’est arrêté.</p></div>';
+    var pc = pr.total ? Math.round(pr.counted / pr.total * 100) : null, kind = String(p.resume || '').split(' · ')[0] || 'Contrôle', mo = /commencé par ([^·]+)/.exec(p.resume || ''), orig = mo ? mo[1].trim() : '';
+    var chips = (pr.fam || []).map(function (f) { var ok = f[2] > 0 && f[1] >= f[2], z = !f[1]; return '<span style="display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px;margin:3px 5px 0 0;background:' + (ok ? '#d4edda;color:#1e5a2e' : (z ? '#efe6d4;color:#7a6a5c' : '#fdebc2;color:#8a5a00')) + '">' + (ok ? '✓ ' : '') + esc(f[0]) + ' ' + f[1] + '/' + f[2] + '</span>'; }).join('');
+    return '<div style="background:#FCF8F1;border:1px solid #E3D3B8;border-radius:20px;padding:14px;margin:10px 0;box-shadow:0 2px 6px rgba(0,0,0,.07)">' +
+      '<div style="display:flex;align-items:center;gap:12px"><span style="flex:none;width:46px;height:46px;border-radius:23px;background:#8A6440;color:#fff;font-weight:800;font-size:21px;display:flex;align-items:center;justify-content:center">' + esc(String(p.emp).charAt(0)) + '</span>' +
+      '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:18px;line-height:1.2">' + esc(p.emp) + '</div><div style="margin-top:3px"><span style="font-weight:700;font-size:12px;color:#8A6440;background:#F1E6D2;border-radius:10px;padding:2px 9px">' + esc(kind) + '</span></div></div>' +
+      (pc !== null ? '<b style="font-size:26px;color:#8A6440;letter-spacing:-.5px">' + pc + ' %</b>' : '') + '</div>' +
+      (pc !== null ? '<div style="height:10px;border-radius:5px;background:#eadfcb;margin:12px 0 6px;overflow:hidden"><i style="display:block;height:100%;width:' + pc + '%;background:linear-gradient(90deg,#8A6440,#c29a63)"></i></div><div class="mu" style="font-size:13px"><b>' + pr.counted + '</b> références comptées sur ' + pr.total + '</div>' : '') +
+      (chips ? '<div style="margin-top:6px">' + chips + '</div>' : '') +
+      '<div class="mu" style="font-size:13px;margin-top:8px">⏱ En pause ' + pauseAgo(p.ts) + (orig && orig !== p.emp ? ' · commencé par ' + esc(orig) : '') + '</div>' +
+      '<button onclick="pauseTake(\'' + esc(p.emp).replace(/'/g, '') + '\')" style="margin:12px 0 0;height:48px;font-size:16px">▶ Reprendre ce contrôle</button></div>';
+  }).join('') + '<p class="lg" style="margin:6px 2px">Rien à valider tant que le contrôle n’est pas envoyé. N’importe qui peut le reprendre là où il s’est arrêté.</p></div>';
 }
 function pauseTake(emp) {
   if (!B || !B.user || !emp) return;
@@ -1015,10 +1028,12 @@ function avData() {
 }
 function avHtml(n) {
   if (!n) return '';
-  var notif = (window.Notification && Notification.permission === 'default') ? '<p class="lg" style="margin:6px 0 0"><a href="#" onclick="avNotif();return false">Activer les notifications sur cet appareil</a></p>' : '';
-  var bu = '<span class="bub" style="background:#c62828"><b>' + n + '</b><small>' + (n > 1 ? 'à vérifier' : 'à vérifier') + '</small></span>';
-  if (AV.fam) { bu += '<span class="bub" style="background:' + avCol(AV.imp) + '"><b>' + stkEur(AV.imp) + '</b><small>impact total</small></span>' + AV.fam.map(function (f) { return '<span class="bub" style="background:' + avCol(f[1]) + '"><b>' + stkEur(f[1]) + '</b><small>' + esc(f[0]) + '</small></span>'; }).join(''); }
-  return '<div class="line" style="border:2px solid #c62828;background:#FCF0EE"><b style="color:#c62828">' + n + (n > 1 ? ' contrôles à vérifier' : ' contrôle à vérifier') + '</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;cursor:pointer" onclick="ctrlValider()">' + bu + '</div><p class="lg" style="margin:4px 0 8px">Ouvrez le rapport, contrôlez les références en écart puis validez.</p><button onclick="ctrlValider()">Vérifier maintenant</button>' + notif + '</div>';
+  var notif = (window.Notification && Notification.permission === 'default') ? '<p class="lg" style="margin:8px 0 0;text-align:center"><a href="#" onclick="avNotif();return false">🔔 Activer les notifications sur cet appareil</a></p>' : '';
+  var rows = '';
+  if (AV.fam) rows = '<div style="margin:12px 0 4px;background:#fff;border-radius:14px;padding:2px 14px;border:1px solid #f0d9d5"><div style="display:flex;justify-content:space-between;align-items:baseline;padding:10px 0"><span style="font-weight:800">Impact total</span><b style="font-size:26px;letter-spacing:-.5px;color:' + avCol(AV.imp) + '">' + stkEur(AV.imp) + '</b></div>' +
+    AV.fam.map(function (f) { return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid #f3e6e3"><span style="display:flex;align-items:center;gap:9px"><i style="flex:none;width:11px;height:11px;border-radius:50%;background:' + avCol(f[1]) + '"></i>' + esc(f[0]) + '</span><b style="color:' + avCol(f[1]) + '">' + stkEur(f[1]) + '</b></div>'; }).join('') + '</div>';
+  return '<div style="border-radius:20px;border:2px solid #c62828;background:#FCF0EE;padding:14px;margin:12px 0;box-shadow:0 2px 10px rgba(198,40,40,.18)"><div style="display:flex;align-items:center;gap:12px"><span style="flex:none;width:50px;height:50px;border-radius:25px;background:#c62828;color:#fff;font-weight:800;font-size:26px;display:flex;align-items:center;justify-content:center">' + n + '</span><div><div style="font-weight:800;font-size:19px;color:#c62828;line-height:1.2">' + (n > 1 ? 'Contrôles à valider' : 'Contrôle à valider') + '</div><div class="mu" style="font-size:13px">Envoyé par l’équipe · attend votre validation</div></div></div>' + rows +
+    '<button onclick="ctrlValider()" style="margin:12px 0 0;height:52px;font-size:17px;background:#c62828;border-color:#c62828">Vérifier maintenant →</button>' + notif + '</div>';
 }
 function avNotif() { try { Notification.requestPermission().then(function () { var e = $('av_b'); if (e) e.innerHTML = avHtml(AV.n); }); } catch (e) {} }
 function avBanner(n) {
@@ -2632,7 +2647,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.9';
+var APP_VERSION = '4.10';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2648,6 +2663,7 @@ var APP_VERSION = '4.9';
 })();
 var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
+  {v: '4.10', d: '4 décembre 2026', t: ['Accueil gérant, plus lisible : « Contrôles en pause » devient une carte par personne (initiale, type de contrôle, pourcentage et barre de progression, familles terminées en vert, depuis quand, bouton « Reprendre »). « Contrôle à valider » est une alerte claire avec le nombre, l’impact total et le détail par famille.']},
   {v: '4.9', d: '4 décembre 2026', t: ['« Invendus : presse et viennoiseries » : l’écran a maintenant deux onglets distincts, Presse et Viennoiseries, chacun avec son calendrier.', 'Presse : nouveau bloc « Magazines reçus (jamais vendus) ». L’équipe ajoute le titre, le nombre d’exemplaires (prix facultatif) et une photo gardée dans le Drive, que les gérants peuvent rouvrir pour les déclarer comme invendus ; les titres déjà saisis sont proposés, et une ligne se retire d’un appui. Les gérants voient le total du mois.', 'Présentation retravaillée : onglets avec icônes, gros boutons − et + pour les quantités, cartes colorées pour les viennoiseries et les magazines. Viennoiseries : le jour est vert dès que les consommées et les jetées sont saisies, rouge sinon. Les gérants voient les totaux du mois et par semaine.']},
   {v: '4.8', d: '4 décembre 2026', t: ['Contrôle boissons : tous les Pago 20 cl sont regroupés en une seule ligne « PAGO 20CL (tous parfums regroupés) », valorisée au prix d’achat du plus cher (1,316 €), puisque le prix de vente est le même.', 'Contrôle de stock : la famille « Café et gâteaux » est retirée de la liste.', 'Invendus presse : nouveau bloc « Viennoiseries du jour » à renseigner chaque soir (nombre consommé par l’équipe et nombre jeté, 0 si aucun). Un jour dont les viennoiseries ne sont pas déclarées reste orange dans le calendrier. Les gérants voient les totaux du mois.', 'Achats Metro : nouvelle catégorie « Alcools forts » (vodka, Get 27, Get 31, Ricard, pastis, whisky, rhum, gin…).']},
   {v: '4.7', d: '4 décembre 2026', t: ['Reporting : le niveau de sérieux détaille maintenant toutes les familles de contrôle (FDJ, soft, CBD, confiserie, fumeurs, e-liquide, tabac) : score de régularité, dérive en jours, impact stock, créneaux manqués et retard en cours, y compris pour celles sans contrôle sur la période.']},
