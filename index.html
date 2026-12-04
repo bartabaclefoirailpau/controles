@@ -225,7 +225,7 @@ function home() {
   if (gr) t += '<button class="tile" onclick="go(\'prix\')"><b>Prix & offres</b><span>Mettre à jour un prix d’achat ou comparer l’offre d’un fournisseur à votre prix actuel.</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'strator\')"><b>Suivi Strator</b><span>Prix d’achat à vérifier, stocks négatifs, prix à corriger : suivre les mises à jour à faire dans Strator.</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'depots\')"><b>Dépôts & télécollecte</b><span id="dp_sub">Calcul en cours…</span></button>';
-  DRRES = null; $('view').innerHTML = (PAUSEMSG ? '<div class="msg" style="background:#d4edda">Contrôle mis en pause : vous pourrez le reprendre plus tard, sur ce téléphone ou sur un autre. Rien n’est envoyé aux gérants tant qu’il n’est pas terminé.</div>' : '') + '<div id="hm_pause">' + drBanner() + '</div>' + (x ? '' : '<div id="hm_imp"></div>') + '<div id="hm_pz"></div>' + (x ? '' : '<div id="hm_gj"></div>') + t; PAUSEMSG = false; pauseSync();
+  DRRES = null; $('view').innerHTML = (PAUSEMSG ? '<div class="msg" style="background:#d4edda">Contrôle mis en pause : vous pourrez le reprendre plus tard, sur ce téléphone ou sur un autre. Rien n’est envoyé aux gérants tant qu’il n’est pas terminé.</div>' : '') + '<div id="hm_pause">' + drBanner() + '</div>' + (x ? '' : '<div id="hm_imp"></div>') + '<div id="hm_pz"></div>' + (x ? '' : '<div id="hm_gj"></div>') + (x ? '' : '<div id="hm_str"></div>') + t; PAUSEMSG = false; pauseSync();
   if (!x) homeStock();
   if (gr) depotsResume();
 }
@@ -1027,12 +1027,58 @@ function mgPaint() {
   var q = document.querySelectorAll('.mg30'); for (var i = 0; i < q.length; i++) q[i].innerHTML = mgTrio(MG.m30, Number(q[i].getAttribute('data-imp')));
   var e = $('av_b'); if (e && AV.n) e.innerHTML = avHtml(AV.n);
 }
+var STR_READER = "(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms)),Q=s=>document.querySelector(s),R=()=>[...document.querySelectorAll('#produitsAutre tr.dataline')],F=()=>{const r=R()[0];return r?r.children[3].textContent.trim():''},H=e=>{if(!e)return;['mousedown','mouseup','click'].forEach(t=>e.dispatchEvent(new MouseEvent(t,{bubbles:true,cancelable:true,view:window})))},P=s=>{const v=String(s).replace(/\\s/g,'').replace('€','').replace(',','.');return parseFloat(v)||0};const T=document.createElement('div');T.style.cssText='position:fixed;z-index:99999;top:10px;left:10px;right:10px;background:#222;color:#fff;padding:12px;font:16px sans-serif;border-radius:8px';document.body.appendChild(T);if(!R().length){T.textContent='Ouvrez d abord l onglet Autres (liste des produits), puis relancez.';setTimeout(()=>T.remove(),8000);return}const step=async(b)=>{const f=F();for(let a=0;a<4;a++){H(Q(b));for(let i=0;i<30;i++){await W(150);if(F()!==f){await W(350);return 1}}}return 0};T.textContent='Retour à la première page…';let g=0;while(await step('#scrollUpButtonproduitsAutre')&&g++<80);const seen={},rows=[];for(let pages=0;pages<120;pages++){R().forEach(r=>{const c=[...r.children].map(x=>x.textContent.trim());const id=c[3];if(!id||seen[id])return;seen[id]=1;rows.push([id,c[4],c[5],c[6],P(c[7]),c[8],P(c[9]),P(c[10])])});T.textContent='Lecture de Strator… '+rows.length+' produits';if(!(await step('#scrollBottomButtonproduitsAutre')))break}T.textContent='Envoi à l appli… ('+rows.length+' produits)';try{await fetch(WEBURL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({fn:'stratorImport',key:KEYVAL,rows})});T.textContent='Terminé : '+rows.length+' produits envoyés à l appli. Vous pouvez revenir dans l appli.'}catch(e){T.textContent='Échec de l envoi : '+e}setTimeout(()=>T.remove(),20000)})()";
+var STR = {d: null, t: 0};
+function strAgo(t) {
+  var m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'à l’instant'; if (m < 60) return 'il y a ' + m + ' min';
+  var h = Math.round(m / 60); if (h < 48) return 'il y a ' + h + ' h';
+  return 'il y a ' + Math.round(h / 24) + ' jours';
+}
+function strLoad(force) {
+  if (!B || !B.user || (B.gerants || []).indexOf(B.user.nom) < 0) return;
+  if (!force && STR.d && Date.now() - STR.t < 30000) { strPaint(); return; }
+  google.script.run.withSuccessHandler(function (r) { STR.d = r; STR.t = Date.now(); strPaint(); }).withFailureHandler(function () {}).getStrator(stkP());
+}
+function strPaint() { var e = $('hm_str'); if (e && STR.d) e.innerHTML = strHtml(STR.d); }
+function strVu() { google.script.run.withSuccessHandler(function () { strLoad(true); }).withFailureHandler(function () {}).stratorVu(stkP()); }
+function strScript() { return 'javascript:' + STR_READER.replace('WEBURL', JSON.stringify(API_URL)).replace('KEYVAL', JSON.stringify(STR.d.cle)); }
+function strCopy() {
+  var s = strScript(), b = $('str_cp');
+  function ok() { if (b) b.textContent = '✅ Script copié'; }
+  try { navigator.clipboard.writeText(s).then(ok, function () { strCopyOld(s, ok); }); } catch (e) { strCopyOld(s, ok); }
+}
+function strCopyOld(s, ok) { var t = document.createElement('textarea'); t.value = s; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); ok(); } catch (e) {} document.body.removeChild(t); }
+function strHow() { var e = $('str_how'); if (e) e.style.display = e.style.display === 'none' ? 'block' : 'none'; }
+function strHtml(d) {
+  var sy = d.sync, age = sy ? (Date.now() - sy.t) / 3600000 : 9999, col = age <= 36 ? '#2e7d32' : (age <= 96 ? '#b7791f' : '#c62828'), bg = age <= 36 ? '#e3f1e6' : (age <= 96 ? '#fbefd2' : '#f8dedb');
+  var lab = sy ? (age <= 36 ? '✅ À jour' : '⚠️ À rafraîchir') : '⚠️ Jamais synchronisé';
+  var h = '<div style="background:#FCF8F1;border:1px solid #E3D3B8;border-radius:22px;padding:16px;margin:12px 0;box-shadow:0 3px 10px rgba(80,50,20,.08)">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px">🔗 Stock Strator</b><span style="background:' + bg + ';color:' + col + ';font-weight:800;font-size:12.5px;border-radius:12px;padding:4px 10px;white-space:nowrap">' + lab + '</span></div>';
+  h += '<div class="mu" style="font-size:13px;margin-top:8px">' + (sy ? 'Dernière synchro ' + strAgo(sy.t) + ' · ' + sy.n + ' produits · stock valorisé ' + Math.round(d.valeur).toLocaleString('fr-FR') + ' €' : 'Aucune donnée Strator reçue pour l’instant.') + '</div>';
+  if (d.nbAValider) {
+    h += '<div style="margin-top:12px;background:#fff;border:1px solid #eadfcb;border-radius:14px;padding:10px 12px"><b style="font-size:13.5px">🆕 ' + d.nbAValider + ' nouveauté' + (d.nbAValider > 1 ? 's' : '') + ' à vérifier</b>';
+    d.aValider.slice(-8).reverse().forEach(function (x) {
+      h += '<div style="font-size:13px;margin-top:6px"><b>' + x.nom + '</b> <span class="mu">· ' + x.fam + '</span><br><span class="mu">' + x.type + ' : ' + (x.type === 'Prix modifié' ? Number(x.ancien).toFixed(2).replace('.', ',') + ' → ' : '') + Number(x.nouveau).toFixed(2).replace('.', ',') + ' €</span></div>';
+    });
+    if (d.nbAValider > 8) h += '<div class="mu" style="font-size:12px;margin-top:6px">… et ' + (d.nbAValider - 8) + ' autre(s) plus anciens.</div>';
+    h += '<button class="btn" style="margin-top:10px" onclick="strVu()">J’ai vu, c’est bon</button></div>';
+  }
+  h += '<button class="btn" style="margin-top:12px;width:100%" onclick="strHow()">🔄 Synchroniser maintenant</button>' +
+    '<div id="str_how" style="display:none;margin-top:10px;font-size:13.5px;line-height:1.5"><ol style="padding-left:18px;margin:0">' +
+    '<li><a href="https://gestion.prod4.strator.eu/PortalGamme6/pages/start.jsf" target="_blank" rel="noopener"><b>Ouvrir Strator</b></a> et vous connecter (profil API).</li>' +
+    '<li>Ouvrir l’onglet <b>Autres</b> (liste des produits).</li>' +
+    '<li>Lancer le favori <b>« Synchro appli »</b> : la lecture dure environ 1 minute, puis un message confirme l’envoi.</li></ol>' +
+    '<div class="mu" style="font-size:12px;margin-top:8px">Première fois seulement : créez un favori nommé « Synchro appli » dans le navigateur, puis collez le script ci-dessous à la place de son adresse. Ne partagez pas ce script : il contient la clé de sécurité.</div>' +
+    '<button class="btn" id="str_cp" style="margin-top:8px" onclick="strCopy()">📋 Copier le script du favori</button></div>';
+  return h + '</div>';
+}
 // Bandeau d'accueil : impact des 30 derniers jours
 function homeStock() {
   google.script.run.withSuccessHandler(function (h) {
     var e = $('hm_imp'); if (!e) return;
     avBanner(h.aValider);
-    e.innerHTML = '<div id="av_b">' + avHtml(h.aValider) + '</div>'; var gj = $('hm_gj'); if (gj) gj.innerHTML = healthHtml(h); mgLoad();
+    e.innerHTML = '<div id="av_b">' + avHtml(h.aValider) + '</div>'; var gj = $('hm_gj'); if (gj) gj.innerHTML = healthHtml(h); mgLoad(); strLoad();
     var s = $('ct_sub'); if (s && h.aValider) s.textContent = h.aValider + (h.aValider > 1 ? ' rapports à valider' : ' rapport à valider') + ' · Boissons, vape, CBD, articles fumeurs, FDJ, confiserie.';
   }).withFailureHandler(function () {}).getStockHub(stkP());
 }
@@ -2680,7 +2726,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.11';
+var APP_VERSION = '4.12';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2696,6 +2742,7 @@ var APP_VERSION = '4.11';
 })();
 var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
+  {v: '4.12', d: '4 décembre 2026', t: ['Nouvelle carte « Stock Strator » sur l’accueil gérant : date de la dernière synchro, stock valorisé, et liste des nouveaux produits ou prix modifiés détectés dans Strator, à vérifier.', 'Synchronisation en un clic depuis Strator (favori « Synchro appli »), sans mémoriser aucun mot de passe.']},
   {v: '4.11', d: '4 décembre 2026', t: ['Accueil gérant refait : alerte « Contrôle à valider » en premier, colorée selon la gravité, avec l’impact total et une jauge par famille ; puis « Contrôles en pause », une carte par personne avec anneau de progression, ce qu’il reste à compter par famille et bouton « Reprendre » ; puis « Santé du stock » (impact sur 30 jours, statut, distance au seuil rouge). Impact en vente TTC, achat et marge sur tous les produits : commission pour le tabac et la FDJ (taux modifiables dans l’onglet « Taux par famille » du Sheet), marge sur prix d’achat pour les autres.']},
   {v: '4.9', d: '4 décembre 2026', t: ['« Invendus : presse et viennoiseries » : l’écran a maintenant deux onglets distincts, Presse et Viennoiseries, chacun avec son calendrier.', 'Presse : nouveau bloc « Magazines reçus (jamais vendus) ». L’équipe ajoute le titre, le nombre d’exemplaires (prix facultatif) et une photo gardée dans le Drive, que les gérants peuvent rouvrir pour les déclarer comme invendus ; les titres déjà saisis sont proposés, et une ligne se retire d’un appui. Les gérants voient le total du mois.', 'Présentation retravaillée : onglets avec icônes, gros boutons − et + pour les quantités, cartes colorées pour les viennoiseries et les magazines. Viennoiseries : le jour est vert dès que les consommées et les jetées sont saisies, rouge sinon. Les gérants voient les totaux du mois et par semaine.']},
   {v: '4.8', d: '4 décembre 2026', t: ['Contrôle boissons : tous les Pago 20 cl sont regroupés en une seule ligne « PAGO 20CL (tous parfums regroupés) », valorisée au prix d’achat du plus cher (1,316 €), puisque le prix de vente est le même.', 'Contrôle de stock : la famille « Café et gâteaux » est retirée de la liste.', 'Invendus presse : nouveau bloc « Viennoiseries du jour » à renseigner chaque soir (nombre consommé par l’équipe et nombre jeté, 0 si aucun). Un jour dont les viennoiseries ne sont pas déclarées reste orange dans le calendrier. Les gérants voient les totaux du mois.', 'Achats Metro : nouvelle catégorie « Alcools forts » (vodka, Get 27, Get 31, Ricard, pastis, whisky, rhum, gin…).']},
