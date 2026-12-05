@@ -768,7 +768,7 @@ function stpHtml(id, icon, label, val, fn, ph) {
 }
 function stpStep(id, d, fn) { var e = $(id), v = e.value === '' ? null : Number(e.value); v = v === null ? (d > 0 ? 1 : 0) : Math.min(999, Math.max(0, Math.round(v + d))); e.value = v; window[fn](); }
 function magChk() {}
-function prTab(t) { PR.mgPhoto = ''; PR.tab = t; PR.jour = ''; PR.msg = ''; presseView(); window.scrollTo(0, 0); }
+function prTab(t) { PR.edit = ''; PR.mgPhoto = ''; PR.tab = t; PR.jour = ''; PR.msg = ''; presseView(); window.scrollTo(0, 0); }
 function presseView() {
   var m = PR.mois, y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)), nbj = new Date(y, mo, 0).getDate(), off = (new Date(y, mo - 1, 1).getDay() + 6) % 7, today = prIso(new Date());
   var vv = PR.tab === 'vienn', h = prTabsHtml() + PR.msg + '<p class="lg">Employé : <b>' + esc(B.user.aff) + '</b> · Touchez un jour pour déclarer ' + (vv ? 'les viennoiseries du soir' : 'les invendus du soir') + '.</p>';
@@ -790,13 +790,23 @@ function prNav(s) {
   var k = y + '-' + (m < 10 ? '0' : '') + m; if (k > dpMoisNow()) return;
   PR.mois = k; PR.jour = ''; ldRun('Chargement…', ['Lecture']); prCharge(function () { ldDone(presseView); });
 }
-function prJour(iso) { PR.mgPhoto = ''; PR.jour = PR.jour === iso ? '' : iso; presseView(); if (PR.jour) { var e = $('pr_day'); if (e && e.scrollIntoView) e.scrollIntoView({block: 'nearest'}); } }
+function prJour(iso) { PR.edit = ''; PR.mgPhoto = ''; PR.jour = PR.jour === iso ? '' : iso; presseView(); if (PR.jour) { var e = $('pr_day'); if (e && e.scrollIntoView) e.scrollIntoView({block: 'nearest'}); } }
 function prDay() {
   var e = $('pr_day'); if (!e) return;
   if (!PR.jour) { e.innerHTML = ''; return; }
   if (PR.tab === 'vienn') { viDay(); return; }
   var iso = PR.jour, att = prAttendus(iso), d = PR.data[iso] || {}, jl = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][prJourSem(iso)];
-  var h = '<div class="line"><b>' + jl + ' ' + esc(iso.slice(8, 10) + '/' + iso.slice(5, 7)) + '</b>';
+  var decl = att.concat(prOptionnels()).filter(function (t) { return d[t.t]; });
+  if (decl.length && PR.edit !== iso) {
+    var hv = '<div class="line"><b>' + jl + ' ' + esc(iso.slice(8, 10) + '/' + iso.slice(5, 7)) + '</b><div style="margin-top:8px;padding:8px 12px;border-radius:12px;background:#d4edda;color:#1e5a2e;font-size:14px">✓ Invendus déclarés</div>', bt = 0;
+    decl.forEach(function (t) { var x = d[t.t]; if (t.prix) bt += x.i * t.prix; hv += '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0"><span><b>' + esc(t.t) + '</b><br><small class="mu">' + (t.prix ? prEur(t.prix) + ' l’exemplaire · ' : '') + 'saisi par ' + esc(x.emp) + '</small></span><b style="font-size:20px">' + x.i + '</b></div>'; });
+    if (bt) hv += '<p class="lg">Valeur des invendus : <b>' + prEur(bt) + '</b> · crédit attendu net de commission (' + Math.round(PRCOM * 100) + ' %) : <b>' + prEur(bt * (1 - PRCOM)) + '</b></p>';
+    var ML = (PR.mag.lignes || []).filter(function (x) { return x.d === iso; });
+    if (ML.length) { hv += '<div style="margin-top:8px"><b>📰 Magazines reçus</b>'; ML.forEach(function (x) { hv += '<div class="mu" style="margin:4px 0">× ' + x.q + ' · ' + esc(x.t) + ' · saisi par ' + esc(x.emp) + '</div>'; }); hv += '</div>'; }
+    hv += '<button onclick="prModif()" style="margin-top:10px;background:#fff;color:#8A6440;border:2px solid #8A6440">✏️ Modifier cette déclaration</button></div>';
+    e.innerHTML = hv; return;
+  }
+  var h = '<div class="line"><b>' + jl + ' ' + esc(iso.slice(8, 10) + '/' + iso.slice(5, 7)) + '</b>' + (decl.length ? '<button class="x" style="float:right" onclick="prModif(1)">Annuler</button>' : '');
   if (!att.length && !prOptionnels().length) h += '<p class="lg">Aucun titre prévu ce jour-là.</p>';
   att.forEach(function (t, i) {
     var x = d[t.t];
@@ -812,10 +822,17 @@ function prDay() {
   h += '<div id="pr_tot" class="lg"></div><div id="pr_msg"></div>' + (att.length || op.length ? '<button id="pr_save" disabled onclick="prSave()">Enregistrer les invendus du ' + esc(iso.slice(8, 10) + '/' + iso.slice(5, 7)) + '</button>' : '') + '</div>';
   e.innerHTML = h; prCheck();
 }
+function prModif(non) { PR.edit = non ? '' : PR.jour; PR.mgPhoto = ''; prDay(); }
 function viDay() {
   var e = $('pr_day'), iso = PR.jour, jl = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][prJourSem(iso)], vx = (PR.vi || {})[iso], dm = iso.slice(8, 10) + '/' + iso.slice(5, 7);
-  e.innerHTML = '<div style="background:#FFF8E8;border:1.5px solid #E7D3A8;border-radius:20px;padding:16px;margin-top:10px"><div style="font-size:17px;font-weight:bold">🥐 Viennoiseries · ' + jl + ' ' + dm + '</div>' +
-    (vx ? '<div style="margin-top:10px;padding:8px 12px;border-radius:12px;background:#d4edda;color:#1e5a2e;font-size:14px">✓ Déjà déclaré par <b>' + esc(vx.emp) + '</b> : ' + vx.eq + ' consommée' + (vx.eq > 1 ? 's' : '') + ' · ' + vx.jet + ' jetée' + (vx.jet > 1 ? 's' : '') + '. Vous pouvez corriger ci-dessous.</div>' : '<p class="lg" style="margin:8px 0 0">À renseigner chaque soir, même s’il n’y a rien (mettez 0).</p>') +
+  if (vx && PR.edit !== iso) {
+    e.innerHTML = '<div style="background:#FFF8E8;border:1.5px solid #E7D3A8;border-radius:20px;padding:16px;margin-top:10px"><div style="font-size:17px;font-weight:bold">🥐 Viennoiseries · ' + jl + ' ' + dm + '</div><div style="margin-top:10px;padding:8px 12px;border-radius:12px;background:#d4edda;color:#1e5a2e;font-size:14px">✓ Déclaré par <b>' + esc(vx.emp) + '</b></div>' +
+      '<div style="display:flex;gap:12px;margin:14px 0"><div style="flex:1;text-align:center;background:#fff;border-radius:14px;padding:12px"><div style="font-size:28px;font-weight:bold">' + vx.eq + '</div><small class="mu">🍽️ consommée' + (vx.eq > 1 ? 's' : '') + ' par l’équipe</small></div><div style="flex:1;text-align:center;background:#fff;border-radius:14px;padding:12px"><div style="font-size:28px;font-weight:bold">' + vx.jet + '</div><small class="mu">🗑️ jetée' + (vx.jet > 1 ? 's' : '') + '</small></div></div>' +
+      '<button onclick="prModif()" style="background:#fff;color:#8A6440;border:2px solid #8A6440">✏️ Modifier cette déclaration</button></div>';
+    return;
+  }
+  e.innerHTML = '<div style="background:#FFF8E8;border:1.5px solid #E7D3A8;border-radius:20px;padding:16px;margin-top:10px"><div style="font-size:17px;font-weight:bold">🥐 Viennoiseries · ' + jl + ' ' + dm + (vx ? '<button class="x" style="float:right" onclick="prModif(1)">Annuler</button>' : '') + '</div>' +
+    (vx ? '<div style="margin-top:10px;padding:8px 12px;border-radius:12px;background:#d4edda;color:#1e5a2e;font-size:14px">✓ Déjà déclaré par <b>' + esc(vx.emp) + '</b> : ' + vx.eq + ' consommée' + (vx.eq > 1 ? 's' : '') + ' · ' + vx.jet + ' jetée' + (vx.jet > 1 ? 's' : '') + '. Vous modifiez cette déclaration.</div>' : '<p class="lg" style="margin:8px 0 0">À renseigner chaque soir, même s’il n’y a rien (mettez 0).</p>') +
     '<div style="display:flex;gap:12px;margin:16px 0 10px">' + stpHtml('vi_eq', '🍽️', 'Consommées par l’équipe', vx ? vx.eq : '', 'viCheck', '–') + stpHtml('vi_jet', '🗑️', 'Jetées', vx ? vx.jet : '', 'viCheck', '–') + '</div>' +
     '<div id="vi_msg"></div><button id="vi_save" disabled onclick="viSave()" style="height:52px;font-size:17px">Enregistrer · ' + dm + '</button></div>';
   viCheck();
@@ -2812,7 +2829,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.18';
+var APP_VERSION = '4.19';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2828,6 +2845,7 @@ var APP_VERSION = '4.18';
 })();
 var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
+  {v: '4.19', d: '6 décembre 2026', t: ['Invendus (presse et viennoiseries) : un jour déjà déclaré s’ouvre en lecture seule. Pour le changer, il faut appuyer sur « Modifier cette déclaration » (avec un bouton Annuler).']},
   {v: '4.18', d: '5 décembre 2026', t: ['Les rapports de « Mes contrôles » s’affichent maintenant comme un écran de l’appli (jauge, alertes, onglets, contrôles croisés) au lieu du PDF. Le PDF d’origine reste accessible en bas de page. Les anciens rapports restent en PDF.']},
   {v: '4.17', d: '5 décembre 2026', t: ['Clôture : dès qu’une anomalie est détectée, un bandeau rouge en haut de l’écran indique le motif exact du blocage, avec un bouton « Aller corriger » qui amène directement au ticket ou à la saisie concernés.']},
   {v: '4.16', d: '5 décembre 2026', t: ['La 2e série de tickets TPE n’est proposée que si la carte de la caisse dépasse 4 000 €, et reste facultative : elle ne bloque jamais la clôture.']},
@@ -2891,5 +2909,5 @@ var APP_NOTES = [
   g('ver').innerHTML = 'Version ' + APP_VERSION + ' · ' + APP_DATE + ' <button onclick="nouveautes(false)">Nouveautés</button>';
   try { if (localStorage.getItem('foirail_version_vue') !== APP_VERSION) { localStorage.setItem('foirail_version_vue', APP_VERSION); setTimeout(function () { nouveautes(true); }, 600); } } catch (e) {}
 })();
-</script><script src="rp.js?v=4.18"></script>
+</script><script src="rp.js?v=4.19"></script>
 </body></html>
