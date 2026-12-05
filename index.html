@@ -2236,6 +2236,8 @@ function clApply(id, r, data) {
   }
   clRedraw();
 }
+function uAv(n) { var c = cv('x' + n + 'cb'); return c !== null && c > 4000; }
+function uz(n, f) { return uAv(n) && CL.v['u' + n + 'on'] === '1' ? cz('u' + n + f) : 0; }
 function uOn(n) { CL.v['u' + n + 'on'] = '1'; clRedraw(); }
 function uOff(n) { CL.v['u' + n + 'on'] = ''; ['a', 'an', 'b', 'bn', 'r', 'rc', 'rs'].forEach(function (f) { delete CL.v['u' + n + f]; }); delete CL.doc['u' + n]; delete CL.err['u' + n]; clRedraw(); }
 function tpeMiss(n) { var m = []; if (cv('t' + n + 'a') === null) m.push('le ticket TPE « Application bancaire » (contact) de la caisse ' + n); if (cv('t' + n + 'b') === null) m.push('le ticket TPE « CB sans contact » de la caisse ' + n); return m.join(' et '); }
@@ -2245,9 +2247,9 @@ function clS1() {
   CL.c.forEach(function (n) {
     h += docCard('x' + n, 'Ticket ' + TX() + ' de la caisse ' + n, 'Photographiez le <b>ticket ' + TX() + '</b> de la caisse ' + n + ' : il doit montrer « Solde tiroir » et « Sorties ».', rowsX(), manX(n), recapX(n));
     h += docCard('t' + n, 'TPE de la caisse ' + n, 'Photographiez les <b>2 tickets du TPE</b> de la caisse ' + n + ' : « Application bancaire » et « CB sans contact » (ensemble ou l’un après l’autre).', rowsT(), manT(n), recapT(n));
-    if (CL.v['u' + n + 'on'] === '1') {
+    if (uAv(n) && CL.v['u' + n + 'on'] === '1') {
       h += docCard('u' + n, '2e série de tickets TPE · caisse ' + n, 'Photographiez les tickets de la <b>2e série</b> (après la télécollecte automatique), de la caisse ' + n + '. Un seul des deux types suffit si l’autre n’existe pas.', rowsT(), manT(n, 'u'), recapT(n, 'u')) + '<button class="nvb" style="margin-bottom:10px" onclick="uOff(\'' + n + '\')">Retirer la 2e série de la caisse ' + n + '</button>';
-    } else h += '<button class="nvb" style="margin-bottom:10px" onclick="uOn(\'' + n + '\')">+ Ajouter une 2e série de tickets TPE (télécollecte automatique à 4 000 €)</button>';
+    } else if (uAv(n)) h += '<button class="nvb" style="margin-bottom:10px" onclick="uOn(\'' + n + '\')">+ Ajouter une 2e série de tickets TPE (facultatif : télécollecte automatique au-delà de 4 000 €)</button>';
   });
   return h + '<div id="ck"></div>';
 }
@@ -2354,8 +2356,8 @@ function clChecks() {
   function add(step, label, a, b, hint, unit, note, miss) { out.push({step: step, label: label, miss: miss || '', a: a, b: b, hint: hint, unit: unit || '€', note: note || '', ok: (a === null || b === null) ? null : Math.abs(a - b) <= 0.005}); }
   CL.c.forEach(function (n) {
     var cb = cv('x' + n + 'cb'), tA = cv('t' + n + 'a'), tB = cv('t' + n + 'b'), nA = cv('t' + n + 'an'), nB = cv('t' + n + 'bn'), nX = cv('x' + n + 'cbn'), esp = cv('x' + n + 'esp'), tot = cv('x' + n + 'tot');
-    add(1, 'Caisse ' + n + ' : carte du ticket ' + TX() + ' = tickets du TPE (contact + sans contact)', cb, (tA === null || tB === null) ? null : r2(tA + tB + cz('u' + n + 'a') + cz('u' + n + 'b')), 'relisez la ligne carte du ticket ' + TX() + ' et les tickets du TPE (si la télécollecte a coupé le ticket en deux, ajoutez la 2e série)', '€', '', cb === null ? 'la ligne carte du ticket ' + TX() + ' de la caisse ' + n : tpeMiss(n));
-    add(1, 'Caisse ' + n + ' : nombre de paiements carte', nX, (nA === null || nB === null) ? null : nA + nB + cz('u' + n + 'an') + cz('u' + n + 'bn'), 'relisez les nombres de transactions', 'n', '', nX === null ? 'le nombre de paiements carte du ticket ' + TX() + ' de la caisse ' + n : tpeMiss(n));
+    add(1, 'Caisse ' + n + ' : carte du ticket ' + TX() + ' = tickets du TPE (contact + sans contact)', cb, (tA === null || tB === null) ? null : r2(tA + tB + uz(n, 'a') + uz(n, 'b')), 'relisez la ligne carte du ticket ' + TX() + ' et les tickets du TPE (si la télécollecte a coupé le ticket en deux, ajoutez la 2e série)', '€', '', cb === null ? 'la ligne carte du ticket ' + TX() + ' de la caisse ' + n : tpeMiss(n));
+    add(1, 'Caisse ' + n + ' : nombre de paiements carte', nX, (nA === null || nB === null) ? null : nA + nB + uz(n, 'an') + uz(n, 'bn'), 'relisez les nombres de transactions', 'n', '', nX === null ? 'le nombre de paiements carte du ticket ' + TX() + ' de la caisse ' + n : tpeMiss(n));
     add(3, 'Caisse ' + n + ' : retrait cash back = dépôt cash back', cv('x' + n + 'rcb'), cv('x' + n + 'dcb'), 'relisez les lignes cash back du ticket ' + TX() + '', '€', '', 'le ticket ' + TX() + ' de la caisse ' + n + ' (lignes cash back)');
     var rcn = cv('x' + n + 'rcb');
     if (rcn !== null && rcn > 0) { var cc = cv('x' + n + 'ccb'); out.push({step: 3, label: 'Caisse ' + n + ' : commission cash back renseignée', a: cc === null ? '–' : eur(cc), b: '', unit: 't', hint: 'saisissez la commission de la ligne « Commission Cash Back » du ticket ' + TX() + '', note: '', ok: cc !== null}); }
@@ -2464,7 +2466,7 @@ function comTxt(c) { var s = ''; CL.c.forEach(function (n) { if (virV(n) > 0) s 
 function clSave() {
   var b = $('save'); b.disabled = true; b.textContent = 'Enregistrement…';
   var g = function (id) { var n = cv(id); return CL.v[id] === undefined ? '' : (n !== null && /^x\d(jeux|loto|rcb|rnk)$/.test(id) ? String(n) : CL.v[id]); };
-  var tS = function (n, f) { var t = g('t' + n + f); if (t === '' || CL.v['u' + n + 'on'] !== '1') return t; return String(r2(cz('t' + n + f) + cz('u' + n + f))); };
+  var tS = function (n, f) { var t = g('t' + n + f); if (t === '' || !uAv(n) || CL.v['u' + n + 'on'] !== '1') return t; return String(r2(cz('t' + n + f) + cz('u' + n + f))); };
   var caisses = CL.c.map(function (n) {
     return {n: n, compte: clRes(n).compte, complement: g('k' + n + 'comp'), retire: g('k' + n + 'ret'), billets: clNod() ? null : (function () { var o = {}; DEN_B.forEach(function (d) { o[d] = Math.round(cz(dk(n, d))); }); return o; })(), pieces: clNod() ? 0 : cz('k' + n + '_pieces'),
       x: {edition: g('x' + n + 'edition'), esp: g('x' + n + 'esp'), cb: g('x' + n + 'cb'), cbn: g('x' + n + 'cbn'), tot: g('x' + n + 'tot'), vir: virV(n) > 0 ? String(virV(n)) : '', jeux: g('x' + n + 'jeux'), loto: g('x' + n + 'loto'), rcb: g('x' + n + 'rcb'), dcb: g('x' + n + 'dcb'), ccb: g('x' + n + 'ccb'), dnk: g('x' + n + 'dnk'), rnk: g('x' + n + 'rnk')},
@@ -2781,7 +2783,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.15';
+var APP_VERSION = '4.16';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2797,6 +2799,7 @@ var APP_VERSION = '4.15';
 })();
 var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
+  {v: '4.16', d: '5 décembre 2026', t: ['La 2e série de tickets TPE n’est proposée que si la carte de la caisse dépasse 4 000 €, et reste facultative : elle ne bloque jamais la clôture.']},
   {v: '4.15', d: '5 décembre 2026', t: ['Clôture, carte bancaire : vous pouvez ajouter une 2e série de tickets TPE par caisse (le TPE coupe le ticket quand la télécollecte part toute seule à 4 000 €).', 'Quand « Suivant » est bloqué, l’appli liste maintenant la cause exacte : quelle ligne, ce qui manque ou l’écart constaté.']},
   {v: '4.14', d: '4 décembre 2026', t: ['Accueil gérant : nouvelle carte « À corriger en priorité » (stocks négatifs, prix d’achat à corriger, fiches à contrôler, produits surveillés), détectée automatiquement à chaque synchro Strator.', 'Nouvelle carte « Sérieux de l’équipe » : régularité des contrôles, précision et couverture de chacun, et écarts de caisse, sur 30 jours.', 'Bouton « Ouvrir Strator (connexion) » dans la carte Stock Strator.']},
   {v: '4.13', d: '4 décembre 2026', t: ['La carte « Stock Strator » détecte maintenant seule les anomalies : stocks négatifs à recompter, prix d’achat à vérifier (manquant, trop bas ou égal au prix de vente) et produits à contrôler de près (doublons, stocks très élevés).']},
