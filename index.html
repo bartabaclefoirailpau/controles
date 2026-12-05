@@ -2174,7 +2174,7 @@ function manFr() { return fld('f_paie', 'Paiements : TOTAL (€)', '') + fld('f_
 function manNk() { return fld('n_dep', 'Dépôts cash : Total (€)', '0 si aucun') + fld('n_ret', 'Retraits cash : Total (€)', '0 si aucun') + fld('n_com', 'Commissions : total des lignes Com. (€)', '0 si aucune'); }
 function docCard(id, titre, rappel, rows, manual, recap) {
   var st = CL.doc[id], busy = CL.busy === id, man = CL.man[id];
-  var h = '<div class="doc"><div class="dh"><b>' + titre + '</b><span class="ds ' + (st === 'lu' ? 'ok' : (st === 'echec' ? 'ko' : '')) + '">' + (st === 'lu' ? 'Lu ✓' : (st === 'echec' ? 'À reprendre' : 'À photographier')) + '</span></div><p class="rap">' + rappel + '</p>';
+  var h = '<div class="doc" id="doc_' + id + '"><div class="dh"><b>' + titre + '</b><span class="ds ' + (st === 'lu' ? 'ok' : (st === 'echec' ? 'ko' : '')) + '">' + (st === 'lu' ? 'Lu ✓' : (st === 'echec' ? 'À reprendre' : 'À photographier')) + '</span></div><p class="rap">' + rappel + '</p>';
   if (busy) h += pgHtml(id);
   else if (!man) h += '<label class="cam">' + CAMSVG + (CL.sm && CL.src === 'photos' ? (st ? 'Choisir une autre photo' : 'Choisir la photo') : (st ? 'Reprendre la photo' : 'Prendre la photo')) + '<input type="file" accept="image/*"' + capAttr() + ' onchange="clPhoto(this,\'' + id + '\')"></label>';
   if (CL.err[id]) h += '<div class="msg" style="background:#f8d7da">' + esc(CL.err[id]) + '</div>';
@@ -2375,7 +2375,21 @@ function clChecks() {
   add(2, 'Loto : paiements FDJ moins annulations = remboursements loto (cumul du jour)', net, cum(net, loto, cu.loto), 'relisez le rapport temps réel et la ligne Remboursement loto', '€', nt(net, loto, cu.loto));
   add(4, 'Nickel : dépôts cash du rapport = Dépôt Nickel des tickets X (cumul du jour)', cv('n_dep'), cum(cv('n_dep'), dnk, cu.dnk), 'relisez le rapport Nickel et la famille Dépôt Nickel', '€', nt(cv('n_dep'), dnk, cu.dnk));
   add(4, 'Nickel : retraits cash du rapport = retraits Nickel des tickets X (cumul du jour)', cv('n_ret'), cum(cv('n_ret'), rnk, cu.rnk), 'relisez le rapport Nickel et les sorties du ticket ' + TX() + '', '€', nt(cv('n_ret'), rnk, cu.rnk));
+  out.forEach(function (c) {
+    var m = /^Caisse (\d)/.exec(c.label), n = m ? m[1] : '';
+    if (c.step === 1 || c.step === 3) c.go = (c.step === 1 && (/TPE|paiements carte/.test(c.label + ' ' + (c.miss || '')))) ? 't' + n : 'x' + n;
+    else if (c.step === 2) c.go = /^Jeux/.test(c.label) ? 'fj' : 'fr';
+    else if (c.step === 4) c.go = 'nk';
+    c.goTxt = c.go ? ({x: 'le ticket ' + TX() + ' de la caisse ' + n, t: 'les tickets TPE de la caisse ' + n, f: 'le rapport FDJ', n: 'le rapport Nickel'}[c.go.charAt(0)]) : '';
+  });
   return out;
+}
+function clGo(id) {
+  var home = /^[xtu]/.test(id) ? 1 : (id === 'fj' || id === 'fr' ? 2 : (id === 'nk' ? 4 : 5));
+  if (CL.step !== home) { CL.step = home; clStep(); }
+  var el = $(/^kr/.test(id) ? id : 'doc_' + id); if (!el) return;
+  el.scrollIntoView({behavior: 'smooth', block: 'start'});
+  el.style.outline = '3px solid #c62828'; setTimeout(function () { el.style.outline = ''; }, 2500);
 }
 function ckHtml(c) {
   if (c.ok === null) return '<div class="ck na">• ' + esc(c.label) + ' : à compléter' + (c.miss ? ' — il manque : ' + esc(c.miss) : '') + '</div>';
@@ -2438,22 +2452,27 @@ function clCheck() {
   if (s === 0 && $('prepmsg')) $('prepmsg').textContent = clIdOk() ? '' : CL.sm ? 'Pour continuer : choisissez d’où viennent les tickets (et qui les a envoyés), les caisses, puis cochez toutes les cases.' : 'Pour continuer : choisissez le type et le créneau (et l’employé entrant pour un changement d’équipe), puis cochez toutes les cases. Pour une reprise : date valide et validation du gérant.';
   if (s >= 1 && s <= 4) ovUpdate(s, cs);
   if (s >= 1 && s <= 5 && $('blk')) $('blk').innerHTML = clStepOk(s) ? '' : blkWhy(s, cs);
+  if (s >= 1 && s <= 5 && $('blkTop')) {
+    var seen = cs.some(function (c) { return c.step === s && !c.soft && c.ok === false; }) || (Object.keys(CL.doc).some(function (k) { return CL.doc[k] === 'lu'; }) && !clStepOk(s)) || (s === 5 && !clStepOk(s) && CL.c.some(function (n) { return misSoFar(n) > 0; }));
+    $('blkTop').innerHTML = (!clStepOk(s) && seen) ? '<div class="msg" style="background:#f8d7da;color:#7f1020;border:2px solid #c62828;position:sticky;top:0;z-index:5;max-height:45vh;overflow:auto">' + blkWhy(s, cs) + '</div>' : '';
+  }
   var nx = $('clnext'); if (nx) nx.disabled = !clStepOk(s);
 }
 function blkWhy(s, cs) {
   var L = [];
   cs.filter(function (c) { return c.step === s && !c.soft && c.ok !== true; }).forEach(function (c) {
-    if (c.ok === null) L.push('<li><b>' + esc(c.label) + '</b> : il manque ' + (c.miss ? esc(c.miss) : 'une valeur (photo non lue ou saisie vide)') + '.</li>');
-    else L.push('<li><b>' + esc(c.label) + '</b> : ' + (c.unit === 't' ? '' : 'écart de ' + (c.unit === 'n' ? String(Math.abs(c.a - c.b)) : eur(Math.abs(c.a - c.b))) + ' (' + (c.unit === 'n' ? c.a + ' contre ' + c.b : eur(c.a) + ' contre ' + eur(c.b)) + '). ') + esc(c.hint) + '.</li>');
+    var bt = c.go ? ' <button type="button" class="nvb" style="margin:4px 0 0;padding:6px 10px" onclick="clGo(\'' + c.go + '\')">Aller corriger : ' + esc(c.goTxt) + ' ›</button>' : '';
+    if (c.ok === null) L.push('<li style="margin-bottom:8px"><b>' + esc(c.label) + '</b> : il manque ' + (c.miss ? esc(c.miss) : 'une valeur (photo non lue ou saisie vide)') + '.' + bt + '</li>');
+    else L.push('<li><b>' + esc(c.label) + '</b> : ' + (c.unit === 't' ? '' : 'écart de ' + (c.unit === 'n' ? String(Math.abs(c.a - c.b)) : eur(Math.abs(c.a - c.b))) + ' (' + (c.unit === 'n' ? c.a + ' contre ' + c.b : eur(c.a) + ' contre ' + eur(c.b)) + '). ') + esc(c.hint) + '.' + bt + '</li>');
   });
-  if (s === 5) CL.c.forEach(function (n) { if (clRes(n).compte === null) L.push('<li><b>Caisse ' + n + '</b> : le total compté n’est pas saisi.</li>'); });
+  if (s === 5) CL.c.forEach(function (n) { if (clRes(n).compte === null) L.push('<li style="margin-bottom:8px"><b>Caisse ' + n + '</b> : le total compté n’est pas saisi. <button type="button" class="nvb" style="margin:4px 0 0;padding:6px 10px" onclick="clGo(\'kr' + n + '\')">Aller compléter le comptage ›</button></li>'); });
   if (s >= 1 && s <= 4 && !CL.ov[s] && L.length) return '<b>Étape bloquée, voici pourquoi :</b><ul style="margin:4px 0 4px 18px;padding:0">' + L.join('') + '</ul>Reprenez la photo concernée, ou utilisez la saisie manuelle de secours.';
   return '<b>Étape bloquée' + (L.length ? ', voici pourquoi :' : ' :') + '</b>' + (L.length ? '<ul style="margin:4px 0 4px 18px;padding:0">' + L.join('') + '</ul>' : ' une ligne est rouge ou à compléter. Reprenez les photos, ou utilisez la saisie manuelle de secours.');
 }
 function clNav(d) { CL.step = Math.max(0, Math.min(6, CL.step + d)); clStep(); window.scrollTo(0, 0); }
 function clStep() {
   var s = CL.step;
-  var h = '<div class="stp">Étape ' + (s + 1) + ' sur ' + CL_STEPS.length + ' · <b>' + CL_STEPS[s] + '</b></div>' + band(s) + (s > 0 && CL.v.cl_mode === 'reprise' ? '<div class="msg">Reprise de la journée du ' + fr(CL.v.cl_date) + (CL.rep ? ' · validée par ' + esc(CL.rep.nom) : '') + '</div>' : '') + [clS0, clS1, clS2, clS3, clS4, clS5, clS6][s]() +
+  var h = '<div class="stp">Étape ' + (s + 1) + ' sur ' + CL_STEPS.length + ' · <b>' + CL_STEPS[s] + '</b></div>' + band(s) + (s >= 1 && s <= 5 ? '<div id="blkTop"></div>' : '') + (s > 0 && CL.v.cl_mode === 'reprise' ? '<div class="msg">Reprise de la journée du ' + fr(CL.v.cl_date) + (CL.rep ? ' · validée par ' + esc(CL.rep.nom) : '') + '</div>' : '') + [clS0, clS1, clS2, clS3, clS4, clS5, clS6][s]() +
     '<div class="row" style="margin-top:12px">' + (s > 0 ? '<button class="nvb" onclick="clNav(-1)">← Précédent</button>' : '') + (s < 6 ? '<button id="clnext" onclick="clNav(1)">Suivant →</button>' : '') + '</div>' + (s >= 1 && s <= 5 ? '<p class="lg" id="blk" style="color:#7f1020"></p>' : '') + (s < 6 ? '<div id="msg"></div>' : '');
   $('view').innerHTML = h; CL.ovKey = '';
   if (s === 0) { ['cl_type', 'cl_cre'].forEach(function (id) { if (CL.v[id] && $(id)) $(id).value = CL.v[id]; }); clEnt(); [1, 2].forEach(function (n) { $('cl_c' + n).checked = CL.c.indexOf(n) >= 0; }); if (CL.sm && $('sm_from') && CL.v.sm_from) $('sm_from').value = CL.v.sm_from; }
@@ -2783,7 +2802,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.16';
+var APP_VERSION = '4.17';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2799,6 +2818,7 @@ var APP_VERSION = '4.16';
 })();
 var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
+  {v: '4.17', d: '5 décembre 2026', t: ['Clôture : dès qu’une anomalie est détectée, un bandeau rouge en haut de l’écran indique le motif exact du blocage, avec un bouton « Aller corriger » qui amène directement au ticket ou à la saisie concernés.']},
   {v: '4.16', d: '5 décembre 2026', t: ['La 2e série de tickets TPE n’est proposée que si la carte de la caisse dépasse 4 000 €, et reste facultative : elle ne bloque jamais la clôture.']},
   {v: '4.15', d: '5 décembre 2026', t: ['Clôture, carte bancaire : vous pouvez ajouter une 2e série de tickets TPE par caisse (le TPE coupe le ticket quand la télécollecte part toute seule à 4 000 €).', 'Quand « Suivant » est bloqué, l’appli liste maintenant la cause exacte : quelle ligne, ce qui manque ou l’écart constaté.']},
   {v: '4.14', d: '4 décembre 2026', t: ['Accueil gérant : nouvelle carte « À corriger en priorité » (stocks négatifs, prix d’achat à corriger, fiches à contrôler, produits surveillés), détectée automatiquement à chaque synchro Strator.', 'Nouvelle carte « Sérieux de l’équipe » : régularité des contrôles, précision et couverture de chacun, et écarts de caisse, sur 30 jours.', 'Bouton « Ouvrir Strator (connexion) » dans la carte Stock Strator.']},
