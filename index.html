@@ -1742,7 +1742,7 @@ function demDecide(id, st) {
 var ST = null;
 function stStart() {
   ldRun('Chargement du suivi…', ['Lecture du suivi']);
-  ST = {d: null, msg: '', cat: '', sta: 'ouv', add: false};
+  ST = {d: null, msg: '', cat: '', sta: 'ouv', add: false, open: 0, cor: 0};
   stCharge(function () { ldDone(stView); });
 }
 function stCharge(cb) {
@@ -1752,21 +1752,40 @@ function stCharge(cb) {
 function stF(k, v) { ST[k] = v; var y = window.scrollY; stView(); window.scrollTo(0, y); }
 function stCard(x) {
   var cl = {'À faire': 'o', 'En cours': 'b', 'Corrigé': 'v', 'Ignoré': ''}[x.stat] || '';
-  var h = '<div class="dj ' + cl + '"><div class="dj1"><div style="flex:1"><b>' + esc(x.prod) + '</b><small>' + esc(x.cat) + (x.ref ? ' · réf. ' + esc(x.ref) : '') + '</small></div><span class="dst ' + (x.stat === 'Corrigé' ? 'ok' : (x.stat === 'En cours' ? 'bl' : (x.stat === 'Ignoré' ? '' : 'wa'))) + '" style="margin:0">' + esc(x.stat) + '</span></div>';
+  var op = ST.open === x.id, h = '<div class="dj ' + cl + '"><div class="dj1" style="cursor:pointer" onclick="ST.open=' + (op ? 0 : x.id) + ';ST.cor=0;stView()"><div style="flex:1"><b>' + esc(x.prod) + '</b><small>' + esc(x.cat) + (x.ref ? ' · réf. ' + esc(x.ref) : '') + '</small></div><span class="dst ' + (x.stat === 'Corrigé' ? 'ok' : (x.stat === 'En cours' ? 'bl' : (x.stat === 'Ignoré' ? '' : 'wa'))) + '" style="margin:0">' + esc(x.stat) + '</span></div>';
   h += '<div class="dj3" style="font-size:14px">' + esc(x.con) + '</div>';
   if (x.pv !== null || x.st !== null) h += '<div class="dj4">' + (x.pv !== null ? 'Prix de vente ' + eur(x.pv) : '') + (x.st !== null ? ' · stock ' + x.st : '') + (x.val ? ' · valeur ' + eur(x.val) : '') + '</div>';
   if (x.maj) h += '<div class="dj4">Dernière mise à jour : ' + esc(mtFr(x.maj)) + (x.par ? ' par ' + esc(x.par) : '') + '</div>';
   if (x.com) h += '<div class="dj4" style="font-size:13px">Note : ' + esc(x.com) + '</div>';
+  if (x.stat === 'Corrigé' && x.cor) h += '<div class="dj4">✔ Corrigé dans Strator par <b>' + esc(x.cor) + '</b>' + (x.corLe ? ' · ' + esc(mtFr(x.corLe)) : '') + '</div>';
+  h += '<div class="dj4" style="color:#8a6a3a;cursor:pointer" onclick="ST.open=' + (op ? 0 : x.id) + ';ST.cor=0;stView()">' + (op ? '▲ Masquer le détail' : '▼ Voir le détail') + '</div>';
+  if (op) {
+    h += '<div class="line" style="margin:8px 0;font-size:14px"><b>Détail</b>';
+    h += '<p class="lg" style="margin:4px 0">Type : ' + esc(x.cat) + (x.ref ? ' · réf. ' + esc(x.ref) : '') + '</p>';
+    h += '<p class="lg" style="margin:4px 0">À faire : ' + esc(x.con || '—') + '</p>';
+    if (x.pv !== null) h += '<p class="lg" style="margin:4px 0">Prix de vente : ' + eur(x.pv) + '</p>';
+    if (x.st !== null) h += '<p class="lg" style="margin:4px 0">Stock relevé : ' + x.st + (x.val !== null ? ' · valeur ' + eur(x.val) : '') + '</p>';
+    if (x.rel) h += '<p class="lg" style="margin:4px 0">Relevé Strator du : ' + esc(x.rel) + '</p>';
+    h += '<p class="lg" style="margin:4px 0">Statut : ' + esc(x.stat) + (x.maj ? ' (modifié le ' + esc(mtFr(x.maj)) + (x.par ? ' par ' + esc(x.par) : '') + ')' : '') + '</p>';
+    if (x.cor) h += '<p class="lg" style="margin:4px 0">Correction faite dans Strator par : <b>' + esc(x.cor) + '</b>' + (x.corLe ? ' le ' + esc(mtFr(x.corLe)) : '') + '</p>';
+    if (x.com) h += '<p class="lg" style="margin:4px 0">Note : ' + esc(x.com) + '</p>';
+    h += '</div>';
+  }
   h += '<input id="sc' + x.id + '" maxlength="200" placeholder="Note (facultatif) : ce qui a été fait, prix trouvé…" style="margin-top:8px">';
+  if (ST.cor === x.id) {
+    h += '<label class="fl" for="sk' + x.id + '">Qui a fait la correction dans Strator ?</label><select id="sk' + x.id + '">' + opts(B.emp.filter(function (n) { return n !== 'Extra'; }), 'Choisir') + '</select>';
+    h += '<button style="margin-top:8px" onclick="stMaj(' + x.id + ',\'Corrigé\')">Valider la correction</button> <button class="nvb" style="width:auto;margin:6px 0 0 6px;padding:8px 12px;font-size:14px" onclick="ST.cor=0;stView()">Annuler</button>';
+  }
   ['À faire', 'En cours', 'Corrigé', 'Ignoré'].forEach(function (s) {
-    if (s !== x.stat) h += '<button class="nvb" style="width:auto;margin:6px 6px 0 0;padding:8px 12px;font-size:14px" onclick="stMaj(' + x.id + ',\'' + s + '\')">' + (s === 'Corrigé' ? '✔ Corrigé' : (s === 'En cours' ? 'En cours' : (s === 'Ignoré' ? 'Ignorer' : 'Remettre à faire'))) + '</button>';
+    if (s !== x.stat && !(s === 'Corrigé' && ST.cor === x.id)) h += '<button class="nvb" style="width:auto;margin:6px 6px 0 0;padding:8px 12px;font-size:14px" onclick="' + (s === 'Corrigé' ? 'ST.cor=' + x.id + ';ST.open=' + x.id + ';stView()' : 'stMaj(' + x.id + ',\'' + s + '\')') + '">' + (s === 'Corrigé' ? '✔ Corrigé' : (s === 'En cours' ? 'En cours' : (s === 'Ignoré' ? 'Ignorer' : 'Remettre à faire'))) + '</button>';
   });
   return h + '</div>';
 }
 function stMaj(id, s) {
-  var c = $('sc' + id), y = window.scrollY;
+  var c = $('sc' + id), k = $('sk' + id), y = window.scrollY;
+  if (s === 'Corrigé' && !(k && k.value)) { cuMsg(ST, 'Indiquez qui a fait la correction dans Strator.'); stView(); return; }
   google.script.run.withSuccessHandler(function () { stCharge(function () { cuMsg(ST, 'Mis à jour : ' + s + '.', true); stView(); window.scrollTo(0, y); }); })
-    .withFailureHandler(function (e) { cuMsg(ST, e.message); stView(); }).strMaj({employe: B.user.nom, pin: B.user.pin, extraNom: '', id: id, statut: s, com: c ? c.value : ''});
+    .withFailureHandler(function (e) { cuMsg(ST, e.message); stView(); }).strMaj({employe: B.user.nom, pin: B.user.pin, extraNom: '', id: id, statut: s, com: c ? c.value : '', corPar: k ? k.value : ''});
 }
 function stAdd() {
   var p = $('sa_prod').value, c = $('sa_con').value, k = $('sa_cat').value;
@@ -2845,7 +2864,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.23';
+var APP_VERSION = '4.24';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
