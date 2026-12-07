@@ -2468,14 +2468,15 @@ function clCheck() {
   }
   if (s === 0 && $('prepmsg')) $('prepmsg').textContent = clIdOk() ? '' : CL.sm ? 'Pour continuer : choisissez d’où viennent les tickets (et qui les a envoyés), les caisses, puis cochez toutes les cases.' : 'Pour continuer : choisissez le type et le créneau (et l’employé entrant pour un changement d’équipe), puis cochez toutes les cases. Pour une reprise : date valide et validation du gérant.';
   if (s >= 1 && s <= 4) ovUpdate(s, cs);
-  if (s >= 1 && s <= 5 && $('blk')) $('blk').innerHTML = clStepOk(s) ? '' : blkWhy(s, cs);
+  var ano = cs.some(function (c) { return c.step === s && !c.soft && c.ok === false; }) || (s === 5 && CL.c.some(function (n) { var rr = clRes(n); return rr.att !== null && misSoFar(n) > rr.att + 0.005; }));
+  if (s >= 1 && s <= 5 && $('blk')) { $('blk').style.color = ano ? '#7f1020' : '#6b5a45'; $('blk').innerHTML = clStepOk(s) ? '' : (ano ? blkWhy(s, cs) : blkWhy(s, cs, 1)); }
   if (s >= 1 && s <= 5 && $('blkTop')) {
-    var seen = cs.some(function (c) { return c.step === s && !c.soft && c.ok === false; }) || (Object.keys(CL.doc).some(function (k) { return CL.doc[k] === 'lu'; }) && !clStepOk(s)) || (s === 5 && !clStepOk(s) && CL.c.some(function (n) { return misSoFar(n) > 0; }));
+    var seen = ano;
     $('blkTop').innerHTML = (!clStepOk(s) && seen) ? '<div class="msg" style="background:#f8d7da;color:#7f1020;border:2px solid #c62828;position:sticky;top:0;z-index:5;max-height:45vh;overflow:auto">' + blkWhy(s, cs) + '</div>' : '';
   }
   var nx = $('clnext'); if (nx) nx.disabled = !clStepOk(s);
 }
-function blkWhy(s, cs) {
+function blkWhy(s, cs, neutre) {
   var L = [];
   cs.filter(function (c) { return c.step === s && !c.soft && c.ok !== true; }).forEach(function (c) {
     var bt = c.go ? ' <button type="button" class="nvb" style="margin:4px 0 0;padding:6px 10px" onclick="clGo(\'' + c.go + '\')">Aller corriger : ' + esc(c.goTxt) + ' ›</button>' : '';
@@ -2483,6 +2484,7 @@ function blkWhy(s, cs) {
     else L.push('<li><b>' + esc(c.label) + '</b> : ' + (c.unit === 't' ? '' : 'écart de ' + (c.unit === 'n' ? String(Math.abs(c.a - c.b)) : eur(Math.abs(c.a - c.b))) + ' (' + (c.unit === 'n' ? c.a + ' contre ' + c.b : eur(c.a) + ' contre ' + eur(c.b)) + '). ') + esc(c.hint) + '.' + bt + '</li>');
   });
   if (s === 5) CL.c.forEach(function (n) { if (clRes(n).compte === null) L.push('<li style="margin-bottom:8px"><b>Caisse ' + n + '</b> : le total compté n’est pas saisi. <button type="button" class="nvb" style="margin:4px 0 0;padding:6px 10px" onclick="clGo(\'kr' + n + '\')">Aller compléter le comptage ›</button></li>'); });
+  if (neutre) return L.length ? '<b>Pour continuer, il reste à compléter :</b><ul style="margin:4px 0 4px 18px;padding:0">' + L.join('') + '</ul>' : 'Pour continuer, complétez les valeurs de cette étape.';
   if (s >= 1 && s <= 4 && !CL.ov[s] && L.length) return '<b>Étape bloquée, voici pourquoi :</b><ul style="margin:4px 0 4px 18px;padding:0">' + L.join('') + '</ul>Reprenez la photo concernée, ou utilisez la saisie manuelle de secours.';
   return '<b>Étape bloquée' + (L.length ? ', voici pourquoi :' : ' :') + '</b>' + (L.length ? '<ul style="margin:4px 0 4px 18px;padding:0">' + L.join('') + '</ul>' : ' une ligne est rouge ou à compléter. Reprenez les photos, ou utilisez la saisie manuelle de secours.');
 }
@@ -2829,7 +2831,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.19';
+var APP_VERSION = '4.20';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2845,6 +2847,7 @@ var APP_VERSION = '4.19';
 })();
 var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
+  {v: '4.20', d: '7 décembre 2026', t: ['Clôture : l’encadré rouge « Étape bloquée » n’apparaît plus que lorsqu’il y a une vraie anomalie (valeurs lues qui ne concordent pas, comptage en trop). Tant qu’il reste simplement des photos à prendre, un simple rappel discret indique ce qu’il reste à compléter.']},
   {v: '4.19', d: '6 décembre 2026', t: ['Invendus (presse et viennoiseries) : un jour déjà déclaré s’ouvre en lecture seule. Pour le changer, il faut appuyer sur « Modifier cette déclaration » (avec un bouton Annuler).']},
   {v: '4.18', d: '5 décembre 2026', t: ['Les rapports de « Mes contrôles » s’affichent maintenant comme un écran de l’appli (jauge, alertes, onglets, contrôles croisés) au lieu du PDF. Le PDF d’origine reste accessible en bas de page. Les anciens rapports restent en PDF.']},
   {v: '4.17', d: '5 décembre 2026', t: ['Clôture : dès qu’une anomalie est détectée, un bandeau rouge en haut de l’écran indique le motif exact du blocage, avec un bouton « Aller corriger » qui amène directement au ticket ou à la saisie concernés.']},
