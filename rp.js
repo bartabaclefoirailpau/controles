@@ -83,6 +83,7 @@ function rpCloture(d, x) {
 function rpSimple(d, x) {
   var st = x.st || '', rows = d.rows || [], en = d.entetes || [];
   var h = '<div class="rp"><div class="rc2"><div class="rp-cardh"><h3>' + esc(d.titre || x.t) + '</h3>' + (st ? '<span class="rp-pill rp-' + rpCls(st) + '">' + rpTxt(st) + '</span>' : '') + '</div><div class="rp-tiles" style="margin-top:0">' + (d.meta || []).map(function (m) { return rpTile(m[0], esc(m[1])); }).join('') + '</div></div>';
+  if (d.texte && !rows.length) return h + '<div class="rc2"><h3>Résumé</h3><p style="margin:0;font-size:15px;line-height:1.45">' + esc(d.texte) + '</p></div></div>';
   if (!rows.length) return h + '<div class="rp-alert" style="background:#E3F1E4;border-color:#2E7D32"><span class="rp-dot rp-dok">✓</span><div><b style="color:#2E7D32">Aucun écart</b></div></div></div>';
   h += '<div class="rc2"><h3>' + rows.length + ' ligne(s) à vérifier</h3>' + rows.map(function (r) {
     return '<div class="rp-it"><div class="t"><span>' + esc(r[0]) + '</span>' + (r.length > 1 ? '<span>' + esc(r[r.length - 1]) + '</span>' : '') + '</div>' + (r.length > 2 ? '<small>' + r.slice(1, r.length - 1).map(function (c, i) { return esc(en[i + 1] || '') + ' ' + esc(c); }).join(' · ') + '</small>' : '') + '</div>';
