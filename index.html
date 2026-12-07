@@ -2865,22 +2865,34 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.25';
-// Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
-(function () {
+var APP_VERSION = '4.26';
+// Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
+// Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
+function majChk() {
   try {
     if (location.protocol === 'file:' || !window.fetch) return;
     fetch(location.pathname + '?chk=' + Date.now(), {cache: 'no-store'}).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/var APP_VERSION = '([0-9.]+)'/);
-      if (m && m[1] !== APP_VERSION) {
-        var k = 'foirail_reload_' + m[1];
-        if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); location.replace(location.pathname + '?v=' + m[1] + '&t=' + Date.now()); }
-      }
+      if (!m || m[1] === APP_VERSION) return;
+      var go = function () { location.replace(location.pathname + '?v=' + m[1] + '&t=' + Date.now()); };
+      var occ = false; try { occ = !!((window.CL && CL.v) || (window.L && L.length) || (window.PG && PG.counted)); } catch (e) {}
+      if (!occ) { var k = 'foirail_reload_' + m[1]; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); go(); } return; }
+      if (document.getElementById('majbar')) return;
+      var b = document.createElement('div'); b.id = 'majbar';
+      b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#2E2E2E;color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;font-size:14px';
+      b.innerHTML = '<span style="flex:1">Une nouvelle version de l’appli est disponible.</span><button style="padding:8px 12px">Mettre à jour</button>';
+      b.querySelector('button').onclick = go; document.body.appendChild(b);
     }).catch(function () {});
   } catch (e) {}
-})();
-var APP_DATE = '4 décembre 2026';
+}
+majChk();
+document.addEventListener('visibilitychange', function () { if (!document.hidden) majChk(); });
+setInterval(majChk, 300000);
+var APP_DATE = '7 décembre 2026';
 var APP_NOTES = [
+  {v: '4.26', d: '7 décembre 2026', t: ['Mise à jour automatique pour toute l’équipe : l’appli vérifie maintenant s’il existe une nouvelle version au retour dans l’appli et toutes les 5 minutes (et pas seulement à l’ouverture). Si une saisie est en cours, un bandeau propose « Mettre à jour » sans rien perdre.']},
+  {v: '4.25', d: '7 décembre 2026', t: ['Contrôles de stock (tabac, fin de mois, boissons, FDJ) : le stock théorique Strator peut maintenant être négatif. Bouton ± à côté du champ (le clavier du téléphone n’a pas de signe moins) ou saisie directe de « -9 ». Le comptage réel reste à 0 ou plus.']},
+  {v: '4.24', d: '7 décembre 2026', t: ['Suivi Strator (gérants) : un point s’ouvre au clic avec son détail, et « Corrigé » demande qui a fait la correction dans Strator (nom et date conservés).']},
   {v: '4.23', d: '7 décembre 2026', t: ['Clôture, carte bancaire : l’ajout de tickets TPE est proposé dès 2 686,62 € de carte (seuil de la télécollecte automatique de la banque), avec un rappel. Toujours facultatif.']},
   {v: '4.22', d: '7 décembre 2026', t: ['Clôture, carte bancaire : l’ajout de tickets TPE est proposé dès 2 500 € de carte (cas réel constaté à 2 686,62 €), et toujours lors d’une reprise de journée. Toujours facultatif.']},
   {v: '4.21', d: '7 décembre 2026', t: ['Clôture, carte bancaire : si les tickets TPE lus ne totalisent pas la carte du ticket X ou Z, l’appli propose d’ajouter d’autres tickets TPE (quel que soit le montant) et indique le montant et le nombre de paiements qui manquent, pour reconnaître le bon ticket.']},
