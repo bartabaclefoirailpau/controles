@@ -1553,7 +1553,7 @@ function tcMoisLib(m) { return ['janvier', 'février', 'mars', 'avril', 'mai', '
 function tcCharge() {
   $('view').innerHTML = dpTabs() + '<p class="lg">Chargement des télécollectes…</p>';
   google.script.run.withSuccessHandler(function (r) {
-    var old = TC; TC = {d: r, by: {}, mode: old ? old.mode : 'sem', ref: old ? old.ref : tcMon(r.auj), msg: ''};
+    var old = TC; TC = {d: r, by: {}, mode: old ? old.mode : 'mois', ref: old ? old.ref : r.auj.slice(0, 7) + '-01', jour: old ? old.jour : '', msg: ''};
     r.jours.forEach(function (j) { TC.by[j.iso] = j; });
     if (DP && DP.tab === 'tel') tcView();
   }).withFailureHandler(function (e) { $('view').innerHTML = dpTabs() + '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; })
@@ -1566,7 +1566,7 @@ function tcSum(isos) {
 }
 function tcRange(a, b) { var o = [], i = a; while (i <= b) { o.push(i); i = tcAdd(i, 1); } return o; }
 function tcView() {
-  var auj = TC.d.auj, h = dpTabs();
+  var auj = TC.d.auj, h = dpTabs() + '<div class="bn" style="background:#8A6440">' + IC.coins + '<span>Télécollecte</span></div>';
   var vieux = Object.keys(TC.by).sort().filter(function (i) { var j = TC.by[i]; return j.cb > 0 && !j.bq && i < tcAdd(auj, -3); });
   h += vieux.length ? '<div class="dj r"><b>⚠ ' + vieux.length + (vieux.length > 1 ? ' télécollectes ne sont pas apparues' : ' télécollecte n’est pas apparue') + ' depuis plus de 3 jours</b><div class="dj5">' + vieux.slice(-6).map(function (i) { return esc(tcLib(i)) + ' · ' + eur(TC.by[i].cb); }).join('<br>') + (vieux.length > 6 ? '<br>et ' + (vieux.length - 6) + ' de plus avant' : '') + '</div></div>' : '<div class="dj v"><b>Aucune télécollecte en retard</b><small>Plus de 3 jours sans apparaître en banque : rien à signaler.</small></div>';
   h += '<div style="display:flex;gap:8px;margin:0 0 8px"><button class="nvb" style="flex:1;margin:0;' + (TC.mode === 'sem' ? 'background:#8A6440;color:#fff;' : '') + '" onclick="tcMode(\'sem\')">Semaine</button><button class="nvb" style="flex:1;margin:0;' + (TC.mode === 'mois' ? 'background:#8A6440;color:#fff;' : '') + '" onclick="tcMode(\'mois\')">Mois</button></div>';
@@ -1590,12 +1590,31 @@ function tcView() {
     });
   }
   var T = tcSum(days);
-  h += '<div class="calh"><button class="nvb calb" style="width:52px;flex:none;margin:0" onclick="tcNav(-1)" aria-label="Précédent">‹</button><b style="font-size:16px;text-transform:none;text-align:center;flex:1">' + esc(titre) + '</b><button class="nvb calb" style="width:52px;flex:none;margin:0" onclick="tcNav(1)" aria-label="Suivant">›</button></div>';
-  h += '<div style="display:flex;gap:8px;margin:0 0 10px"><div class="dj v" style="flex:1;margin:0"><div class="dj1" style="display:block"><small>Apparues</small><b class="dj2" style="display:block">' + eur(T.ok) + '</b><small>' + T.nok + ' sur ' + T.n + '</small></div></div><div class="dj ' + (T.att ? 'o' : '') + '" style="flex:1;margin:0"><div class="dj1" style="display:block"><small>En attente</small><b class="dj2" style="display:block">' + eur(T.att) + '</b><small>' + (T.n - T.nok) + ' sur ' + T.n + '</small></div></div></div>';
-  h += '<div class="sec">' + (TC.mode === 'sem' ? 'Jour par jour · touchez pour dire qu’elle est apparue' : 'Semaine par semaine · touchez une semaine') + '</div>' + rows + '<div id="tc_msg">' + TC.msg + '</div>';
+  h += '<div class="calh"><button class="nvb calb" style="width:52px;flex:none;margin:0" onclick="tcNav(-1)" aria-label="Précédent">‹</button><b style="font-size:16px;text-transform:none;text-align:center;flex:1">' + esc(titre.charAt(0).toUpperCase() + titre.slice(1)) + '</b><button class="nvb calb" style="width:52px;flex:none;margin:0" onclick="tcNav(1)" aria-label="Suivant">›</button></div>';
+  if (TC.mode === 'mois') h += tcCalHtml(days, auj);
+  h += '<div class="mg"><div class="mk"><small>' + (TC.mode === 'mois' ? 'Apparues depuis le début du mois' : 'Apparues cette semaine') + '</small><b>' + eur(T.ok) + '</b><small style="display:block">' + T.nok + ' sur ' + T.n + '</small></div><div class="mk"><small>En attente</small><b>' + eur(T.att) + '</b><small style="display:block">' + (T.n - T.nok) + ' sur ' + T.n + '</small></div></div>';
+  if (TC.mode === 'mois') {
+    var jj = TC.jour && TC.jour.slice(0, 7) === TC.ref.slice(0, 7) && TC.by[TC.jour] && TC.by[TC.jour].cb > 0 ? TC.jour : days.filter(function (i) { return TC.by[i] && TC.by[i].cb > 0; }).pop() || '';
+    h += (jj ? '<div class="sec">Jour sélectionné</div>' + tcDayHtml(jj) : '') + '<details><summary>Voir toutes les semaines du mois</summary>' + rows + '</details><div id="tc_msg">' + TC.msg + '</div>';
+  } else h += '<div class="sec">Jour par jour · touchez pour dire qu’elle est apparue</div>' + rows + '<div id="tc_msg">' + TC.msg + '</div>';
   $('view').innerHTML = h;
 }
-function tcMode(m) { TC.mode = m; TC.ref = m === 'sem' ? tcMon(TC.d.auj) : TC.d.auj.slice(0, 7) + '-01'; TC.msg = ''; tcView(); }
+function tcCalHtml(days, auj) {
+  var m = days[0].slice(0, 7), off = (tcDt(days[0]).getUTCDay() + 6) % 7, h = '<div class="cal">' + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(function (x) { return '<span class="cdw">' + x + '</span>'; }).join('');
+  for (var i = 0; i < off; i++) h += '<span class="cd e"></span>';
+  days.forEach(function (iso) {
+    var j = TC.by[iso], has = j && j.cb > 0, st = !has ? '' : (j.bq ? 'v' : 'o');
+    h += '<div class="cd ' + st + (TC.jour === iso ? ' sel' : '') + '"' + (has ? ' onclick="tcJour(\'' + iso + '\')"' : '') + '><b>' + Number(iso.slice(8, 10)) + '</b>' + (has ? '<small>' + Math.round(j.cb).toLocaleString('fr-FR') + '</small>' : '') + '</div>';
+  });
+  return h + '</div><div class="leg"><span><i class="cd v"></i>Apparue</span><span><i class="cd o"></i>En attente</span><span><i class="cd"></i>Pas de clôture</span></div>';
+}
+function tcJour(iso) { var y = window.scrollY; TC.jour = iso; tcView(); window.scrollTo(0, y); }
+function tcDayHtml(iso) {
+  var j = TC.by[iso]; if (!j || !(j.cb > 0)) return '';
+  var ok = !!j.bq;
+  return '<div class="dj ' + (ok ? 'v' : 'o') + '"><div class="dj1"><div style="flex:1"><b>' + esc(tcLib(iso)) + '</b><small>Carte : ' + eur(j.cb) + '</small></div><b class="dj2">' + eur(j.cb) + '</b></div><span class="dst ' + (ok ? 'ok' : 'wa') + '">' + (ok ? 'Télécollecte apparue en banque' : 'Pas encore apparue en banque') + '</span><div><button class="nvb" style="width:auto;padding:8px 14px;font-size:15px;margin:8px 0 0;' + (ok ? '' : 'background:#C6EFCE;color:#14532d;border-color:#2e7d32') + '" onclick="tcTog(\'' + iso + '\')">' + (ok ? 'Remettre « pas encore apparue »' : '✓ Elle est apparue') + '</button></div></div>';
+}
+function tcMode(m) { TC.mode = m; TC.ref = m === 'sem' ? tcMon(TC.d.auj) : TC.d.auj.slice(0, 7) + '-01'; TC.jour = ''; TC.msg = ''; tcView(); }
 function tcSem(w) { TC.mode = 'sem'; TC.ref = w; tcView(); window.scrollTo(0, 0); }
 function tcNav(s) {
   if (TC.mode === 'sem') TC.ref = tcAdd(TC.ref, 7 * s);
@@ -1961,7 +1980,7 @@ function dpCal() {
   var m = DP.mois, y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)), nbj = new Date(y, mo, 0).getDate(), off = (new Date(y, mo - 1, 1).getDay() + 6) % 7, by = {}, mj = [];
   dpJours().forEach(function (j) { by[j.iso] = j; if (j.iso.slice(0, 7) === m) mj.push(j); });
   if (!DP.jour || DP.jour.slice(0, 7) !== m) DP.jour = mj.length ? mj[mj.length - 1].iso : '';
-  var h = '<div class="calh"><button class="nvb calb" onclick="dpNav(-1)" aria-label="Mois précédent">‹</button><b>' + esc(dpMoisLib(m)) + '</b><button class="nvb calb" onclick="dpNav(1)" aria-label="Mois suivant">›</button></div><div class="cal">' + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(function (x) { return '<span class="cdw">' + x + '</span>'; }).join('');
+  var h = '<div class="calh"><button class="nvb calb" style="width:52px;flex:none;margin:0" onclick="dpNav(-1)" aria-label="Mois précédent">‹</button><b style="font-size:16px;text-transform:none;text-align:center;flex:1">' + esc(dpMoisLib(m)) + '</b><button class="nvb calb" style="width:52px;flex:none;margin:0" onclick="dpNav(1)" aria-label="Mois suivant">›</button></div><div class="cal">' + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(function (x) { return '<span class="cdw">' + x + '</span>'; }).join('');
   for (var i = 0; i < off; i++) h += '<span class="cd e"></span>';
   for (var d = 1; d <= nbj; d++) {
     var iso = m + '-' + (d < 10 ? '0' : '') + d, j = by[iso];
@@ -2872,7 +2891,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.29';
+var APP_VERSION = '4.30';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -2897,6 +2916,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '7 décembre 2026';
 var APP_NOTES = [
+  {v: '4.30', d: '7 décembre 2026', t: ['Dépôts et Télécollecte : même présentation. Bandeau de titre, barre de navigation, tuiles de totaux et calendrier du mois cliquable identiques sur les deux onglets. La Télécollecte affiche maintenant le détail du jour touché et le cumul « apparues depuis le début du mois ».']},
   {v: '4.29', d: '7 décembre 2026', t: ['Dépôts : saisir le détail des billets n’est plus obligatoire. On peut préparer la poche même sans détail : le montant est ajouté sans détail de coupures (indiqué « sans détail de billets »). Le total « À déposer » reprend aussi le montant des jours cochés au lieu de tomber à 0 €.']},
   {v: '4.28', d: '7 décembre 2026', t: ['Contrôles de l’équipe : l’écran s’ouvre maintenant sur « Tous les employés » pour tout le monde (caisse, clôtures, stock…). Un bouton permet de ne garder que ses propres contrôles.']},
   {v: '4.27', d: '7 décembre 2026', t: ['Tout le monde voit maintenant tous les contrôles et tous les rapports de l’équipe (plus seulement les siens). L’écran « Mes contrôles » devient « Contrôles de l’équipe ».']},
