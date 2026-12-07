@@ -2625,12 +2625,12 @@ function hiItems() { return HI.r.items.filter(function (x) { return HI.tous || x
 function histStart() {
   ldRun('Chargement de vos contrôles…', ['Demande envoyée', 'Lecture des rapports']);
   HI = null;
-  google.script.run.withSuccessHandler(function (r) { ldDone(function () { HI = {r: r, mois: dpMoisNow(), jour: '', tous: !!r.gerant, ho: false, corr: {}, couv: []}; google.script.run.withSuccessHandler(function (q) { if (HI) { HI.couv = (q && q.all) || []; if ($('hi_cal')) { hiCal(); } } }).withFailureHandler(function () {}).couvLire({employe: B.user.nom, pin: B.user.pin}); r.items.forEach(function (x) { if (x.t === 'Correction') (HI.corr[x.ref] = HI.corr[x.ref] || []).push(x); }); histView(); }); })
+  google.script.run.withSuccessHandler(function (r) { ldDone(function () { HI = {r: r, mois: dpMoisNow(), jour: '', tous: true, ho: false, corr: {}, couv: []}; google.script.run.withSuccessHandler(function (q) { if (HI) { HI.couv = (q && q.all) || []; if ($('hi_cal')) { hiCal(); } } }).withFailureHandler(function () {}).couvLire({employe: B.user.nom, pin: B.user.pin}); r.items.forEach(function (x) { if (x.t === 'Correction') (HI.corr[x.ref] = HI.corr[x.ref] || []).push(x); }); histView(); }); })
     .withFailureHandler(function (e) { $('view').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; }).getHistoriqueControles({employe: B.user.nom, pin: B.user.pin, extraNom: ''});
 }
 function histView() {
   var h = '<div class="bn" style="background:#8A6440"><span>Mes contrôles</span></div>';
-  if (HI.r.gerant) h += '<div style="display:flex;gap:8px;margin:8px 0"><button class="nvb" style="width:auto;padding:6px 12px;font-size:14px;' + (HI.tous ? '' : 'opacity:.55') + '" onclick="hiTous(true)">Tous les employés</button><button class="nvb" style="width:auto;padding:6px 12px;font-size:14px;' + (HI.tous ? 'opacity:.55' : '') + '" onclick="hiTous(false)">Les miens</button></div>';
+  h += '<div style="display:flex;gap:8px;margin:8px 0"><button class="nvb" style="width:auto;padding:6px 12px;font-size:14px;' + (HI.tous ? '' : 'opacity:.55') + '" onclick="hiTous(true)">Tous les employés</button><button class="nvb" style="width:auto;padding:6px 12px;font-size:14px;' + (HI.tous ? 'opacity:.55' : '') + '" onclick="hiTous(false)">Les miens</button></div>';
   if (HI.r.gerant) h += '<button class="nvb" style="margin:4px 0 10px" onclick="plView()">📅 Planning des contrôles (calendrier)</button>';
   h += '<div id="hi_last"></div><div id="hi_cal"></div><div id="hi_day"></div><details><summary>Voir tous les contrôles du mois</summary><div id="hi_list"></div></details>' +
     '<details style="margin-top:14px"><summary>Un contrôle a été fait sans l’application ? Le déclarer</summary>' +
@@ -2865,7 +2865,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.27';
+var APP_VERSION = '4.28';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -2890,6 +2890,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '7 décembre 2026';
 var APP_NOTES = [
+  {v: '4.28', d: '7 décembre 2026', t: ['Contrôles de l’équipe : l’écran s’ouvre maintenant sur « Tous les employés » pour tout le monde (caisse, clôtures, stock…). Un bouton permet de ne garder que ses propres contrôles.']},
   {v: '4.27', d: '7 décembre 2026', t: ['Tout le monde voit maintenant tous les contrôles et tous les rapports de l’équipe (plus seulement les siens). L’écran « Mes contrôles » devient « Contrôles de l’équipe ».']},
   {v: '4.26', d: '7 décembre 2026', t: ['Mise à jour automatique pour toute l’équipe : l’appli vérifie maintenant s’il existe une nouvelle version au retour dans l’appli et toutes les 5 minutes (et pas seulement à l’ouverture). Si une saisie est en cours, un bandeau propose « Mettre à jour » sans rien perdre.']},
   {v: '4.25', d: '7 décembre 2026', t: ['Contrôles de stock (tabac, fin de mois, boissons, FDJ) : le stock théorique Strator peut maintenant être négatif. Bouton ± à côté du champ (le clavier du téléphone n’a pas de signe moins) ou saisie directe de « -9 ». Le comptage réel reste à 0 ou plus.']},
