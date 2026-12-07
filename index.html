@@ -1458,6 +1458,13 @@ function pxMaj() {
 var DP = null, COUP = [500, 200, 100, 50, 20, 10, 5];
 var MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'], JOURS_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 function dpEchange(c) { var cc = Math.round(c * 100) / 100, e = Math.floor(cc / 5 + 1e-9) * 5, b = {20: 0, 10: 0, 5: 0}, r = e; [20, 10, 5].forEach(function (d) { b[d] = Math.floor(r / d); r -= b[d] * d; }); return {e: e, reste: Math.round((cc - e) * 100) / 100, b: b}; }
+function dpPlanU(plan, u, max) {
+  plan = plan.map(function (x) { return {t: x.t, n: x.n, c: x.c, u: x.u || 0}; });
+  var reste = u;
+  plan.forEach(function (x) { var a = Math.min(reste, max - x.t); if (a > 0) { x.t += a; x.u += a; reste -= a; } });
+  while (reste > 0.004) { var a = Math.min(reste, max); plan.push({t: a, n: 0, c: {}, u: a}); reste -= a; }
+  return plan;
+}
 function dpPlan(counts, max) {
   var bills = []; COUP.forEach(function (d) { for (var i = 0; i < (counts[d] || 0); i++) bills.push(d); });
   var T = bills.reduce(function (a, b) { return a + b; }, 0); if (!T) return [];
@@ -1490,19 +1497,19 @@ function dpJours() {
 }
 function dpEtat(j) { return j.an.length ? 'r' : (j.pend.length ? 'o' : (j.pr.length ? 'b' : 'v')); }
 function dpCalc() {
-  var cnt = {}, coins = 0, old = 0, n = 0, inc = [];
+  var cnt = {}, coins = 0, old = 0, n = 0, inc = [], sans = 0;
   DP.d.lignes.forEach(function (l) {
     if (l.st !== 'À déposer' || !DP.sel[l.iso]) return;
-    n++; coins += l.pz; old = Math.max(old, l.jours); if (!dpComplet(l)) inc.push(l);
+    n++; coins += l.pz; old = Math.max(old, l.jours); if (!dpComplet(l)) { inc.push(l); sans += l.total; }
     COUP.forEach(function (d) { cnt[d] = (cnt[d] || 0) + (l.b[d] || 0); });
   });
   var ech = dpEchange(coins); [20, 10, 5].forEach(function (d) { cnt[d] = (cnt[d] || 0) + ech.b[d]; });
   var nb = 0, tot = 0; COUP.forEach(function (d) { nb += cnt[d] || 0; tot += (cnt[d] || 0) * d; });
-  return {n: n, cnt: cnt, coins: Math.round(coins * 100) / 100, ech: ech, nb: nb, tot: tot, old: old, inc: inc, plan: inc.length ? [] : dpPlan(cnt, DP.d.max)};
+  return {n: n, cnt: cnt, coins: Math.round(coins * 100) / 100, ech: ech, nb: nb, tot: tot, sans: Math.round(sans * 100) / 100, old: old, inc: inc, plan: dpPlanU(dpPlan(cnt, DP.d.max), Math.round(sans * 100) / 100, DP.d.max)};
 }
 function dpPk(x, i, max) {
   var det = COUP.filter(function (d) { return x.c[d]; }).map(function (d) { return x.c[d] + ' × ' + d + ' €'; }).join(' · ');
-  return '<div class="pk"><div class="ph2"><b style="font-weight:500">Pochette ' + (i + 1) + '</b><b style="font-weight:500">' + eur(x.t) + '</b></div><div class="fbar"><i style="width:' + Math.round(x.t / max * 100) + '%"></i></div><small>' + x.n + ' billets · ' + det + '</small><small>Marge avant la limite : ' + eur(max - x.t) + '</small></div>';
+  return '<div class="pk"><div class="ph2"><b style="font-weight:500">Pochette ' + (i + 1) + '</b><b style="font-weight:500">' + eur(x.t) + '</b></div><div class="fbar"><i style="width:' + Math.round(x.t / max * 100) + '%"></i></div><small>' + (x.n ? x.n + ' billets · ' + det : 'Montant sans détail de billets') + (x.u ? (x.n ? ' · + ' : ' · ') + eur(x.u) + ' sans détail de billets' : '') + '</small><small>Marge avant la limite : ' + eur(max - x.t) + '</small></div>';
 }
 function dpBloc(j, sel) {
   var det = COUP.filter(function (d) { return j.b[d]; }).map(function (d) { return j.b[d] + ' × ' + d + ' €'; }).join(' · ');
@@ -1970,14 +1977,14 @@ function dpCal() {
 function dpToggle(iso, on) { DP.sel[iso] = on; DP.conf = false; dpRefresh(); }
 function dpRefresh() {
   var d = DP.d, c = dpCalc(), jr = function (x) { return x + (x > 1 ? ' jours' : ' jour'); };
-  $('dp_k').innerHTML = '<div class="mg"><div class="mk"><small>À déposer (billets)</small><b>' + eur(c.tot) + '</b></div><div class="mk"><small>Nombre de billets</small><b>' + c.nb + '</b></div><div class="mk"><small>Pièces gardées</small><b>' + eur(c.coins) + '</b></div><div class="mk"><small>Attend depuis</small><b>' + (c.n ? jr(c.old) : '–') + '</b></div></div>';
+  $('dp_k').innerHTML = '<div class="mg"><div class="mk"><small>À déposer (billets)</small><b>' + eur(c.tot + c.sans) + '</b>' + (c.sans > 0 ? '<small style="display:block">dont ' + eur(c.sans) + ' sans détail de billets</small>' : '') + '</div><div class="mk"><small>Nombre de billets</small><b>' + c.nb + '</b></div><div class="mk"><small>Pièces gardées</small><b>' + eur(c.coins) + '</b></div><div class="mk"><small>Attend depuis</small><b>' + (c.n ? jr(c.old) : '–') + '</b></div></div>';
   $('dp_al').innerHTML = c.old >= d.alerte && c.n ? '<div class="msg" style="background:#FFC7CE;color:#7f1020">Une clôture attend depuis ' + jr(c.old) + ' : pensez à déposer.</div>' : '';
   if (!$('dp_pl')) return;
   var e = c.ech, det = [20, 10, 5].filter(function (x) { return e.b[x]; }).map(function (x) { return e.b[x] + ' × ' + x + ' €'; }).join(' · ');
   var ech = e.e > 0 ? '<p class="lg">Les pièces (' + eur(c.coins) + ') restent en caisse : prenez <b>' + eur(e.e) + '</b> de billets dans la caisse en échange (' + det + ').' + (e.reste > 0 ? ' Il reste ' + eur(e.reste) + ' de pièces.' : '') + '</p>' : (c.coins > 0 ? '<p class="lg">Pièces : ' + eur(c.coins) + '. C’est trop peu pour un échange, elles restent en caisse.</p>' : '');
-  $('dp_pl').innerHTML = !c.n ? '<p class="lg">Cochez au moins un jour.</p>' : (c.inc.length ? '<div class="msg">Détail des billets non saisi : ' + c.inc.map(function (l) { return esc(l.d + ' ' + l.c); }).join(', ') + '. Saisissez-le avec le bouton sous le jour, ou décochez ce jour.</div>' : '<div class="sec">Poches prêtes · ' + eur(d.max) + ' maximum chacune</div>' + ech + (c.plan.length ? c.plan.map(function (x, i) { return dpPk(x, i, d.max); }).join('') : '<p class="lg">Aucun billet à déposer sur ces jours.</p>'));
+  $('dp_pl').innerHTML = !c.n ? '<p class="lg">Cochez au moins un jour.</p>' : ((c.inc.length ? '<div class="msg" style="background:#eef3fb;color:#1b3a73">Détail des billets non saisi : ' + c.inc.map(function (l) { return esc(l.d + ' ' + l.c); }).join(', ') + '. Ce n’est pas bloquant : le montant est ajouté à la poche sans détail de coupures. Vous pouvez le saisir avec le bouton sous le jour si vous le souhaitez.</div>' : '') + '<div class="sec">Poches prêtes · ' + eur(d.max) + ' maximum chacune</div>' + ech + (c.plan.length ? c.plan.map(function (x, i) { return dpPk(x, i, d.max); }).join('') : '<p class="lg">Aucun billet à déposer sur ces jours.</p>'));
   var b = $('dp_go'); b.disabled = !c.n || !c.plan.length;
-  b.textContent = !c.n || !c.plan.length ? 'Poche prête' : (DP.conf ? 'Confirmer : l’argent est dans la poche, fermée ?' : 'Poche prête : l’argent est dedans, fermée · ' + eur(c.tot));
+  b.textContent = !c.n || !c.plan.length ? 'Poche prête' : (DP.conf ? 'Confirmer : l’argent est dans la poche, fermée ?' : 'Poche prête : l’argent est dedans, fermée · ' + eur(c.tot + c.sans));
 }
 function dpEdVals() {
   var q = {}, s = 0; COUP.forEach(function (d) { var v = Math.round(Number($('de' + d).value) || 0); q[d] = v > 0 ? v : 0; s += q[d] * d; });
@@ -2865,7 +2872,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.28';
+var APP_VERSION = '4.29';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -2890,6 +2897,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '7 décembre 2026';
 var APP_NOTES = [
+  {v: '4.29', d: '7 décembre 2026', t: ['Dépôts : saisir le détail des billets n’est plus obligatoire. On peut préparer la poche même sans détail : le montant est ajouté sans détail de coupures (indiqué « sans détail de billets »). Le total « À déposer » reprend aussi le montant des jours cochés au lieu de tomber à 0 €.']},
   {v: '4.28', d: '7 décembre 2026', t: ['Contrôles de l’équipe : l’écran s’ouvre maintenant sur « Tous les employés » pour tout le monde (caisse, clôtures, stock…). Un bouton permet de ne garder que ses propres contrôles.']},
   {v: '4.27', d: '7 décembre 2026', t: ['Tout le monde voit maintenant tous les contrôles et tous les rapports de l’équipe (plus seulement les siens). L’écran « Mes contrôles » devient « Contrôles de l’équipe ».']},
   {v: '4.26', d: '7 décembre 2026', t: ['Mise à jour automatique pour toute l’équipe : l’appli vérifie maintenant s’il existe une nouvelle version au retour dans l’appli et toutes les 5 minutes (et pas seulement à l’ouverture). Si une saisie est en cours, un bandeau propose « Mettre à jour » sans rien perdre.']},
