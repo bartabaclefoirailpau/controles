@@ -187,7 +187,7 @@ var INFO = {
   prix: ['Prix & offres', 'Réservé aux gérants. Choisissez un article, saisissez le prix proposé par un fournisseur et votre volume : l’outil compare à votre prix actuel et dit si l’offre vaut le coup.'],
   depots: ['Dépôts & télécollecte', 'Réservé aux gérants. Onglet Télécollecte : suivi de la carte bancaire (clôtures et montants crédités par la banque), par semaine et par mois. Onglet Dépôts : chaque clôture alimente cet écran : cochez ce qui part à la banque, l’application prépare les pochettes (8 000 € maximum chacune) et note le dépôt. Les pièces restent en caisse : elles sont échangées contre des billets de la caisse.'],
   rep: ['Reporting', 'Réservé aux gérants. Impacts des contrôles, caisse, contrôles en retard et conseils, sur la semaine en cours, la semaine dernière ou le mois. Un récap est aussi envoyé par e-mail chaque lundi à midi.'],
-  hist: ['Mes contrôles', 'Les contrôles faits et validés, par date et par type, avec leur rapport PDF. Un contrôle fait sans l’application peut être déclaré ici.'],
+  hist: ['Contrôles de l’équipe', 'Tous les contrôles faits et validés par l’équipe, par date et par type, avec leur rapport. Un contrôle fait sans l’application peut être déclaré ici.'],
   ctrl: ['Contrôle de stock', 'Choisissez les familles à contrôler (boissons, vape, CBD, articles fumeurs, FDJ, confiserie) : vous pouvez en enchaîner plusieurs. Déclarez seulement les produits dont le stock réel ne correspond pas au stock théorique de Strator. À la fin, envoyez le rapport : les gérants le valident, puis Strator est mis à jour.'],
   tabac: ['Contrôle tabac · écarts de stock', 'À faire une fois par semaine, le mercredi. Déclarez seulement les références dont le stock réel ne correspond pas au stock théorique de Strator (maximum 20).']
 };
@@ -219,7 +219,7 @@ function home() {
     '<button class="tile" onclick="go(\'demandes\')"><b>Demandes clients</b><span>Un client cherche un produit ? Notez-le avec sa fréquence de consommation : les gérants décident de le prendre ou non.</span></button>' +
     '<button class="tile" onclick="go(\'cmds\')"><b>Commandes clients</b><span>Commandes préparées pour un établissement ou un client (CBD, charbon de chicha…), avec suivi de la préparation.</span></button>' +
     '<button class="tile" onclick="go(\'metro\')"><b>Achats Metro</b><span>Liste de courses partagée (viennoiseries, oranges, gobelets…) et achats pro du mois.</span></button>' +
-    '<button class="tile" onclick="go(\'hist\')"><b>Mes contrôles</b><span>Retrouver les contrôles faits et validés, par date et par type, avec leur rapport.</span></button>';
+    '<button class="tile" onclick="go(\'hist\')"><b>Contrôles de l’équipe</b><span>Retrouver tous les contrôles faits et validés par l’équipe, par date et par type, avec leur rapport.</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'rep\')"><b>Reporting</b><span>Tous les chiffres et contrôles de la semaine ou du mois, retards, conseils : sans ouvrir le PC.</span></button>';
   if (gr) t += '<button class="tile" onclick="window.open(\'https://sites.google.com/view/simulateurfoirail\', \'_blank\', \'noopener\')"><b>Simulateur prix & marges</b><span>Simuler une hausse de prix ou une baisse d’achat, et voir quoi renégocier. Réservé à Nasim et Wuissem (connexion Google).</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'prix\')"><b>Prix & offres</b><span>Mettre à jour un prix d’achat ou comparer l’offre d’un fournisseur à votre prix actuel.</span></button>';
@@ -2865,7 +2865,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.26';
+var APP_VERSION = '4.27';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -2890,6 +2890,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '7 décembre 2026';
 var APP_NOTES = [
+  {v: '4.27', d: '7 décembre 2026', t: ['Tout le monde voit maintenant tous les contrôles et tous les rapports de l’équipe (plus seulement les siens). L’écran « Mes contrôles » devient « Contrôles de l’équipe ».']},
   {v: '4.26', d: '7 décembre 2026', t: ['Mise à jour automatique pour toute l’équipe : l’appli vérifie maintenant s’il existe une nouvelle version au retour dans l’appli et toutes les 5 minutes (et pas seulement à l’ouverture). Si une saisie est en cours, un bandeau propose « Mettre à jour » sans rien perdre.']},
   {v: '4.25', d: '7 décembre 2026', t: ['Contrôles de stock (tabac, fin de mois, boissons, FDJ) : le stock théorique Strator peut maintenant être négatif. Bouton ± à côté du champ (le clavier du téléphone n’a pas de signe moins) ou saisie directe de « -9 ». Le comptage réel reste à 0 ou plus.']},
   {v: '4.24', d: '7 décembre 2026', t: ['Suivi Strator (gérants) : un point s’ouvre au clic avec son détail, et « Corrigé » demande qui a fait la correction dans Strator (nom et date conservés).']},
