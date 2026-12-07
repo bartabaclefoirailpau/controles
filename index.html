@@ -1548,6 +1548,7 @@ function tcIso(dt) { return dt.toISOString().slice(0, 10); }
 function tcDt(iso) { return new Date(iso + 'T12:00:00Z'); }
 function tcAdd(iso, n) { var d = tcDt(iso); d.setUTCDate(d.getUTCDate() + n); return tcIso(d); }
 function tcMon(iso) { var d = tcDt(iso), w = (d.getUTCDay() + 6) % 7; return tcAdd(iso, -w); }
+function tcRetard(a, b) { return Math.round((tcDt(b) - tcDt(a)) / 86400000); }
 function tcLib(iso) { var d = tcDt(iso); return ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'][d.getUTCDay()] + ' ' + iso.slice(8) + '/' + iso.slice(5, 7); }
 function tcMoisLib(m) { return ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][Number(m.slice(5, 7)) - 1] + ' ' + m.slice(0, 4); }
 function tcCharge() {
@@ -1568,7 +1569,9 @@ function tcRange(a, b) { var o = [], i = a; while (i <= b) { o.push(i); i = tcAd
 function tcView() {
   var auj = TC.d.auj, h = dpTabs() + '<div class="bn" style="background:#8A6440">' + IC.coins + '<span>Télécollecte</span></div>';
   var vieux = Object.keys(TC.by).sort().filter(function (i) { var j = TC.by[i]; return j.cb > 0 && !j.bq && i < tcAdd(auj, -3); });
-  h += vieux.length ? '<div class="dj r"><b>⚠ ' + vieux.length + (vieux.length > 1 ? ' télécollectes ne sont pas apparues' : ' télécollecte n’est pas apparue') + ' depuis plus de 3 jours</b><div class="dj5">' + vieux.slice(-6).map(function (i) { return esc(tcLib(i)) + ' · ' + eur(TC.by[i].cb); }).join('<br>') + (vieux.length > 6 ? '<br>et ' + (vieux.length - 6) + ' de plus avant' : '') + '</div></div>' : '<div class="dj v"><b>Aucune télécollecte en retard</b><small>Plus de 3 jours sans apparaître en banque : rien à signaler.</small></div>';
+  var vT = 0; vieux.forEach(function (i) { vT += TC.by[i].cb; });
+  var vR = vieux.length ? tcRetard(vieux[0], auj) : 0;
+  h += vieux.length ? '<div class="dj r"><b>⚠ ' + vieux.length + (vieux.length > 1 ? ' télécollectes en retard' : ' télécollecte en retard') + ' · ' + eur(vT) + ' à voir apparaître</b><div class="dj5">La plus ancienne : ' + esc(tcLib(vieux[0])) + ' · ' + vR + (vR > 1 ? ' jours' : ' jour') + ' de retard<br>' + vieux.slice(-6).map(function (i) { var r = tcRetard(i, auj); return '<div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span style="flex:1">' + esc(tcLib(i)) + ' · ' + eur(TC.by[i].cb) + ' · ' + r + (r > 1 ? ' jours' : ' jour') + ' de retard</span><button class="nvb" style="width:auto;padding:8px 12px;font-size:15px;margin:0;background:#C6EFCE;color:#14532d;border-color:#2e7d32" onclick="tcTog(\'' + i + '\')">✓ Apparue</button></div>'; }).join('') + (vieux.length > 6 ? '<div style="margin-top:6px">et ' + (vieux.length - 6) + ' de plus anciennes</div>' : '') + '</div></div>' : '<div class="dj v"><b>Aucune télécollecte en retard</b><small>Plus de 3 jours sans apparaître en banque : rien à signaler.</small></div>';
   h += '<div style="display:flex;gap:8px;margin:0 0 8px"><button class="nvb" style="flex:1;margin:0;' + (TC.mode === 'sem' ? 'background:#8A6440;color:#fff;' : '') + '" onclick="tcMode(\'sem\')">Semaine</button><button class="nvb" style="flex:1;margin:0;' + (TC.mode === 'mois' ? 'background:#8A6440;color:#fff;' : '') + '" onclick="tcMode(\'mois\')">Mois</button></div>';
   var days, titre, rows = '';
   if (TC.mode === 'sem') {
@@ -1937,6 +1940,14 @@ function depotsResume() {
     var e = $('dp_sub'); if (!e) return;
     var parts = []; if (r.n) parts.push(eur(r.total) + ' à préparer (' + r.nj + (r.nj > 1 ? ' jours' : ' jour') + ')'); if (r.np) parts.push(r.np + (r.np > 1 ? ' poches prêtes' : ' poche prête') + ' à déposer en banque'); if (r.anom) parts.push(r.anom + ' anomalie(s)');
     e.innerHTML = parts.length ? (r.ancien >= r.alerte || r.anom ? '<span style="color:#c62828">●</span> ' : '') + parts.join(' · ') + ' · le plus ancien : ' + r.ancien + (r.ancien > 1 ? ' jours' : ' jour') : 'Tout est déposé.';
+    google.script.run.withSuccessHandler(function (t) {
+      var e2 = $('dp_sub'); if (!e2) return;
+      var att = (t.jours || []).filter(function (j) { return j.cb > 0 && !j.bq && j.iso < t.auj; }).sort(function (a, b) { return a.iso < b.iso ? -1 : 1; });
+      if (!att.length) return;
+      var tot = 0; att.forEach(function (j) { tot += j.cb; });
+      var rt = tcRetard(att[0].iso, t.auj);
+      e2.innerHTML += '<br>' + (rt > 3 ? '<span style="color:#c62828">●</span> ' : '') + 'Télécollecte : ' + eur(tot) + ' pas encore apparue (' + att.length + (att.length > 1 ? ' jours' : ' jour') + ') · la plus ancienne : ' + rt + (rt > 1 ? ' jours' : ' jour') + ' de retard';
+    }).telecolLire({employe: B.user.nom, pin: B.user.pin, extraNom: ''});
   }).withFailureHandler(function () { var e = $('dp_sub'); if (e) e.textContent = 'Dépôts à la banque.'; }).getDepotsResume({employe: B.user.nom, pin: B.user.pin, extraNom: ''});
 }
 function dpInit(r, old) {
@@ -2891,7 +2902,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.30';
+var APP_VERSION = '4.31';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -2916,6 +2927,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '7 décembre 2026';
 var APP_NOTES = [
+  {v: '4.31', d: '7 décembre 2026', t: ['Télécollecte en retard : l’encadré rouge indique maintenant le montant total à voir apparaître et le nombre de jours de retard de chaque télécollecte (et de la plus ancienne). Chaque télécollecte en retard a son bouton « ✓ Apparue » directement dans l’encadré rouge. Sur l’accueil, la tuile « Dépôts & télécollecte » affiche aussi le détail de la télécollecte en attente (montant et jours de retard) au lieu de seulement « Tout est déposé ».']},
   {v: '4.30', d: '7 décembre 2026', t: ['Dépôts et Télécollecte : même présentation. Bandeau de titre, barre de navigation, tuiles de totaux et calendrier du mois cliquable identiques sur les deux onglets. La Télécollecte affiche maintenant le détail du jour touché et le cumul « apparues depuis le début du mois ».']},
   {v: '4.29', d: '7 décembre 2026', t: ['Dépôts : saisir le détail des billets n’est plus obligatoire. On peut préparer la poche même sans détail : le montant est ajouté sans détail de coupures (indiqué « sans détail de billets »). Le total « À déposer » reprend aussi le montant des jours cochés au lieu de tomber à 0 €.']},
   {v: '4.28', d: '7 décembre 2026', t: ['Contrôles de l’équipe : l’écran s’ouvre maintenant sur « Tous les employés » pour tout le monde (caisse, clôtures, stock…). Un bouton permet de ne garder que ses propres contrôles.']},
