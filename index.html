@@ -2719,8 +2719,8 @@ function hiVoir(ref) {
     '<button class="nvb" style="margin:8px 0" onclick="hiRetour()">‹ Retour à la liste</button>';
   window.scrollTo(0, 0);
   if (x.nd) {
-    google.script.run.withSuccessHandler(function (r) { if (!$('hi_pdf')) return; if (r && r.ok) { $('hi_pdf').className = ''; $('hi_pdf').innerHTML = rpRender(r, x); } else hiPdfLoad(x); })
-      .withFailureHandler(function () { hiPdfLoad(x); }).getRapportDonnees({employe: B.user.nom, pin: B.user.pin, ref: x.ref});
+    google.script.run.withSuccessHandler(function (r) { if (!$('hi_pdf')) return; if (r && r.ok) { $('hi_pdf').className = ''; $('hi_pdf').innerHTML = rpRender(r, x); } else { hiPdfLoad(x); } })
+      .withFailureHandler(function (e) { hiPdfLoad(x); var b = $('hi_pdf'); if (b) b.insertAdjacentHTML('beforebegin', '<div class="msg" style="background:#fff3cd">Rapport détaillé indisponible (' + esc((e && e.message) || 'erreur') + '), affichage du PDF.</div>'); }).getRapportDonnees({employe: B.user.nom, pin: B.user.pin, ref: x.ref});
     return;
   }
   hiPdfLoad(x);
@@ -2902,7 +2902,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.31';
+var APP_VERSION = '4.32';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -2927,6 +2927,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '7 décembre 2026';
 var APP_NOTES = [
+  {v: '4.32', d: '7 décembre 2026', t: ['Tous les contrôles s’affichent maintenant dans le nouveau format de l’application, y compris les anciennes clôtures et changements d’équipe (reconstruits à partir des feuilles) et les autres anciens rapports (fiche résumée). Le PDF d’origine reste disponible dans un bouton. Si le détail ne peut pas être chargé, un message explique pourquoi.']},
   {v: '4.31', d: '7 décembre 2026', t: ['Télécollecte en retard : l’encadré rouge indique maintenant le montant total à voir apparaître et le nombre de jours de retard de chaque télécollecte (et de la plus ancienne). Chaque télécollecte en retard a son bouton « ✓ Apparue » directement dans l’encadré rouge. Sur l’accueil, la tuile « Dépôts & télécollecte » affiche aussi le détail de la télécollecte en attente (montant et jours de retard) au lieu de seulement « Tout est déposé ».']},
   {v: '4.30', d: '7 décembre 2026', t: ['Dépôts et Télécollecte : même présentation. Bandeau de titre, barre de navigation, tuiles de totaux et calendrier du mois cliquable identiques sur les deux onglets. La Télécollecte affiche maintenant le détail du jour touché et le cumul « apparues depuis le début du mois ».']},
   {v: '4.29', d: '7 décembre 2026', t: ['Dépôts : saisir le détail des billets n’est plus obligatoire. On peut préparer la poche même sans détail : le montant est ajouté sans détail de coupures (indiqué « sans détail de billets »). Le total « À déposer » reprend aussi le montant des jours cochés au lieu de tomber à 0 €.']},
@@ -3003,5 +3004,5 @@ var APP_NOTES = [
   g('ver').innerHTML = 'Version ' + APP_VERSION + ' · ' + APP_DATE + ' <button onclick="nouveautes(false)">Nouveautés</button>';
   try { if (localStorage.getItem('foirail_version_vue') !== APP_VERSION) { localStorage.setItem('foirail_version_vue', APP_VERSION); setTimeout(function () { nouveautes(true); }, 600); } } catch (e) {}
 })();
-</script><script src="rp.js?v=4.19"></script>
+</script><script src="rp.js?v=4.32"></script>
 </body></html>
