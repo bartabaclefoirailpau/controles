@@ -2265,7 +2265,7 @@ function tpeHint(n) {
   var cnt = (g.resteN === undefined || g.resteN === 0) ? '' : ' et ' + Math.abs(g.resteN) + ' paiement' + (Math.abs(g.resteN) > 1 ? 's' : '');
   return g.reste > 0 ? 'il manque ' + eur(g.reste) + cnt + ' : c’est ce que doit montrer le ticket TPE manquant. Ajoutez-le (« + Ajouter des tickets TPE ») ou vérifiez que vous avez pris les bons tickets (bonne caisse, bonne journée)' : 'les tickets TPE lus dépassent le ticket ' + TX() + ' de ' + eur(-g.reste) + cnt + ' : un ticket est en trop ou d’une autre journée, vérifiez-les';
 }
-function uAv(n) { var c = cv('x' + n + 'cb'); if (c === null) return false; if (c > 2500 || CL.v.cl_mode === 'reprise' || CL.v['u' + n + 'on'] === '1') return true; var tA = cv('t' + n + 'a'), tB = cv('t' + n + 'b'); return tA !== null && tB !== null && Math.abs(c - (tA + tB)) > 0.005; }
+function uAv(n) { var c = cv('x' + n + 'cb'); if (c === null) return false; if (c >= 2686.62 || CL.v.cl_mode === 'reprise' || CL.v['u' + n + 'on'] === '1') return true; var tA = cv('t' + n + 'a'), tB = cv('t' + n + 'b'); return tA !== null && tB !== null && Math.abs(c - (tA + tB)) > 0.005; }
 function uz(n, f) { return uAv(n) && CL.v['u' + n + 'on'] === '1' ? cz('u' + n + f) : 0; }
 function uOn(n) { CL.v['u' + n + 'on'] = '1'; clRedraw(); }
 function uOff(n) { CL.v['u' + n + 'on'] = ''; ['a', 'an', 'b', 'bn', 'r', 'rc', 'rs'].forEach(function (f) { delete CL.v['u' + n + f]; }); delete CL.doc['u' + n]; delete CL.err['u' + n]; clRedraw(); }
@@ -2278,7 +2278,7 @@ function clS1() {
     h += docCard('t' + n, 'TPE de la caisse ' + n, 'Photographiez les <b>2 tickets du TPE</b> de la caisse ' + n + ' : « Application bancaire » et « CB sans contact » (ensemble ou l’un après l’autre).', rowsT(), manT(n), recapT(n));
     if (uAv(n) && CL.v['u' + n + 'on'] === '1') {
       h += docCard('u' + n, '2e série de tickets TPE · caisse ' + n, 'Photographiez les tickets de la <b>2e série</b> (après la télécollecte automatique), de la caisse ' + n + '. Un seul des deux types suffit si l’autre n’existe pas.', rowsT(), manT(n, 'u'), recapT(n, 'u')) + '<button class="nvb" style="margin-bottom:10px" onclick="uOff(\'' + n + '\')">Retirer la 2e série de la caisse ' + n + '</button>';
-    } else if (uAv(n)) h += '<button class="nvb" style="margin-bottom:10px" onclick="uOn(\'' + n + '\')">+ Ajouter des tickets TPE (facultatif : télécollecte coupée en plusieurs tickets)</button>';
+    } else if (uAv(n)) h += '<button class="nvb" style="margin-bottom:10px" onclick="uOn(\'' + n + '\')">+ Ajouter des tickets TPE (facultatif)</button>' + (cv('x' + n + 'cb') >= 2686.62 ? '<p class="lg" style="margin:-4px 0 10px">Dès 2 686,62 € de carte, la banque télécollecte automatiquement : les tickets du TPE peuvent être en plusieurs séries.</p>' : '');
     var gp = tpeGap(n);
     if (gp && Math.abs(gp.reste) > 0.005) h += '<div class="msg" style="background:#fff3cd;color:#664d03;margin-bottom:10px"><b>Rapprochement carte, caisse ' + n + '</b><br>Ticket ' + TX() + ' : ' + eur(gp.c) + ' · tickets TPE lus : ' + eur(gp.sum) + '<br>' + (gp.reste > 0 ? '<b>Il manque ' + eur(gp.reste) + ((gp.resteN === undefined || gp.resteN === 0) ? '' : ' et ' + Math.abs(gp.resteN) + ' paiement' + (Math.abs(gp.resteN) > 1 ? 's' : '')) + '</b> : c’est ce que doit montrer le ticket manquant.' : '<b>Les tickets lus dépassent de ' + eur(-gp.reste) + '</b> : un ticket est en trop ou d’une autre journée.') + ' Si vous vous êtes trompé de ticket, reprenez-le : les valeurs ci-dessus permettent de reconnaître le bon.</div>';
   });
@@ -2845,7 +2845,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.22';
+var APP_VERSION = '4.23';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2861,6 +2861,7 @@ var APP_VERSION = '4.22';
 })();
 var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
+  {v: '4.23', d: '7 décembre 2026', t: ['Clôture, carte bancaire : l’ajout de tickets TPE est proposé dès 2 686,62 € de carte (seuil de la télécollecte automatique de la banque), avec un rappel. Toujours facultatif.']},
   {v: '4.22', d: '7 décembre 2026', t: ['Clôture, carte bancaire : l’ajout de tickets TPE est proposé dès 2 500 € de carte (cas réel constaté à 2 686,62 €), et toujours lors d’une reprise de journée. Toujours facultatif.']},
   {v: '4.21', d: '7 décembre 2026', t: ['Clôture, carte bancaire : si les tickets TPE lus ne totalisent pas la carte du ticket X ou Z, l’appli propose d’ajouter d’autres tickets TPE (quel que soit le montant) et indique le montant et le nombre de paiements qui manquent, pour reconnaître le bon ticket.']},
   {v: '4.20', d: '7 décembre 2026', t: ['Clôture : l’encadré rouge « Étape bloquée » n’apparaît plus que lorsqu’il y a une vraie anomalie (valeurs lues qui ne concordent pas, comptage en trop). Tant qu’il reste simplement des photos à prendre, un simple rappel discret indique ce qu’il reste à compléter.']},
