@@ -2265,7 +2265,7 @@ function tpeHint(n) {
   var cnt = (g.resteN === undefined || g.resteN === 0) ? '' : ' et ' + Math.abs(g.resteN) + ' paiement' + (Math.abs(g.resteN) > 1 ? 's' : '');
   return g.reste > 0 ? 'il manque ' + eur(g.reste) + cnt + ' : c’est ce que doit montrer le ticket TPE manquant. Ajoutez-le (« + Ajouter des tickets TPE ») ou vérifiez que vous avez pris les bons tickets (bonne caisse, bonne journée)' : 'les tickets TPE lus dépassent le ticket ' + TX() + ' de ' + eur(-g.reste) + cnt + ' : un ticket est en trop ou d’une autre journée, vérifiez-les';
 }
-function uAv(n) { var c = cv('x' + n + 'cb'); if (c === null) return false; if (c > 4000 || CL.v['u' + n + 'on'] === '1') return true; var tA = cv('t' + n + 'a'), tB = cv('t' + n + 'b'); return tA !== null && tB !== null && Math.abs(c - (tA + tB)) > 0.005; }
+function uAv(n) { var c = cv('x' + n + 'cb'); if (c === null) return false; if (c > 2500 || CL.v.cl_mode === 'reprise' || CL.v['u' + n + 'on'] === '1') return true; var tA = cv('t' + n + 'a'), tB = cv('t' + n + 'b'); return tA !== null && tB !== null && Math.abs(c - (tA + tB)) > 0.005; }
 function uz(n, f) { return uAv(n) && CL.v['u' + n + 'on'] === '1' ? cz('u' + n + f) : 0; }
 function uOn(n) { CL.v['u' + n + 'on'] = '1'; clRedraw(); }
 function uOff(n) { CL.v['u' + n + 'on'] = ''; ['a', 'an', 'b', 'bn', 'r', 'rc', 'rs'].forEach(function (f) { delete CL.v['u' + n + f]; }); delete CL.doc['u' + n]; delete CL.err['u' + n]; clRedraw(); }
@@ -2495,7 +2495,7 @@ function blkWhy(s, cs, neutre) {
   cs.filter(function (c) { return c.step === s && !c.soft && c.ok !== true; }).forEach(function (c) {
     var bt = c.go ? ' <button type="button" class="nvb" style="margin:4px 0 0;padding:6px 10px" onclick="clGo(\'' + c.go + '\')">Aller corriger : ' + esc(c.goTxt) + ' ›</button>' : '';
     if (c.ok === null) L.push('<li style="margin-bottom:8px"><b>' + esc(c.label) + '</b> : il manque ' + (c.miss ? esc(c.miss) : 'une valeur (photo non lue ou saisie vide)') + '.' + bt + '</li>');
-    else L.push('<li><b>' + esc(c.label) + '</b> : ' + (c.unit === 't' ? '' : 'écart de ' + (c.unit === 'n' ? String(Math.abs(c.a - c.b)) : eur(Math.abs(c.a - c.b))) + ' (' + (c.unit === 'n' ? c.a + ' contre ' + c.b : eur(c.a) + ' contre ' + eur(c.b)) + '). ') + esc(c.hint) + '.' + bt + '</li>');
+    else L.push('<li><b>' + esc(c.label) + '</b> : ' + (c.unit === 't' ? '' : 'écart de ' + (c.unit === 'n' ? String(Math.abs(c.a - c.b)) : eur(Math.abs(c.a - c.b))) + ' (' + (c.unit === 'n' ? c.a + ' contre ' + c.b : eur(c.a) + ' contre ' + eur(c.b)) + '). ') + esc(c.hint.charAt(0).toUpperCase() + c.hint.slice(1)) + '.' + bt + '</li>');
   });
   if (s === 5) CL.c.forEach(function (n) { if (clRes(n).compte === null) L.push('<li style="margin-bottom:8px"><b>Caisse ' + n + '</b> : le total compté n’est pas saisi. <button type="button" class="nvb" style="margin:4px 0 0;padding:6px 10px" onclick="clGo(\'kr' + n + '\')">Aller compléter le comptage ›</button></li>'); });
   if (neutre) return L.length ? '<b>Pour continuer, il reste à compléter :</b><ul style="margin:4px 0 4px 18px;padding:0">' + L.join('') + '</ul>' : 'Pour continuer, complétez les valeurs de cette étape.';
@@ -2845,7 +2845,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.21';
+var APP_VERSION = '4.22';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge une seule fois.
 (function () {
   try {
@@ -2861,6 +2861,7 @@ var APP_VERSION = '4.21';
 })();
 var APP_DATE = '4 décembre 2026';
 var APP_NOTES = [
+  {v: '4.22', d: '7 décembre 2026', t: ['Clôture, carte bancaire : l’ajout de tickets TPE est proposé dès 2 500 € de carte (cas réel constaté à 2 686,62 €), et toujours lors d’une reprise de journée. Toujours facultatif.']},
   {v: '4.21', d: '7 décembre 2026', t: ['Clôture, carte bancaire : si les tickets TPE lus ne totalisent pas la carte du ticket X ou Z, l’appli propose d’ajouter d’autres tickets TPE (quel que soit le montant) et indique le montant et le nombre de paiements qui manquent, pour reconnaître le bon ticket.']},
   {v: '4.20', d: '7 décembre 2026', t: ['Clôture : l’encadré rouge « Étape bloquée » n’apparaît plus que lorsqu’il y a une vraie anomalie (valeurs lues qui ne concordent pas, comptage en trop). Tant qu’il reste simplement des photos à prendre, un simple rappel discret indique ce qu’il reste à compléter.']},
   {v: '4.19', d: '6 décembre 2026', t: ['Invendus (presse et viennoiseries) : un jour déjà déclaré s’ouvre en lecture seule. Pour le changer, il faut appuyer sur « Modifier cette déclaration » (avec un bouton Annuler).']},
