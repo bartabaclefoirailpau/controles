@@ -1080,6 +1080,40 @@ function strLoad(force) {
 }
 function strPaint() { var e = $('hm_str'); if (e && STR.d) e.innerHTML = strHtml(STR.d); }
 function strVu() { google.script.run.withSuccessHandler(function () { strLoad(true); }).withFailureHandler(function () {}).stratorVu(stkP()); }
+var STRS = {s: null, chk: false, busy: false, msg: '', ok: false, skip: false};
+function strRepaint() { if (typeof strPaint === 'function') strPaint(); if ($('ct_go')) ctrlHub(); }
+function strGo() {
+  if (STRS.busy) return;
+  if (!confirm('Se connecter à Strator pour mettre à jour les stocks et les prix ?\nCela prend environ 30 secondes, puis la session est refermée.')) return;
+  STRS.busy = true; STRS.msg = ''; strRepaint();
+  google.script.run.withSuccessHandler(function (r) {
+    STRS.busy = false; STRS.ok = true; STRS.msg = '✅ Strator à jour · ' + r.n + ' produits';
+    STRS.s = {actif: true, sync: {t: Date.now(), n: r.n}}; STR.t = 0; strLoad(true); strRepaint();
+  }).withFailureHandler(function (e) {
+    STRS.busy = false; STRS.ok = false; STRS.msg = '⚠️ ' + ((e && e.message) || String(e || 'Synchronisation impossible.')) + ' Réessayez dans un instant.'; strRepaint();
+  }).stratorSyncNow(stkP({force: 1}));
+}
+function strActif(v) {
+  if (!confirm(v ? 'Réactiver la synchronisation avec Strator ?' : 'Désactiver la synchronisation ? Plus aucune connexion à Strator ne sera faite (ni la nuit, ni dans les contrôles).')) return;
+  google.script.run.withSuccessHandler(function () { STR.t = 0; STRS.s = null; STRS.chk = false; strLoad(true); }).withFailureHandler(function (e) { alert((e && e.message) || 'Action impossible.'); }).stratorSetActif(stkP({actif: v}));
+}
+function strCtrlHtml() {
+  if (STRS.skip) return '';
+  if (!STRS.s) {
+    if (!STRS.chk) {
+      STRS.chk = true;
+      google.script.run.withSuccessHandler(function (r) { STRS.s = r; strRepaint(); }).withFailureHandler(function () { STRS.s = {actif: false}; }).stratorSyncNow(stkP({statut: 1}));
+    }
+    return '';
+  }
+  var r = STRS.s; if (r.actif === false) return '';
+  var box = function (c, bg, bd) { return '<div style="background:' + bg + ';border:1px solid ' + bd + ';border-radius:18px;padding:12px 14px;margin:0 0 12px">' + c + '</div>'; };
+  if (STRS.busy) return box('<b>⏳ Mise à jour des données Strator…</b><div class="mu" style="font-size:13px;margin-top:4px">Environ 30 secondes, vous pouvez attendre ici.</div>', '#FCF8F1', '#E3D3B8');
+  if (STRS.msg) return box('<b>' + esc(STRS.msg) + '</b>', STRS.ok ? '#E8F5EA' : '#fbefd2', STRS.ok ? '#BFDCC4' : '#E8D39A');
+  var sy = r.sync, age = sy ? (Date.now() - sy.t) / 3600000 : 9999;
+  if (age <= 6) return '<div class="mu" style="font-size:12.5px;margin:0 0 10px">✅ Données Strator à jour (' + strAgo(sy.t) + ')</div>';
+  return box('<b>Mettre à jour les données Strator ?</b><div class="mu" style="font-size:13px;margin:4px 0 10px">' + (sy ? 'Dernière mise à jour ' + strAgo(sy.t) + '.' : 'Aucune mise à jour enregistrée.') + ' Les prix et les stocks du contrôle seront à jour.</div><div style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="strGo()">Mettre à jour</button><button class="btn" style="flex:1" onclick="STRS.skip=true;ctrlHub()">Plus tard</button></div>', '#FCF8F1', '#E3D3B8');
+}
 function strScript() { return 'javascript:' + STR_READER.replace('WEBURL', JSON.stringify(API_URL)).replace('KEYVAL', JSON.stringify(STR.d.cle)); }
 function strCopy() {
   var s = strScript(), b = $('str_cp');
@@ -1117,14 +1151,13 @@ function strHtml(d) {
       bloc('💶', 'prix d’achat à corriger', 'À faire : renseigner le bon prix d’achat dans la fiche Strator.', an.achat, function (x) { return x.pb + ' · stock ' + x.stock; }, false) +
       bloc('🔎', 'fiches à contrôler de près', 'À faire : doublons à fusionner, stocks anormaux à recompter, produits surveillés.', an.ctrl, function (x) { return x.pb; }, false) + '</div>';
   }
-  h += '<a class="btn" style="display:block;text-align:center;margin-top:12px;text-decoration:none" href="https://gestion.prod4.strator.eu/PortalGamme6/pages/start.jsf" target="_blank" rel="noopener">🔐 Ouvrir Strator (connexion)</a>';
-  h += '<button class="btn" style="margin-top:12px;width:100%" onclick="strHow()">🔄 Synchroniser maintenant</button>' +
-    '<div id="str_how" style="display:none;margin-top:10px;font-size:13.5px;line-height:1.5"><ol style="padding-left:18px;margin:0">' +
-    '<li><a href="https://gestion.prod4.strator.eu/PortalGamme6/pages/start.jsf" target="_blank" rel="noopener"><b>Ouvrir Strator</b></a> et vous connecter (profil API).</li>' +
-    '<li>Ouvrir l’onglet <b>Autres</b> (liste des produits).</li>' +
-    '<li>Lancer le favori <b>« Synchro appli »</b> : la lecture dure environ 1 minute, puis un message confirme l’envoi.</li></ol>' +
-    '<div class="mu" style="font-size:12px;margin-top:8px">Première fois seulement : créez un favori nommé « Synchro appli » dans le navigateur, puis collez le script ci-dessous à la place de son adresse. Ne partagez pas ce script : il contient la clé de sécurité.</div>' +
-    '<button class="btn" id="str_cp" style="margin-top:8px" onclick="strCopy()">📋 Copier le script du favori</button></div>';
+  var act = d.actif !== false, bz = STRS.busy;
+  if (d.err && act) h += '<div class="msg" style="margin-top:10px;background:#fbefd2">⚠️ Dernière tentative automatique échouée ' + strAgo(d.err.t) + ' : ' + esc(d.err.msg) + '</div>';
+  if (!act) h += '<div class="msg" style="margin-top:10px;background:#f8dedb">⏻ Synchronisation désactivée : aucune connexion à Strator n’est faite.</div>';
+  else h += '<button class="btn" style="margin-top:12px;width:100%"' + (bz ? ' disabled' : '') + ' onclick="strGo()">' + (bz ? '⏳ Synchronisation en cours…' : '🔄 Se connecter et synchroniser') + '</button>';
+  if (STRS.msg) h += '<div class="mu" style="font-size:13px;margin-top:8px">' + esc(STRS.msg) + '</div>';
+  h += '<div class="mu" style="font-size:12px;margin-top:8px">Synchronisation automatique chaque nuit vers 3 h, et proposée au début d’un contrôle. La session Strator est refermée seule à la fin.</div>';
+  h += '<button class="btn" style="margin-top:8px;width:100%" onclick="strActif(' + (act ? 'false' : 'true') + ')">' + (act ? '⏻ Désactiver la synchronisation' : '✅ Réactiver la synchronisation') + '</button>';
   return al + h + '</div>';
 }
 // Bandeau d'accueil : impact des 30 derniers jours
@@ -1177,6 +1210,7 @@ function avBanner(n) {
   if (!AV.t) AV.t = setInterval(function () { if (!B || !B.user || !$('hm_imp')) return; google.script.run.withSuccessHandler(function (h) { avBanner(h.aValider); }).withFailureHandler(function () {}).getStockHub(stkP()); }, 120000);
 }
 function ctrlStart() {
+  STRS = {s: null, chk: false, busy: false, msg: '', ok: false, skip: false};
   $('back2').style.display = 'block';
   var dr = DRRES; DRRES = null;
   if (STK.emp !== B.user.nom) STK = {emp: B.user.nom, hub: null, sel: {}, done: [], queue: [], cur: null, cat: {}, meta: null};
@@ -1187,7 +1221,7 @@ function ctrlHub() {
   var h = STK.hub, gr = (B.gerants || []).indexOf(B.user.nom) >= 0, ok = 0;
   DRM = 'ctrl'; DRF = false;
   L = []; done = false; window.okSave = false; chk = function () { return false; };
-  var t = healthHtml(h); mgLoad();
+  var t = strCtrlHtml() + healthHtml(h); mgLoad();
   if (gr) t += '<button class="tile" onclick="ctrlValider()"><b>À valider' + (h.aValider ? ' (' + h.aValider + ')' : '') + '</b><span>Rapports envoyés par l’équipe, tableau de bord et suivi Strator.</span></button>';
   t += '<h2>Quelles familles contrôlez-vous ?</h2><p class="lg">Cochez une ou plusieurs familles : vous les enchaînez l’une après l’autre.</p>';
   var tl = STK.last && STK.last['Contrôle tabac'], tp, now0 = new Date(), iso0 = plIso(new Date(now0.getFullYear(), now0.getMonth(), now0.getDate()));
@@ -2908,7 +2942,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.33';
+var APP_VERSION = '4.34';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -2931,8 +2965,9 @@ function majChk() {
 majChk();
 document.addEventListener('visibilitychange', function () { if (!document.hidden) majChk(); });
 setInterval(majChk, 300000);
-var APP_DATE = '7 décembre 2026';
+var APP_DATE = '8 décembre 2026';
 var APP_NOTES = [
+  {v: '4.34', d: '8 décembre 2026', t: ['Stock Strator : plus besoin de favori ni d’ordinateur. Le bouton « Se connecter et synchroniser » demande une confirmation, lit Strator depuis le serveur en environ 30 secondes puis referme la session. Fonctionne depuis le téléphone.', 'Synchronisation automatique chaque nuit vers 3 h.', 'Au début d’un contrôle, l’appli propose de mettre à jour les données Strator (confirmation demandée, bouton « Plus tard » possible).', 'Un bouton permet aux gérants de désactiver toute connexion à Strator, puis de la réactiver.']},
   {v: '4.33', d: '7 décembre 2026', t: ['Télécollecte : même logique que Dépôts. En haut les totaux (à voir apparaître, jours en attente, apparues du mois, ancienneté), puis la liste des jours en attente à cocher avec un seul bouton « Elles sont apparues », puis le calendrier du mois avec le détail du jour, la liste du mois et les dernières télécollectes apparues. Plus de bascule Semaine / Mois.']},
   {v: '4.32', d: '7 décembre 2026', t: ['Tous les contrôles s’affichent maintenant dans le nouveau format de l’application, y compris les anciennes clôtures et changements d’équipe (reconstruits à partir des feuilles) et les autres anciens rapports (fiche résumée). Le PDF d’origine reste disponible dans un bouton. Si le détail ne peut pas être chargé, un message explique pourquoi.']},
   {v: '4.31', d: '7 décembre 2026', t: ['Télécollecte en retard : l’encadré rouge indique maintenant le montant total à voir apparaître et le nombre de jours de retard de chaque télécollecte (et de la plus ancienne). Chaque télécollecte en retard a son bouton « ✓ Apparue » directement dans l’encadré rouge. Sur l’accueil, la tuile « Dépôts & télécollecte » affiche aussi le détail de la télécollecte en attente (montant et jours de retard) au lieu de seulement « Tout est déposé ».']},
