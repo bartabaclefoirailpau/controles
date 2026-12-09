@@ -3162,7 +3162,7 @@ function tcSync() {
 function tcHome() {
   var e = TC.e, ger = tcGer(), h = '', fams = e.fams || [], aFaire = fams.filter(function (f) { return f.statut === 'À faire'; }), tous = e.camp && fams.length && fams.every(function (f) { return f.statut === 'Terminée'; });
   var pct = e.total ? Math.round(e.compte * 100 / e.total) : 0;
-  h += '<div id="tc_m"></div><div class="tcc"><div class="tct">Contrôle tabac</div>';
+  h += '<div id="tc_m"></div>' + (TC.flash ? '<div class="msg" style="background:#d4edda">' + esc(TC.flash) + '</div>' : ''); TC.flash = ''; h += '<div class="tcc"><div class="tct">Contrôle tabac</div>';
   if (e.camp) h += '<div class="tcs"><b>' + e.compte + ' sur ' + e.total + ' comptés</b> · ' + pct + ' %' + (e.debutPar ? ' · lancé par ' + esc(e.debutPar) + ', ' + tcHeure(e.debut) : '') + '</div><div class="tcb"><i style="width:' + pct + '%"></i></div>';
   else h += '<div class="tcs">Choisissez la ou les familles à contrôler. Vous pouvez en faire une aujourd’hui et le reste un autre jour : l’avancement est gardé jusqu’à la fin.</div>';
   h += '</div>';
@@ -3196,7 +3196,7 @@ function tcDemarrer() {
 }
 function tcCloturer() {
   if (!confirm('Clôturer le contrôle tabac complet ? Un nouveau contrôle pourra ensuite être lancé.')) return;
-  tcCall('tabacCtrlCloturer', {}, function () { tcStart(); }, tcErr);
+  tcCall('tabacCtrlCloturer', {}, function (r2) { tcFlash(r2); tcStart(); }, tcErr);
 }
 // --- comptage
 var TCQ = [], TCQB = false;
@@ -3285,6 +3285,7 @@ function tcTout() {
   if (!confirm('Marquer les ' + rest + ' articles restants comme conformes (compté = théorique) ?')) return;
   TC.it.forEach(function (y) { if (y.c === null) tcSet(y, y.theo); }); TC.end = true; tcVib(30); tcCount();
 }
+function tcFlash(r) { TC.flash = r && r.rapport ? 'Contrôle tabac complet : le rapport est parti aux gérants (' + r.rapport.compte + ' références comptées, ' + r.rapport.nb + ' en écart, impact ' + eur(r.rapport.impact) + ').' + (r.rapport.mail ? '' : ' L’e-mail n’est pas parti : prévenez un gérant.') : ''; }
 // Règle commune à tous les contrôles : avant de terminer, on resynchronise Strator ; les articles déjà comptés dont le stock a bougé (ventes, livraisons) sont à recompter avec le nouveau théorique.
 function tcTerminer() {
   if (TC.busy) return; TC.busy = true; var fam = TC.r.famille;
@@ -3294,7 +3295,7 @@ function tcTerminer() {
     tcCall('stratorSyncNow', {force: 1}, function () {
       tcCall('tabacCtrlResync', {famille: fam}, function (r) {
         if (r.changes && r.changes.length) { TC.busy = false; TC.notice = r.changes; tcVib([40, 60, 40]); tcOpen(fam); return; }
-        TC.notice = null; tcCall('tabacCtrlTerminer', {famille: fam}, function () { TC.busy = false; tcVib([20, 40, 20]); tcStart(); }, tcErr);
+        TC.notice = null; tcCall('tabacCtrlTerminer', {famille: fam}, function (r2) { TC.busy = false; tcVib([20, 40, 20]); tcFlash(r2); tcStart(); }, tcErr);
       }, function (e) { TC.busy = false; tcErr(e); tcCard(); });
     }, function (e) { TC.busy = false; tcCard(); tcErr(new Error('Synchronisation Strator impossible : ' + ((e && e.message) || '') + ' Réessayez.')); });
   }, 600);
@@ -3318,7 +3319,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.42';
+var APP_VERSION = '4.43';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3343,6 +3344,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.43', d: '9 décembre 2026', t: ['Contrôle tabac Strator : quand la dernière famille est terminée (ou quand un gérant clôture), le rapport part automatiquement dans le circuit habituel : écarts avec code Logista, historique des contrôles tabac, e-mail et PDF aux gérants.']},
   {v: '4.42', d: '9 décembre 2026', t: ['Contrôle tabac : avant de terminer une famille, l’appli resynchronise Strator. Si des ventes ont changé le stock d’articles déjà comptés, ils sont à recompter avec le nouveau stock théorique (règle commune à tous les contrôles).']},
   {v: '4.41', d: '9 décembre 2026', t: ['Nouveau contrôle tabac relié à Strator : bouton de synchronisation, choix des familles (ou tout le tabac), stock théorique figé au démarrage, comptage un article à la fois avec « Conforme » en un appui et − / + / saisie libre, code Logista sur chaque article, recherche par code ou nom, ajout d’un produit oublié, famille qui passe au vert avec le nom et l’heure de ceux qui l’ont faite, reprise le lendemain. Sur tablette : liste à gauche et article à droite.']},
   {v: '4.40', d: '9 décembre 2026', t: ['Les blocs « Stock Strator » et « À corriger en priorité » sont reliés : chaque ligne Tabac Logista, Autres et FDJ de la carte Stock affiche ses propres points à corriger (stocks négatifs, prix d’achat, fiches), et la carte courte « À corriger » donne la même répartition Tabac, Autres, FDJ. Le Suivi Strator devient un moniteur : il suit tout seul les corrections faites dans « À corriger en priorité ».']},
