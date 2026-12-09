@@ -3144,12 +3144,23 @@ function tcHeure(s) {
   return (d.toDateString() === new Date().toDateString() ? 'aujourd’hui' : j + ' ' + m[3] + '/' + m[2]) + ' ' + m[4] + ':' + m[5];
 }
 function tcCall(fn, p, ok, ko) { var q = p || {}; q.mode = TC.mode || 'tabac'; google.script.run.withSuccessHandler(ok).withFailureHandler(ko || tcErr)[fn](stkP(q)); }
+var OFFX = {actifs: [], gerant: false}, FDJL = null;
+function offNom(s) { return tcNorm(String(s)).replace(/^\(fdj\)\s*/, '').trim(); }
+function offOn(x) { if (TC.mode !== 'autres' || !TC.r || TC.r.famille !== 'FDJ jeux à gratter') return false; var n = offNom(x.nom); return OFFX.actifs.some(function (a) { return n && offNom(a) === n; }); }
+function tcRefTxt(x) { return TC.mode === 'autres' ? '' : (x.ref ? 'Logista ' + esc(x.ref) : 'Sans code Logista'); }
+function tcEc(x) { return x.c + (x.of || 0) - x.theo; }
+function tcOfV() { var e = $('tc_of'); return e ? Math.max(0, parseInt(e.value, 10) || 0) : 0; }
+function tcOf(d) { var e = $('tc_of'); if (!e) return; e.value = Math.max(0, tcOfV() + d); tcUpd(); }
+function offPanelTc() { if (TC.mode !== 'autres' || !tcGer()) return ''; setTimeout(offFill, 0); return '<details style="margin:14px 0"><summary><b>Jeux offerts FDJ (promo) · gérants</b></summary><div id="tc_off"><p class="lg">Chargement…</p></div></details>'; }
+function offFill() { var el = $('tc_off'); if (!el) return; if (!FDJL) { tcCall('tabacFdjListe', {}, function (r) { FDJL = r.noms || []; offFill(); }, function () {}); return; } el.innerHTML = '<p class="lg">Cochez les jeux pour lesquels la FDJ offre un ticket à l’achat : un champ « Jeux offerts » apparaît dans le comptage et ces tickets ne comptent pas comme écart.</p>' + FDJL.map(function (n, i) { return '<label style="display:block;margin:4px 0"><input type="checkbox" ' + (OFFX.actifs.some(function (a) { return offNom(a) === offNom(n); }) ? 'checked ' : '') + 'onchange="offSetTc(' + i + ',this.checked)"> ' + esc(n) + '</label>'; }).join(''); }
+function offSetTc(i, a) { tcCall('setOffreFdj', {noms: [FDJL[i]], actif: a}, function (o) { OFFX = o || OFFX; offFill(); }, tcErr); }
 function tcEnvoyer() { ldRun('Envoi du rapport…', ['Préparation', 'Envoi aux gérants']); tcCall('tabacCtrlEnvoyer', {}, function (r) { ldDone(function () { if (r && r.rapport) { drClear(); DRM = ''; ctrlRapport(r.rapport); } else { tcStart(); } }); }, stkErr); }
 function tcErr(e) { var m = $('tc_m'); var t = (e && e.message) || String(e); if (m) m.innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(t) + '</div>'; else alert(t); TC.busy = false; }
 function tcVib(n) { try { if (navigator.vibrate) navigator.vibrate(n); } catch (e) {} }
 function tcStart() {
   TC.sel = {}; TC.r = null; TC.end = false; TC.notice = null; $('back').style.display = 'block'; $('back2').style.display = 'block';
   ldRun('Chargement du contrôle ' + (TC.mode === 'autres' ? 'des autres produits' : 'tabac') + '…', ['Demande envoyée', 'Lecture de l’avancement', 'Préparation de l’écran']);
+  if (TC.mode === 'autres') tcCall('getOffresFdj', {}, function (o) { OFFX = o || OFFX; }, function () {});
   tcCall('tabacCtrlEtat', {}, function (r) { TC.e = r; ldDone(tcHome); }, stkErr);
   tcSyncStatut();
 }
@@ -3183,7 +3194,7 @@ function tcHome() {
     var p = f.n ? Math.round(f.compte * 100 / f.n) : 0, cl = f.statut === 'Terminée' ? 'ok' : (f.statut === 'En cours' ? 'en' : (TC.sel[f.nom] ? 'sel' : ''));
     h += '<button class="tcf ' + cl + '" onclick="tcTap(' + i + ')"><b>' + (f.statut === 'Terminée' ? '✓ ' : '') + esc(f.nom) + '</b>';
     if (f.statut === 'À faire') h += '<small>' + (TC.sel[f.nom] ? '☑ Sélectionnée · ' : '☐ ') + f.n + ' articles · ' + eur(f.val || 0) + ' de stock théorique</small>';
-    else if (f.statut === 'En cours') h += '<small>En cours : ' + f.compte + '/' + f.n + ' · ' + esc((f.acteurs || []).join(', ')) + (f.dernier ? ' · dernier comptage ' + tcHeure(f.dernier) : '') + '</small><div class="tcb"><i style="width:' + p + '%"></i></div>';
+    else if (f.statut === 'En cours') h += '<small>▶ Touchez pour reprendre · en cours : ' + f.compte + '/' + f.n + ' · ' + esc((f.acteurs || []).join(', ')) + (f.dernier ? ' · dernier comptage ' + tcHeure(f.dernier) : '') + '</small><div class="tcb"><i style="width:' + p + '%"></i></div>';
     else h += '<small>' + f.n + ' articles · ' + (f.ecarts ? '<span class="tce">' + f.ecarts + ' écart' + (f.ecarts > 1 ? 's' : '') + '</span>' : 'aucun écart') + '<br>Terminée par ' + esc(f.finPar || '') + ', ' + tcHeure(f.fin) + (f.debutPar && f.debutPar !== f.finPar ? ' · commencée par ' + esc(f.debutPar) : '') + '</small>';
     h += '</button>';
   });
@@ -3192,6 +3203,7 @@ function tcHome() {
     h += '<div class="rw" style="display:flex;gap:10px"><button class="tcg2" onclick="tcToutes()">' + (TC.mode === 'autres' ? 'Tout contrôler' : 'Tout le tabac') + '</button></div>';
     if (ns.length) h += '<button class="tcg" onclick="tcDemarrer()">Commencer : ' + esc(ns.join(', ')) + '</button>';
   }
+  h += offPanelTc();
   var nEnv = fams.filter(function (f) { return f.statut === 'Terminée' && !f.rapporte; }).length; if (TC.mode === 'autres' && nEnv) h += '<button class="tcg" onclick="tcEnvoyer()">Envoyer le rapport (' + nEnv + ' famille' + (nEnv > 1 ? 's' : '') + ' terminée' + (nEnv > 1 ? 's' : '') + ')</button>';
   if (tous) h += ger ? '<button class="tcg" onclick="tcCloturer()">Clôturer le contrôle complet</button>' : '<div class="tcc"><div class="tcs"><b>Contrôle complet.</b> Les gérants le clôturent.</div></div>';
   if (ger && TC.mode !== 'autres') h += '<p style="text-align:center;margin-top:18px"><a href="#" onclick="go(\'tabacold\');return false" style="color:#8A6440;font-size:13px">Ancien écran de déclaration des écarts</a></p>';
@@ -3230,22 +3242,22 @@ function tcOpen(nom) {
 }
 function tcCpt() { var n = 0; TC.it.forEach(function (x) { if (x.c !== null) n++; }); return n; }
 function tcNorm(s) { s = String(s || '').toLowerCase(); return s.normalize ? s.normalize('NFD').replace(/[̀-ͯ]/g, '') : s; }
-function tcPill(x) { return (x.ref ? '<span class="tcp">Logista ' + esc(x.ref) + '</span>' : '<span class="tcp rd">Sans code Logista</span>') + (x.ajout ? '<span class="tcp aj">Ajouté à la main</span>' : ''); }
+function tcPill(x) { if (TC.mode === 'autres') return (offOn(x) ? '<span class="tcp aj">Offre FDJ : jeux offerts</span>' : '') + (x.ajout ? '<span class="tcp aj">Ajouté à la main</span>' : ''); return (x.ref ? '<span class="tcp">Logista ' + esc(x.ref) + '</span>' : '<span class="tcp rd">Sans code Logista</span>') + (x.ajout ? '<span class="tcp aj">Ajouté à la main</span>' : ''); }
 function tcList() {
   var q = tcNorm(TC.q).trim(), h = '';
   TC.it.forEach(function (x, i) {
     if (q && tcNorm(x.nom).indexOf(q) < 0 && String(x.ref).indexOf(q) < 0) return;
-    var s = x.c === null ? '' : (x.c === x.theo ? 'v' : 'r');
-    h += '<div class="tci' + (i === TC.i && !TC.end ? ' cur' : '') + '" onclick="tcGo(' + i + ')"><i class="' + s + '"></i><div>' + esc(x.nom) + '<small>' + (x.ref ? 'Logista ' + esc(x.ref) : 'Sans code Logista') + '</small></div><em class="' + s + '">' + (x.c === null ? '—' : x.c) + '</em></div>';
+    var s = x.c === null ? '' : (tcEc(x) === 0 ? 'v' : 'r');
+    h += '<div class="tci' + (i === TC.i && !TC.end ? ' cur' : '') + '" onclick="tcGo(' + i + ')"><i class="' + s + '"></i><div>' + esc(x.nom) + '<small>' + tcRefTxt(x) + '</small></div><em class="' + s + '">' + (x.c === null ? '—' : x.c) + '</em></div>';
   });
   return h || '<div class="tcs">Aucun article. <a href="#" onclick="tcAjout();return false" style="color:#8A6440">Ajouter ce produit</a></div>';
 }
 function tcCount() {
   var r = TC.r, n = TC.it.length, c = tcCpt(), h = '<div id="tc_m"></div><div id="tc_b"></div>';
-  if (TC.notice && TC.notice.length) h += '<div class="tcw2"><b>Le stock Strator a bougé pendant votre contrôle (ventes).</b> Recomptez ces ' + TC.notice.length + ' article(s) : le théorique a été mis à jour.' + TC.notice.map(function (x) { return '<br>• ' + esc(x.nom) + (x.ref ? ' (Logista ' + esc(x.ref) + ')' : '') + ' : ' + x.avant + ' → ' + x.apres; }).join('') + '</div>';
+  if (TC.notice && TC.notice.length) h += '<div class="tcw2"><b>Le stock Strator a bougé pendant votre contrôle (ventes).</b> Recomptez ces ' + TC.notice.length + ' article(s) : le théorique a été mis à jour.' + TC.notice.map(function (x) { return '<br>• ' + esc(x.nom) + (x.ref && TC.mode !== 'autres' ? ' (Logista ' + esc(x.ref) + ')' : '') + ' : ' + x.avant + ' → ' + x.apres; }).join('') + '</div>';
   h += '<div class="tcc"><div class="tct">' + esc(r.famille) + '</div><div class="tcs"><b>' + c + ' sur ' + n + ' comptés</b>' + (r.debutPar ? ' · commencé par ' + esc(r.debutPar) + ', ' + tcHeure(r.debut) : '') + (r.statut === 'Terminée' ? ' · terminée' : '') + '</div><div class="tcb"><i style="width:' + (n ? Math.round(c * 100 / n) : 0) + '%"></i></div></div>';
   if (TC.ro) h += '<div class="tcw2">Famille terminée : consultation seule. Seuls les gérants peuvent corriger.</div>';
-  h += '<div class="tcw"><div class="tcl' + (TC.list ? ' on' : '') + '" id="tcl"><input class="tcq" id="tc_q" placeholder="Code Logista ou nom" value="' + esc(TC.q) + '" oninput="TC.q=this.value;$(\'tc_li\').innerHTML=tcList()"><div id="tc_li">' + tcList() + '</div>' + (TC.ro ? '' : '<button class="tcg2" style="width:100%;margin-top:8px" onclick="tcAjout()">+ Ajouter un produit oublié</button>') + '</div><div class="tcm" id="tcm"></div></div>';
+  h += '<div class="tcw"><div class="tcl' + (TC.list ? ' on' : '') + '" id="tcl"><input class="tcq" id="tc_q" placeholder="' + (TC.mode === 'autres' ? 'Nom de l’article' : 'Code Logista ou nom') + '" value="' + esc(TC.q) + '" oninput="TC.q=this.value;$(\'tc_li\').innerHTML=tcList()"><div id="tc_li">' + tcList() + '</div>' + (TC.ro ? '' : '<button class="tcg2" style="width:100%;margin-top:8px" onclick="tcAjout()">+ Ajouter un produit oublié</button>') + '</div><div class="tcm" id="tcm"></div></div>';
   h += '<div class="rw" style="display:flex;gap:10px;margin-top:12px"><button class="tcg2 tcbl" onclick="TC.list=!TC.list;$(\'tcl\').classList.toggle(\'on\')">☰ Liste des articles</button><button class="tcg2" onclick="tcFin(0)">⌂ Familles</button></div>';
   $('view').innerHTML = h; tcCard(); tcBan();
 }
@@ -3253,8 +3265,8 @@ function tcCard() {
   var m = $('tcm'), n = TC.it.length;
   if (!m) return;
   if (TC.end) {
-    var ec = TC.it.filter(function (x) { return x.c !== null && x.c !== x.theo; }), h = '<div class="tct" style="color:#2e7d32">✓ Tous les articles sont comptés</div><div class="tcs">' + n + ' articles · ' + (ec.length ? '<span class="tce">' + ec.length + ' écart' + (ec.length > 1 ? 's' : '') + '</span>' : 'aucun écart') + '</div>';
-    ec.forEach(function (x) { h += '<div class="tci"><i class="r"></i><div>' + esc(x.nom) + '<small>' + (x.ref ? 'Logista ' + esc(x.ref) : 'Sans code Logista') + ' · théorique ' + x.theo + ' → compté ' + x.c + '</small></div><em class="r">' + (x.c - x.theo > 0 ? '+' : '') + (x.c - x.theo) + '</em></div>'; });
+    var ec = TC.it.filter(function (x) { return x.c !== null && tcEc(x) !== 0; }), h = '<div class="tct" style="color:#2e7d32">✓ Tous les articles sont comptés</div><div class="tcs">' + n + ' articles · ' + (ec.length ? '<span class="tce">' + ec.length + ' écart' + (ec.length > 1 ? 's' : '') + '</span>' : 'aucun écart') + '</div>';
+    ec.forEach(function (x) { h += '<div class="tci"><i class="r"></i><div>' + esc(x.nom) + '<small>' + tcRefTxt(x) + ' · théorique ' + x.theo + ' → compté ' + x.c + (x.of ? ' + ' + x.of + ' offerts' : '') + '</small></div><em class="r">' + (tcEc(x) > 0 ? '+' : '') + tcEc(x) + '</em></div>'; });
     if (!TC.ro && TC.r.statut !== 'Terminée') h += '<button class="tcg" onclick="tcTerminer()">Vérifier Strator puis terminer ' + esc(TC.r.famille) + '</button>';
     h += '<button class="tcg2" style="width:100%;margin-top:10px" onclick="TC.end=false;TC.i=0;tcCount()">Revoir les articles</button>';
     m.innerHTML = h; return;
@@ -3263,6 +3275,7 @@ function tcCard() {
   TC.v = x.c !== null ? x.c : x.theo;
   var h2 = '<div style="display:flex;justify-content:space-between"><span class="tcs" style="color:#8A6440">' + esc(TC.r.famille) + '</span><span class="tcs">Article ' + (TC.i + 1) + ' sur ' + n + '</span></div><div class="tcn">' + esc(x.nom) + '</div>' + tcPill(x);
   h2 += '<div class="tcx"><div class="th"><label>Théorique</label><div class="big">' + x.theo + '</div></div><div class="cp" id="tc_cp"><label>Compté</label><div class="tcs2"><button onclick="tcStep(-1)" ' + (TC.ro ? 'disabled' : '') + '>−</button><input id="tc_v" type="number" inputmode="numeric" min="0" value="' + TC.v + '" oninput="tcUpd()" ' + (TC.ro ? 'disabled' : '') + '><button onclick="tcStep(1)" ' + (TC.ro ? 'disabled' : '') + '>+</button></div></div></div>';
+  if (offOn(x)) h2 += '<div class="tcx"><div class="cp" style="width:100%"><label>Jeux offerts (promo FDJ)</label><div class="tcs2"><button onclick="tcOf(-1)" ' + (TC.ro ? 'disabled' : '') + '>−</button><input id="tc_of" type="number" inputmode="numeric" min="0" value="' + (x.of || 0) + '" oninput="tcUpd()" ' + (TC.ro ? 'disabled' : '') + '><button onclick="tcOf(1)" ' + (TC.ro ? 'disabled' : '') + '>+</button></div></div></div>';
   if (!TC.ro) h2 += '<button class="tcg" id="tc_ok" onclick="tcValide()"></button>';
   h2 += '<div class="rw"><button class="tcg2" onclick="tcGo(TC.i-1)" ' + (TC.i ? '' : 'disabled') + '>← Précédent</button><button class="tcg2" onclick="tcGo(TC.i+1)" ' + (TC.i < n - 1 ? '' : 'disabled') + '>Passer →</button></div>';
   if (x.c !== null) h2 += '<div class="tcy">Compté par <b>' + esc(x.par || '') + '</b>' + (x.q ? ', ' + tcHeure(x.q) : '') + (x.hist && x.hist.length > 1 ? ' · avant : ' + esc(String(x.hist[x.hist.length - 2].v)) + ' (' + esc(x.hist[x.hist.length - 2].par || '') + ')' : '') + '</div>';
@@ -3274,18 +3287,18 @@ function tcVal() { var v = parseInt($('tc_v').value, 10); return isNaN(v) || v <
 function tcStep(d) { var v = tcVal(); v = (v === null ? 0 : v) + d; if (v < 0) v = 0; $('tc_v').value = v; tcUpd(); tcVib(8); }
 function tcUpd() {
   var x = TC.it[TC.i], v = tcVal(), b = $('tc_ok'), cp = $('tc_cp'); if (!x || !cp) return;
-  var ok = v === x.theo, cl = v === null ? '' : (ok ? 'v' : 'r');
+  var og = tcOfV(), ok = v !== null && v + og === x.theo, cl = v === null ? '' : (ok ? 'v' : 'r');
   cp.className = 'cp ' + cl;
-  if (b) { b.className = 'tcg' + (ok ? '' : ' rd'); b.disabled = v === null; b.textContent = v === null ? 'Saisissez un nombre' : (ok ? 'Conforme ✓ article suivant' : 'Écart de ' + (v - x.theo > 0 ? '+' : '−') + Math.abs(v - x.theo) + ' · valider et suivant'); }
+  if (b) { b.className = 'tcg' + (ok ? '' : ' rd'); b.disabled = v === null; b.textContent = v === null ? 'Saisissez un nombre' : (ok ? 'Conforme ✓ article suivant' : 'Écart de ' + (v + og - x.theo > 0 ? '+' : '−') + Math.abs(v + og - x.theo) + ' · valider et suivant'); }
 }
 function tcValide() {
   var x = TC.it[TC.i], v = tcVal(); if (!x || v === null) return;
-  tcSet(x, v); tcVib(v === x.theo ? 15 : 45); tcNext();
+  var og = tcOfV(); tcSet(x, v, og); tcVib(v + og === x.theo ? 15 : 45); tcNext();
 }
-function tcSet(x, v) {
+function tcSet(x, v, og) { x.of = og || 0;
   x.hist = x.c === null ? [{v: v, par: B.user.nom}] : [{v: x.c, par: x.par}, {v: v, par: B.user.nom}];
   x.c = v; x.par = B.user.nom; x.q = new Date().toISOString().slice(0, 16).replace('T', ' ');
-  TCQ.push({famille: TC.r.famille, ref: x.ref, nom: x.nom, valeur: v, ajout: x.ajout ? 1 : 0, pv: x.pv || 0}); tcPost();
+  TCQ.push({famille: TC.r.famille, ref: x.ref, nom: x.nom, valeur: v, ajout: x.ajout ? 1 : 0, pv: x.pv || 0, offerts: x.of || 0}); tcPost();
 }
 function tcNext() {
   var n = TC.it.length, k, j;
@@ -3332,7 +3345,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.45';
+var APP_VERSION = '4.46';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3357,6 +3370,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.46', d: '9 décembre 2026', t: ['Contrôle des autres produits : jeux offerts FDJ (champ « Jeux offerts » sur les jeux en promo, réglé par les gérants), suivi de couverture enregistré à l’envoi, plus de code Logista affiché à tort. Un contrôle commencé par une personne peut être repris et terminé par une autre : touchez la famille « en cours ».']},
   {v: '4.45', d: '9 décembre 2026', t: ['Boissons, vape, CBD, articles fumeurs, jeux à gratter et confiserie utilisent maintenant le même écran que le tabac : un article à la fois, stock théorique de Strator, et revérification du stock avant de terminer chaque famille. Le rapport part aux gérants avec le bouton « Envoyer le rapport ».']},
   {v: '4.44', d: '9 décembre 2026', t: ['Le code Logista s’affiche maintenant à côté de chaque article tabac dans « À corriger en priorité », les corrections vérifiées et le Suivi Strator. Un produit ajouté à la main garde son stock Strator quand on rouvre la famille.']},
   {v: '4.43', d: '9 décembre 2026', t: ['Contrôle tabac Strator : quand la dernière famille est terminée (ou quand un gérant clôture), le rapport part automatiquement dans le circuit habituel : écarts avec code Logista, historique des contrôles tabac, e-mail et PDF aux gérants.']},
