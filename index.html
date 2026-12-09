@@ -1108,6 +1108,7 @@ function strAgo(t) {
 }
 function strLoad(force) {
   if (!B || !B.user || (B.gerants || []).indexOf(B.user.nom) < 0) return;
+  lgLoad();
   if (!force && STR.d && Date.now() - STR.t < 30000) { strPaint(); return; }
   google.script.run.withSuccessHandler(function (r) { STR.d = r; STR.t = Date.now(); strPaint(); }).withFailureHandler(function () {}).getStrator(stkP());
 }
@@ -1188,7 +1189,7 @@ function scBarre(d) {
   }
   var ok = c.filter(function (x) { return x.statut === 'Corrigé' || x.statut === 'Introuvable'; });
   if (ok.length) h += '<details style="margin-top:8px;background:#fff;border:1px solid #eadfcb;border-radius:14px;padding:10px 12px"><summary style="font-weight:800;font-size:13.5px;cursor:pointer">✅ ' + ok.length + ' correction' + (ok.length > 1 ? 's' : '') + ' vérifiée' + (ok.length > 1 ? 's' : '') + ' ces 3 derniers jours</summary>' +
-    ok.map(function (x) { return '<div style="font-size:13px;padding:6px 0;border-top:1px solid #f1e8d6"><b>' + esc(x.nom) + '</b> <span class="mu">· ' + esc(x.src) + '</span><br><span class="mu">' + (x.statut === 'Corrigé' ? 'Stock ' + x.avant + ' → ' + x.apres : 'Produit introuvable dans Strator') + ' · marqué par ' + esc(x.par) + ' · vérifié ' + scFmt(x.verif) + '</span></div>'; }).join('') + '</details>';
+    ok.map(function (x) { return '<div style="font-size:13px;padding:6px 0;border-top:1px solid #f1e8d6"><b>' + esc(x.nom) + '</b>' + lgp(x.nom) + ' <span class="mu">· ' + esc(x.src) + '</span><br><span class="mu">' + (x.statut === 'Corrigé' ? 'Stock ' + x.avant + ' → ' + x.apres : 'Produit introuvable dans Strator') + ' · marqué par ' + esc(x.par) + ' · vérifié ' + scFmt(x.verif) + '</span></div>'; }).join('') + '</details>';
   return h;
 }
 function scEur(v) { return Number(v).toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €'; }
@@ -1247,7 +1248,7 @@ function strHtml(d, full) {
     var bloc = function (ico, titre, action, liste, ligne, ouvert, extra) {
       if (!liste || !liste.length) return '<div class="mu" style="font-size:13px;margin-top:8px">' + ico + ' ' + titre + ' : rien à signaler ✅</div>';
       return '<details' + (ouvert ? ' open' : '') + ' style="margin-top:8px;background:#fff;border:1px solid #eadfcb;border-radius:14px;padding:10px 12px"><summary style="font-weight:800;font-size:13.5px;cursor:pointer">' + ico + ' ' + liste.length + ' ' + titre + '</summary><div class="mu" style="font-size:12.5px;margin-top:4px">' + action + '</div><div style="max-height:320px;overflow:auto;margin-top:6px">' +
-        liste.map(function (x, i) { return '<div style="font-size:13px;padding:6px 0;border-top:1px solid #f1e8d6"><b>' + x.nom + '</b> <span class="mu">· ' + x.src + '</span><br><span class="mu">' + ligne(x) + '</span>' + (extra ? extra(x, i) : '') + '</div>'; }).join('') + '</div></details>';
+        liste.map(function (x, i) { return '<div style="font-size:13px;padding:6px 0;border-top:1px solid #f1e8d6"><b>' + x.nom + '</b>' + lgp(x.nom) + ' <span class="mu">· ' + x.src + '</span><br><span class="mu">' + ligne(x) + '</span>' + (extra ? extra(x, i) : '') + '</div>'; }).join('') + '</div></details>';
     };
     al = '<div style="background:' + (tot ? '#FFF3F0' : '#E8F5EA') + ';border:1px solid ' + (tot ? '#E8B4A8' : '#BFDCC4') + ';border-radius:22px;padding:16px;margin:12px 0;box-shadow:0 3px 10px rgba(80,50,20,.08)">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px">' + (tot ? '🚨 À corriger en priorité' : '✅ Aucune correction urgente') + '</b>' + (tot ? '<span style="background:#c62828;color:#fff;font-weight:800;font-size:12.5px;border-radius:12px;padding:4px 10px">' + tot + '</span>' : '') + '</div>' +
@@ -1929,8 +1930,16 @@ function demDecide(id, st) {
     .withFailureHandler(function (e) { cuMsg(DM, e.message); demView(); }).demandeDecider({employe: B.user.nom, pin: B.user.pin, extraNom: '', id: id, statut: st, com: c ? c.value : ''});
 }
 // ---------- Suivi Strator (gérants) ----------
+// Code Logista affiché partout où une action touche un article tabac (corrections, suivi)
+var LGREF = null;
+function lgLoad() {
+  if (LGREF !== null || !B || !B.user) return; LGREF = {};
+  google.script.run.withSuccessHandler(function (r) { LGREF = (r && r.map) || {}; try { strPaint(); } catch (e) {} try { if (ST && ST.d && $('view') && $('view').querySelector('.dj')) stView(); } catch (e) {} }).withFailureHandler(function () { LGREF = null; }).tabacRefs(stkP());
+}
+function lgp(nom) { var r = LGREF && LGREF[String(nom || '').trim().toLowerCase()]; return r ? ' <span class="tcp" style="font-size:12px;padding:1px 9px">Logista ' + esc(r) + '</span>' : ''; }
 var ST = null;
 function stStart() {
+  lgLoad();
   ldRun('Chargement du suivi…', ['Lecture du suivi']);
   ST = {d: null, msg: '', cat: '', sta: 'ouv', add: false, open: 0, cor: 0};
   stCharge(function () { ldDone(stView); });
@@ -1942,7 +1951,7 @@ function stCharge(cb) {
 function stF(k, v) { ST[k] = v; var y = window.scrollY; stView(); window.scrollTo(0, y); }
 function stCard(x) {
   var cl = {'À faire': 'o', 'En cours': 'b', 'Corrigé': 'v', 'Ignoré': ''}[x.stat] || '';
-  var op = ST.open === x.id, h = '<div class="dj ' + cl + '"><div class="dj1" style="cursor:pointer" onclick="ST.open=' + (op ? 0 : x.id) + ';ST.cor=0;stView()"><div style="flex:1"><b>' + esc(x.prod) + '</b><small>' + esc(x.cat) + (x.ref ? ' · réf. ' + esc(x.ref) : '') + '</small></div><span class="dst ' + (x.stat === 'Corrigé' ? 'ok' : (x.stat === 'En cours' ? 'bl' : (x.stat === 'Ignoré' ? '' : 'wa'))) + '" style="margin:0">' + esc(x.stat) + '</span></div>';
+  var op = ST.open === x.id, h = '<div class="dj ' + cl + '"><div class="dj1" style="cursor:pointer" onclick="ST.open=' + (op ? 0 : x.id) + ';ST.cor=0;stView()"><div style="flex:1"><b>' + esc(x.prod) + '</b>' + lgp(x.prod) + '<small>' + esc(x.cat) + (x.ref ? ' · réf. ' + esc(x.ref) : '') + '</small></div><span class="dst ' + (x.stat === 'Corrigé' ? 'ok' : (x.stat === 'En cours' ? 'bl' : (x.stat === 'Ignoré' ? '' : 'wa'))) + '" style="margin:0">' + esc(x.stat) + '</span></div>';
   h += '<div class="dj3" style="font-size:14px">' + esc(x.con) + '</div>';
   if (x.pv !== null || x.st !== null) h += '<div class="dj4">' + (x.pv !== null ? 'Prix de vente ' + eur(x.pv) : '') + (x.st !== null ? ' · stock ' + x.st : '') + (x.val ? ' · valeur ' + eur(x.val) : '') + '</div>';
   if (x.maj) h += '<div class="dj4">Dernière mise à jour : ' + esc(mtFr(x.maj)) + (x.par ? ' par ' + esc(x.par) : '') + '</div>';
@@ -3319,7 +3328,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.43';
+var APP_VERSION = '4.44';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3344,6 +3353,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.44', d: '9 décembre 2026', t: ['Le code Logista s’affiche maintenant à côté de chaque article tabac dans « À corriger en priorité », les corrections vérifiées et le Suivi Strator. Un produit ajouté à la main garde son stock Strator quand on rouvre la famille.']},
   {v: '4.43', d: '9 décembre 2026', t: ['Contrôle tabac Strator : quand la dernière famille est terminée (ou quand un gérant clôture), le rapport part automatiquement dans le circuit habituel : écarts avec code Logista, historique des contrôles tabac, e-mail et PDF aux gérants.']},
   {v: '4.42', d: '9 décembre 2026', t: ['Contrôle tabac : avant de terminer une famille, l’appli resynchronise Strator. Si des ventes ont changé le stock d’articles déjà comptés, ils sont à recompter avec le nouveau stock théorique (règle commune à tous les contrôles).']},
   {v: '4.41', d: '9 décembre 2026', t: ['Nouveau contrôle tabac relié à Strator : bouton de synchronisation, choix des familles (ou tout le tabac), stock théorique figé au démarrage, comptage un article à la fois avec « Conforme » en un appui et − / + / saisie libre, code Logista sur chaque article, recherche par code ou nom, ajout d’un produit oublié, famille qui passe au vert avec le nom et l’heure de ceux qui l’ont faite, reprise le lendemain. Sur tablette : liste à gauche et article à droite.']},
