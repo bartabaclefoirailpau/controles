@@ -189,7 +189,8 @@ var INFO = {
   rep: ['Reporting', 'Réservé aux gérants. Impacts des contrôles, caisse, contrôles en retard et conseils, sur la semaine en cours, la semaine dernière ou le mois. Un récap est aussi envoyé par e-mail chaque lundi à midi.'],
   hist: ['Contrôles de l’équipe', 'Tous les contrôles faits et validés par l’équipe, par date et par type, avec leur rapport. Un contrôle fait sans l’application peut être déclaré ici.'],
   ctrl: ['Contrôle de stock', 'Choisissez les familles à contrôler (boissons, vape, CBD, articles fumeurs, FDJ, confiserie) : vous pouvez en enchaîner plusieurs. Déclarez seulement les produits dont le stock réel ne correspond pas au stock théorique de Strator. À la fin, envoyez le rapport : les gérants le valident, puis Strator est mis à jour.'],
-  tabac: ['Contrôle tabac · écarts de stock', 'À faire une fois par semaine, le mercredi. Déclarez seulement les références dont le stock réel ne correspond pas au stock théorique de Strator (maximum 20).']
+  tabac: ['Contrôle tabac · écarts de stock', 'À faire une fois par semaine, le mercredi. Déclarez seulement les références dont le stock réel ne correspond pas au stock théorique de Strator (maximum 20).'],
+  corriger: ['À corriger en priorité', 'Détecté automatiquement à chaque synchro Strator (Autres et Logista) : stocks négatifs, prix d’achat à corriger, fiches à contrôler.']
 };
 function check() { drSave(); var b = $('save'); if (b) b.disabled = done || !chk(); }
 
@@ -197,7 +198,7 @@ function go(v) {
   if (!B.user) { loginView(); return; }
   var gr = (B.gerants || []).indexOf(B.user.nom) >= 0;
   if (B.user.nom === 'Extra' && v !== 'cloture') v = 'home';
-  if ((v === 'depots' || v === 'prix' || v === 'rep' || v === 'strator') && !gr) v = 'home';
+  if ((v === 'depots' || v === 'prix' || v === 'rep' || v === 'strator' || v === 'corriger') && !gr) v = 'home';
   if ((v === 'ctrl' || v === 'tabac') && !DRRES && drGet()) { drPrompt(v); return; }
   DRM = '';
   L = []; done = false; window.okSave = false; chk = function () { return false; };
@@ -206,7 +207,7 @@ function go(v) {
   $('sub').textContent = i ? i[0] : 'Choisissez le contrôle à effectuer';
   $('info').style.display = i ? 'block' : 'none'; $('info').textContent = i ? i[1] : '';
   $('back').style.display = i && (v === 'stock' || v === 'tabac' || v === 'ctrl' || v === 'cloture') ? 'block' : 'none'; $('back2').style.display = i ? 'block' : 'none';
-  if (v === 'stock') stockView(); else if (v === 'tabac') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'metro') metroStart(); else if (v === 'demandes') demStart(); else if (v === 'cmds') cmStart(); else if (v === 'strator') stStart(); else if (v === 'rep') repStart(); else home();
+  if (v === 'stock') stockView(); else if (v === 'tabac') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'metro') metroStart(); else if (v === 'demandes') demStart(); else if (v === 'cmds') cmStart(); else if (v === 'strator') stStart(); else if (v === 'corriger') corStart(); else if (v === 'rep') repStart(); else home();
   window.scrollTo(0, 0);
 }
 
@@ -1078,7 +1079,8 @@ function strLoad(force) {
   if (!force && STR.d && Date.now() - STR.t < 30000) { strPaint(); return; }
   google.script.run.withSuccessHandler(function (r) { STR.d = r; STR.t = Date.now(); strPaint(); }).withFailureHandler(function () {}).getStrator(stkP());
 }
-function strPaint() { var e = $('hm_str'); if (e && STR.d) e.innerHTML = strHtml(STR.d); }
+function strPaint() { var e = $('hm_str'); if (e && STR.d) e.innerHTML = strHtml(STR.d); var c = $('cor_v'); if (c && STR.d) c.innerHTML = strHtml(STR.d, 1); }
+function corStart() { $('view').innerHTML = '<div id="cor_v"><div class="mu" style="margin:14px 0">Chargement…</div></div>'; if (STR.d) strPaint(); strLoad(true); }
 function strVu() { google.script.run.withSuccessHandler(function () { strLoad(true); }).withFailureHandler(function () {}).stratorVu(stkP()); }
 var STRS = {s: null, chk: false, busy: false, msg: '', ok: false, skip: false};
 function strRepaint() { if (typeof strPaint === 'function') strPaint(); if ($('ct_go')) ctrlHub(); }
@@ -1157,7 +1159,7 @@ function scBarre(d) {
     ok.map(function (x) { return '<div style="font-size:13px;padding:6px 0;border-top:1px solid #f1e8d6"><b>' + esc(x.nom) + '</b> <span class="mu">· ' + esc(x.src) + '</span><br><span class="mu">' + (x.statut === 'Corrigé' ? 'Stock ' + x.avant + ' → ' + x.apres : 'Produit introuvable dans Strator') + ' · marqué par ' + esc(x.par) + ' · vérifié ' + scFmt(x.verif) + '</span></div>'; }).join('') + '</details>';
   return h;
 }
-function strHtml(d) {
+function strHtml(d, full) {
   var sy = d.sync, age = sy ? (Date.now() - sy.t) / 3600000 : 9999, col = age <= 36 ? '#2e7d32' : (age <= 96 ? '#b7791f' : '#c62828'), bg = age <= 36 ? '#e3f1e6' : (age <= 96 ? '#fbefd2' : '#f8dedb');
   var lab = sy ? (age <= 36 ? '✅ À jour' : '⚠️ À rafraîchir') : '⚠️ Jamais synchronisé';
   var h = '<div style="background:#FCF8F1;border:1px solid #E3D3B8;border-radius:22px;padding:16px;margin:12px 0;box-shadow:0 3px 10px rgba(80,50,20,.08)">' +
@@ -1171,7 +1173,7 @@ function strHtml(d) {
     if (d.nbAValider > 8) h += '<div class="mu" style="font-size:12px;margin-top:6px">… et ' + (d.nbAValider - 8) + ' autre(s) plus anciens.</div>';
     h += '<button class="btn" style="margin-top:10px" onclick="strVu()">J’ai vu, c’est bon</button></div>';
   }
-  var an = d.anomalies, al = '', cm = scMap(d);
+  var an = d.anomalies, al = '', cp = '', cm = scMap(d);
   var scExtra = function (x, i) {
     var c = cm[scCle(x)];
     if (c && c.statut === 'À vérifier') return '<div style="margin-top:6px;background:#FCF8F1;border:1px dashed #C9AE82;border-radius:10px;padding:6px 10px;font-size:12.5px;color:#8A6440">⏳ À vérifier · marqué par ' + esc(c.par) + ' ' + scFmt(c.le) + ' <a href="#" style="margin-left:6px" onclick="scMarquer(' + i + ',1);return false">Annuler</a></div>';
@@ -1191,6 +1193,12 @@ function strHtml(d) {
       bloc('📉', 'stocks négatifs', 'À faire : recompter en rayon et saisir les livraisons ou ventes oubliées.', an.neg, function (x) { return 'Stock ' + x.stock + ' · vente ' + Number(x.pv).toFixed(2).replace('.', ',') + ' €'; }, true, scExtra) +
       bloc('💶', 'prix d’achat à corriger', 'À faire : renseigner le bon prix d’achat dans la fiche Strator.', an.achat, function (x) { return x.pb + ' · stock ' + x.stock; }, false) +
       bloc('🔎', 'fiches à contrôler de près', 'À faire : doublons à fusionner, stocks anormaux à recompter, produits surveillés.', an.ctrl, function (x) { return x.pb; }, false) + '</div>';
+    var att = (d.corr || []).filter(function (x) { return x.statut === 'À vérifier'; }).length, chip = function (ico, n, lab) { return '<span style="background:#fff;border:1px solid #eadfcb;border-radius:12px;padding:4px 10px;font-size:13px;white-space:nowrap">' + ico + ' <b>' + n + '</b> ' + lab + '</span>'; };
+    cp = '<div role="button" onclick="go(\'corriger\')" style="cursor:pointer;background:' + (tot ? '#FFF3F0' : '#E8F5EA') + ';border:1px solid ' + (tot ? '#E8B4A8' : '#BFDCC4') + ';border-radius:22px;padding:16px;margin:12px 0;box-shadow:0 3px 10px rgba(80,50,20,.08)">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px">' + (tot ? '🚨 À corriger en priorité' : '✅ Aucune correction urgente') + '</b>' + (tot ? '<span style="background:#c62828;color:#fff;font-weight:800;font-size:12.5px;border-radius:12px;padding:4px 10px">' + tot + '</span>' : '') + '</div>' +
+      (tot ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">' + chip('📉', nN, 'stock' + (nN > 1 ? 's' : '') + ' négatif' + (nN > 1 ? 's' : '')) + chip('💶', nA, 'prix d’achat') + chip('🔎', nC, 'fiche' + (nC > 1 ? 's' : '')) + '</div>' : '') +
+      (att ? '<div style="margin-top:8px;font-size:13px;color:#8A6440">⏳ ' + att + ' correction' + (att > 1 ? 's' : '') + ' à vérifier avec Strator</div>' : '') +
+      '<div style="margin-top:10px;font-weight:800;font-size:14px;color:#8A6440">Ouvrir le détail →</div></div>';
   }
   var act = d.actif !== false, bz = STRS.busy;
   if (d.err && act) h += '<div class="msg" style="margin-top:10px;background:#fbefd2">⚠️ Dernière tentative automatique échouée ' + strAgo(d.err.t) + ' : ' + esc(d.err.msg) + '</div>';
@@ -1199,7 +1207,8 @@ function strHtml(d) {
   if (STRS.msg) h += '<div class="mu" style="font-size:13px;margin-top:8px">' + esc(STRS.msg) + '</div>';
   h += '<div class="mu" style="font-size:12px;margin-top:8px">Synchronisation automatique chaque nuit vers 2 h (Autres et Logista), et proposée au début d’un contrôle. La session Strator est refermée seule à la fin.</div>';
   h += '<button class="btn" style="margin-top:8px;width:100%" onclick="strActif(' + (act ? 'false' : 'true') + ')">' + (act ? '⏻ Désactiver la synchronisation' : '✅ Réactiver la synchronisation') + '</button>';
-  return al + h + '</div>';
+  if (full) return al || '<div class="mu" style="margin:14px 0">Chargement…</div>';
+  return cp + h + '</div>';
 }
 // Bandeau d'accueil : impact des 30 derniers jours
 function homeStock() {
@@ -3052,7 +3061,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.37';
+var APP_VERSION = '4.38';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3077,6 +3086,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.38', d: '9 décembre 2026', t: ['Accueil des gérants : la carte « À corriger en priorité » reste, en version courte (total, stocks négatifs, prix d’achat, fiches, corrections à vérifier). Un appui ouvre un écran dédié avec toutes les listes, les boutons « J’ai corrigé » et « Vérifier avec Strator ».']},
   {v: '4.37', d: '9 décembre 2026', t: ['Stock Strator : la synchro lit maintenant aussi l’onglet Logista (tabac, CBD, vape…), en plus d’« Autres ». Les stocks négatifs corrigés dans Logista disparaissent enfin de « À corriger en priorité ».', 'Stocks négatifs : bouton « J’ai corrigé » sur chaque ligne (gérants), puis « Vérifier avec Strator » : l’app relit Strator, retire ce qui est vraiment corrigé et remet dans la liste ce qui est encore négatif. La vérification se fait aussi après la synchro de nuit.']},
   {v: '4.36', d: '9 décembre 2026', t: ['Gérants : dans le détail d’une clôture ou d’un changement d’équipe en double, un bouton permet de supprimer le rapport en trop. Une confirmation montre ce qui est gardé et le total des dépôts avant et après.', 'La suppression retire aussi le rapport des feuilles Clôtures, Historique caisse (donc Suivi caisse et Suivi clôtures) et FDJ Nickel, et marque ses lignes de dépôt comme supprimées. Une copie est gardée dans la feuille « Doublons supprimés ». Refusée si les espèces sont déjà préparées ou déposées.']},
   {v: '4.35', d: '9 décembre 2026', t: ['Détail d’un contrôle : boutons jour précédent et jour suivant avec la date, petite barre de la semaine, et en bas le détail par employé du jour. Plus besoin de revenir à la liste pour passer à une autre clôture.', 'Télécollecte : le détail d’un jour montre le montant du TPE 1 et du TPE 2 en plus du total, pour suivre la banque sans calcul. Le bouton « Elle est apparue » reste neutre et ne devient vert qu’une fois cliqué.', 'La synchronisation Strator de nuit passe à 2 h.']},
