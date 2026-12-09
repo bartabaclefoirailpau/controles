@@ -2777,7 +2777,8 @@ function hiNavHtml(x) {
       cl = l.filter(function (q) { return q.t === 'Clôture du soir'; })[0], col = cl ? (HST[cl.st] || '#777') : (l.length ? '#8A6440' : '#d9cfbd');
     strip += '<div' + (l.length ? ' onclick="hiJourAller(\'' + iso + '\')"' : '') + ' style="flex:1;text-align:center;font-size:12px;padding:4px 0;border-radius:8px;' + (iso === x.d ? 'background:#8A6440;color:#fff;font-weight:600' : 'color:#7a6850') + (l.length ? ';cursor:pointer' : '') + '">' + 'LMMJVSD'.charAt(i) + '<br><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + col + '"></span></div>';
   }
-  return '<div style="display:flex;align-items:stretch;gap:8px;margin:0 0 8px">' + bt(pv, false) + '<div style="flex:1;border:1px solid #E3D3B8;border-radius:14px;background:#FCF8F1;text-align:center;padding:6px 4px"><div style="font-size:12px;color:#7a6850">' + esc(hiJourLib(x.d, 0)) + '</div><div style="font-size:18px;font-weight:500">' + esc(x.d.slice(8, 10) + '/' + x.d.slice(5, 7) + '/' + x.d.slice(0, 4)) + '</div></div>' + bt(nx, true) + '</div>' +
+  var ms = HI.msg ? '<div class="msg" style="background:#d4edda;margin:0 0 8px">' + esc(HI.msg) + '</div>' : ''; HI.msg = '';
+  return ms + '<div style="display:flex;align-items:stretch;gap:8px;margin:0 0 8px">' + bt(pv, false) + '<div style="flex:1;border:1px solid #E3D3B8;border-radius:14px;background:#FCF8F1;text-align:center;padding:6px 4px"><div style="font-size:12px;color:#7a6850">' + esc(hiJourLib(x.d, 0)) + '</div><div style="font-size:18px;font-weight:500">' + esc(x.d.slice(8, 10) + '/' + x.d.slice(5, 7) + '/' + x.d.slice(0, 4)) + '</div></div>' + bt(nx, true) + '</div>' +
     '<div style="display:flex;gap:4px;margin:0 0 10px">' + strip + '</div>';
 }
 function hiEmpHtml(x) {
@@ -2786,6 +2787,36 @@ function hiEmpHtml(x) {
     return '<div onclick="hiVoir(\'' + i.ref + '\')" style="display:flex;justify-content:space-between;gap:8px;padding:9px 0;cursor:pointer;' + (k ? 'border-top:1px solid #f1e8d6;' : '') + '"><span><b style="font-weight:' + (i.ref === x.ref ? '700' : '500') + '">' + esc(i.par) + '</b><br><small>' + esc(i.t) + ' · ' + esc(i.h) + '</small></span><span style="text-align:right">' + (i.st ? '<b style="color:' + (HST[i.st] || '#777') + '">● ' + esc(i.st) + '</b>' : '') + '</span></div>';
   }).join('') + '</div>';
 }
+function hiDblHtml(x) {
+  if (!HI.r.gerant || x.nf || !/^(Clôture du soir|Changement d.équipe)$/.test(x.t)) return '';
+  var o = hiJourItems(x.d).filter(function (i) { return i.t === x.t && i.ref !== x.ref; });
+  if (!o.length) return '';
+  return '<div id="hi_dbl" style="margin:12px 0"><div class="msg" style="background:#fff3cd;color:#664d03">Il y a ' + (o.length + 1) + ' rapports « ' + esc(x.t) + ' » ce jour-là. Si celui-ci est un doublon, vous pouvez le supprimer.</div>' +
+    '<button class="nvb" style="margin-top:8px;background:#f8d7da;color:#8a1f1f" onclick="hiDblApercu(\'' + x.ref + '\')">Supprimer ce rapport (' + esc(x.h) + ' · ' + esc(x.par) + ')</button></div>';
+}
+function hiDblMsg(t, ko) { var b = $('hi_dbl'); if (b) b.innerHTML = '<div class="msg" style="background:' + (ko ? '#f8d7da' : '#fff3cd') + '">' + esc(t) + '</div>'; }
+function hiDblApercu(ref) {
+  var b = $('hi_dbl'); if (!b) return; b.innerHTML = '<div class="msg">Vérification…</div>';
+  google.script.run.withSuccessHandler(function (r) { hiDblConfirm(ref, r); }).withFailureHandler(function (e) { hiDblMsg((e && e.message) || 'Erreur', true); })
+    .clotureDoublonSupprimer({employe: B.user.nom, pin: B.user.pin, extraNom: '', ref: ref, apercu: 1});
+}
+function hiDblConfirm(ref, r) {
+  var x = HI.r.items.filter(function (i) { return i.ref === ref; })[0], b = $('hi_dbl'); if (!x || !b) return;
+  var cl = x.t === 'Clôture du soir', dep = !cl ? '' : (r.avant !== r.apres ? '<div style="display:flex;justify-content:space-between;padding:3px 0"><span>Dépôt du ' + esc(x.d.slice(8, 10) + '/' + x.d.slice(5, 7)) + '</span><span><span style="color:#7a6850;text-decoration:line-through">' + eur(r.avant) + '</span> → <b style="font-weight:500">' + eur(r.apres) + '</b></span></div>' : '<div class="mu" style="font-size:13px;margin-top:6px">Le dépôt du jour est déjà à jour (' + eur(r.apres) + ').</div>');
+  b.innerHTML = '<div class="dj"><b>Supprimer ce doublon ?</b><div style="margin-top:8px;font-size:13px"><span style="color:#8a1f1f">À supprimer : ' + esc(x.t) + ' · ' + esc(x.h) + ' · ' + esc(x.par) + '</span><br><span style="color:#2e7d32">À garder : ' + r.garde.map(function (g) { return esc(g.h + ' · ' + g.par); }).join(' ; ') + '</span></div>' + dep +
+    '<div class="mu" style="font-size:12px;margin-top:8px">Les feuilles de suivi se mettent à jour seules. Le rapport supprimé est copié dans la feuille « Doublons supprimés » : rien n’est perdu.</div>' +
+    (r.bloque ? '<div class="msg" style="background:#fff3cd;color:#664d03;margin-top:8px">' + esc(r.bloque) + '</div><button class="nvb" style="margin-top:8px" onclick="hiVoir(\'' + ref + '\')">Fermer</button>' :
+      '<div style="display:flex;gap:8px;margin-top:10px"><button class="nvb" style="flex:1;margin:0" onclick="hiVoir(\'' + ref + '\')">Annuler</button><button class="nvb" style="flex:1;margin:0;background:#c62828;color:#fff" onclick="hiDblGo(\'' + ref + '\',this)">Oui, supprimer</button></div>') + '</div>';
+}
+function hiDblGo(ref, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = 'Suppression…'; }
+  google.script.run.withSuccessHandler(function (r) {
+    HI.r.items = HI.r.items.filter(function (i) { return i.ref !== ref; });
+    HI.msg = 'Doublon supprimé. Dépôts et feuilles de suivi mis à jour' + (r.apres || r.apres === 0 ? ' (total du jour : ' + eur(r.apres) + ')' : '') + '.';
+    var k = r.garde && r.garde[0] ? r.garde[0].ref : ''; if (k && HI.r.items.some(function (i) { return i.ref === k; })) hiVoir(k); else hiRetour();
+  }).withFailureHandler(function (e) { hiDblMsg((e && e.message) || 'Erreur', true); })
+    .clotureDoublonSupprimer({employe: B.user.nom, pin: B.user.pin, extraNom: '', ref: ref});
+}
 function hiVoir(ref) {
   var x = HI.r.items.filter(function (i) { return i.ref === ref; })[0]; if (!x) return;
   if (!HI.det) HI.sy = window.pageYOffset || 0; HI.det = 1; HI.curT = x.t;
@@ -2793,7 +2824,7 @@ function hiVoir(ref) {
   var st = x.st ? ' <b style="color:' + (HST[x.st] || '#777') + '">● ' + esc(x.st) + '</b>' : '';
   $('view').innerHTML = '<div class="bn" style="background:#8A6440"><span>Détail du contrôle</span></div><button class="nvb" style="width:auto;padding:6px 12px;font-size:14px;margin:8px 0" onclick="hiRetour()">‹ Retour à la liste</button>' + hiNavHtml(x) +
     '<div class="line">' + hiBadge(x.t) + ' <b>' + esc(x.d.slice(8, 10) + '/' + x.d.slice(5, 7) + '/' + x.d.slice(0, 4)) + ' · ' + esc(x.h) + ' · ' + esc(x.par) + '</b>' + st + '<p class="lg">' + esc(x.res) + '</p>' + hiCouvHtml(x) + '</div>' +
-    '<div id="hi_pdf" class="lg" style="margin:10px 0">Chargement du rapport…</div>' + hiEmpHtml(x) +
+    '<div id="hi_pdf" class="lg" style="margin:10px 0">Chargement du rapport…</div>' + hiEmpHtml(x) + hiDblHtml(x) +
     '<button class="nvb" style="margin:8px 0" onclick="hiRetour()">‹ Retour à la liste</button>';
   window.scrollTo(0, 0);
   if (x.nd) {
@@ -2980,7 +3011,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.35';
+var APP_VERSION = '4.36';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3005,6 +3036,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.36', d: '9 décembre 2026', t: ['Gérants : dans le détail d’une clôture ou d’un changement d’équipe en double, un bouton permet de supprimer le rapport en trop. Une confirmation montre ce qui est gardé et le total des dépôts avant et après.', 'La suppression retire aussi le rapport des feuilles Clôtures, Historique caisse (donc Suivi caisse et Suivi clôtures) et FDJ Nickel, et marque ses lignes de dépôt comme supprimées. Une copie est gardée dans la feuille « Doublons supprimés ». Refusée si les espèces sont déjà préparées ou déposées.']},
   {v: '4.35', d: '9 décembre 2026', t: ['Détail d’un contrôle : boutons jour précédent et jour suivant avec la date, petite barre de la semaine, et en bas le détail par employé du jour. Plus besoin de revenir à la liste pour passer à une autre clôture.', 'Télécollecte : le détail d’un jour montre le montant du TPE 1 et du TPE 2 en plus du total, pour suivre la banque sans calcul. Le bouton « Elle est apparue » reste neutre et ne devient vert qu’une fois cliqué.', 'La synchronisation Strator de nuit passe à 2 h.']},
   {v: '4.34', d: '8 décembre 2026', t: ['Stock Strator : plus besoin de favori ni d’ordinateur. Le bouton « Se connecter et synchroniser » demande une confirmation, lit Strator depuis le serveur en environ 30 secondes puis referme la session. Fonctionne depuis le téléphone.', 'Synchronisation automatique chaque nuit vers 3 h.', 'Au début d’un contrôle, l’appli propose de mettre à jour les données Strator (confirmation demandée, bouton « Plus tard » possible).', 'Un bouton permet aux gérants de désactiver toute connexion à Strator, puis de la réactiver.']},
   {v: '4.33', d: '7 décembre 2026', t: ['Télécollecte : même logique que Dépôts. En haut les totaux (à voir apparaître, jours en attente, apparues du mois, ancienneté), puis la liste des jours en attente à cocher avec un seul bouton « Elles sont apparues », puis le calendrier du mois avec le détail du jour, la liste du mois et les dernières télécollectes apparues. Plus de bascule Semaine / Mois.']},
