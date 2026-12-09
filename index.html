@@ -1159,12 +1159,26 @@ function scBarre(d) {
     ok.map(function (x) { return '<div style="font-size:13px;padding:6px 0;border-top:1px solid #f1e8d6"><b>' + esc(x.nom) + '</b> <span class="mu">· ' + esc(x.src) + '</span><br><span class="mu">' + (x.statut === 'Corrigé' ? 'Stock ' + x.avant + ' → ' + x.apres : 'Produit introuvable dans Strator') + ' · marqué par ' + esc(x.par) + ' · vérifié ' + scFmt(x.verif) + '</span></div>'; }).join('') + '</details>';
   return h;
 }
+function scEur(v) { return Number(v).toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €'; }
+function scNb(v) { return Number(v).toLocaleString('fr-FR', {maximumFractionDigits: 0}); }
+function scStockHtml(x) {
+  var t = x.tabac, a = x.autres, f = x.fdj, tv = t.vs || t.valeur, av = a.valeur + f.valeur, an = a.n + f.n, ans = a.ns + f.ns, au = a.u + f.u;
+  var card = function (ico, titre, sub, val, lignes) {
+    return '<div style="margin-top:10px;background:#fff;border:1px solid #eadfcb;border-radius:14px;padding:10px 12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:14px">' + ico + ' ' + titre + '</b><b style="font-size:19px;color:#8A6440;white-space:nowrap">' + val + '</b></div><div class="mu" style="font-size:12.5px;margin-top:2px">' + sub + '</div>' + lignes + '</div>';
+  }, ln = function (lab, v, fort) { return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid #f1e8d6' + (fort ? ';font-weight:700' : '') + '"><span>' + lab + '</span><span style="white-space:nowrap">' + v + '</span></div>'; };
+  var lt = ln('Valeur stock (commission incluse)', scEur(tv), true);
+  if (t.hc) lt += ln('Hors commission', scEur(t.hc)) + ln('Commission incluse', scEur(tv - t.hc));
+  var la = ln('🎟️ dont FDJ jeux instantanés', scEur(f.valeur), true) + '<div class="mu" style="font-size:12px;padding:0 0 5px">' + f.n + ' produits · ' + f.ns + ' en stock · ' + scNb(f.u) + ' tickets</div>' + ln('Autres produits (hors FDJ)', scEur(a.valeur)) + '<div class="mu" style="font-size:12px;padding:0 0 2px">' + a.n + ' produits · ' + a.ns + ' en stock · ' + scNb(a.u) + ' articles</div>';
+  return card('🚬', 'Tabac · Logista', t.n + ' produits · ' + t.ns + ' en stock · ' + scNb(t.u) + ' articles', scEur(tv), lt) +
+    card('🛒', 'Autres', an + ' produits · ' + ans + ' en stock · ' + scNb(au) + ' articles (FDJ comprise : ' + scNb(f.u) + ' tickets)', scEur(av), la) +
+    '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;font-size:13.5px"><b>Stock valorisé total</b><b style="font-size:16px">' + scEur(tv + av) + '</b></div>';
+}
 function strHtml(d, full) {
   var sy = d.sync, age = sy ? (Date.now() - sy.t) / 3600000 : 9999, col = age <= 36 ? '#2e7d32' : (age <= 96 ? '#b7791f' : '#c62828'), bg = age <= 36 ? '#e3f1e6' : (age <= 96 ? '#fbefd2' : '#f8dedb');
   var lab = sy ? (age <= 36 ? '✅ À jour' : '⚠️ À rafraîchir') : '⚠️ Jamais synchronisé';
   var h = '<div style="background:#FCF8F1;border:1px solid #E3D3B8;border-radius:22px;padding:16px;margin:12px 0;box-shadow:0 3px 10px rgba(80,50,20,.08)">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px">🔗 Stock Strator</b><span style="background:' + bg + ';color:' + col + ';font-weight:800;font-size:12.5px;border-radius:12px;padding:4px 10px;white-space:nowrap">' + lab + '</span></div>';
-  h += '<div class="mu" style="font-size:13px;margin-top:8px">' + (sy ? 'Dernière synchro ' + strAgo(sy.t) + ' · ' + sy.n + ' produits · stock valorisé ' + Math.round(d.valeur).toLocaleString('fr-FR') + ' €' : 'Aucune donnée Strator reçue pour l’instant.') + '</div>';
+  h += '<div class="mu" style="font-size:13px;margin-top:8px">' + (sy ? 'Dernière synchro ' + strAgo(sy.t) + (d.detail ? '' : ' · ' + sy.n + ' produits · stock valorisé ' + Math.round(d.valeur).toLocaleString('fr-FR') + ' €') : 'Aucune donnée Strator reçue pour l’instant.') + '</div>' + (sy && d.detail ? scStockHtml(d.detail) : '');
   if (d.nbAValider) {
     h += '<div style="margin-top:12px;background:#fff;border:1px solid #eadfcb;border-radius:14px;padding:10px 12px"><b style="font-size:13.5px">🆕 ' + d.nbAValider + ' nouveauté' + (d.nbAValider > 1 ? 's' : '') + ' à vérifier</b>';
     d.aValider.slice(-8).reverse().forEach(function (x) {
@@ -3061,7 +3075,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.38';
+var APP_VERSION = '4.39';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3086,6 +3100,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.39', d: '9 décembre 2026', t: ['Carte Stock Strator (gérants) : détail séparé pour le tabac Logista (nombre de produits, en stock, articles, valeur stock avec commission, hors commission et commission incluse comme dans Strator) et pour Autres, avec une ligne FDJ jeux instantanés (valeur, produits, tickets) et le total du stock valorisé.']},
   {v: '4.38', d: '9 décembre 2026', t: ['Accueil des gérants : la carte « À corriger en priorité » reste, en version courte (total, stocks négatifs, prix d’achat, fiches, corrections à vérifier). Un appui ouvre un écran dédié avec toutes les listes, les boutons « J’ai corrigé » et « Vérifier avec Strator ».']},
   {v: '4.37', d: '9 décembre 2026', t: ['Stock Strator : la synchro lit maintenant aussi l’onglet Logista (tabac, CBD, vape…), en plus d’« Autres ». Les stocks négatifs corrigés dans Logista disparaissent enfin de « À corriger en priorité ».', 'Stocks négatifs : bouton « J’ai corrigé » sur chaque ligne (gérants), puis « Vérifier avec Strator » : l’app relit Strator, retire ce qui est vraiment corrigé et remet dans la liste ce qui est encore négatif. La vérification se fait aussi après la synchro de nuit.']},
   {v: '4.36', d: '9 décembre 2026', t: ['Gérants : dans le détail d’une clôture ou d’un changement d’équipe en double, un bouton permet de supprimer le rapport en trop. Une confirmation montre ce qui est gardé et le total des dépôts avant et après.', 'La suppression retire aussi le rapport des feuilles Clôtures, Historique caisse (donc Suivi caisse et Suivi clôtures) et FDJ Nickel, et marque ses lignes de dépôt comme supprimées. Une copie est gardée dans la feuille « Doublons supprimés ». Refusée si les espèces sont déjà préparées ou déposées.']},
