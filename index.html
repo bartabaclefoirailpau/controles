@@ -221,6 +221,7 @@ var INFO = {
   hist: ['Contrôles de l’équipe', 'Tous les contrôles faits et validés par l’équipe, par date et par type, avec leur rapport. Un contrôle fait sans l’application peut être déclaré ici.'],
   ctrl: ['Contrôle de stock', 'Choisissez les familles à contrôler (boissons, vape, CBD, articles fumeurs, FDJ, confiserie) : vous pouvez en enchaîner plusieurs. Déclarez seulement les produits dont le stock réel ne correspond pas au stock théorique de Strator. À la fin, envoyez le rapport : les gérants le valident, puis Strator est mis à jour.'],
   tabac: ['Contrôle tabac · Strator', 'Synchronisez Strator, choisissez les familles, puis comptez article par article en comparant au stock théorique affiché. Vous pouvez continuer un autre jour : l’avancement est gardé.'],
+  autres: ['Contrôle des autres produits (Strator)', 'Boissons, vape, CBD, articles fumeurs, jeux à gratter, confiserie : comptez chaque article face au stock théorique de Strator. Avant de terminer une famille, le stock est revérifié.'],
   tabacold: ['Contrôle tabac · écarts de stock (ancien écran)', 'Déclarez seulement les références dont le stock réel ne correspond pas au stock théorique de Strator (maximum 20).'],
   corriger: ['À corriger en priorité', 'Détecté automatiquement à chaque synchro Strator (Autres et Logista) : stocks négatifs, prix d’achat à corriger, fiches à contrôler.']
 };
@@ -238,8 +239,8 @@ function go(v) {
   var i = INFO[v];
   $('sub').textContent = i ? i[0] : 'Choisissez le contrôle à effectuer';
   $('info').style.display = i ? 'block' : 'none'; $('info').textContent = i ? i[1] : '';
-  $('back').style.display = i && (v === 'stock' || v === 'tabac' || v === 'ctrl' || v === 'cloture') ? 'block' : 'none'; $('back2').style.display = i ? 'block' : 'none';
-  if (v === 'stock') stockView(); else if (v === 'tabac') tcStart(); else if (v === 'tabacold') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'metro') metroStart(); else if (v === 'demandes') demStart(); else if (v === 'cmds') cmStart(); else if (v === 'strator') stStart(); else if (v === 'corriger') corStart(); else if (v === 'rep') repStart(); else home();
+  $('back').style.display = i && (v === 'stock' || v === 'tabac' || v === 'autres' || v === 'ctrl' || v === 'cloture') ? 'block' : 'none'; $('back2').style.display = i ? 'block' : 'none';
+  if (v === 'stock') stockView(); else if (v === 'tabac') { TC.mode = 'tabac'; tcStart(); } else if (v === 'autres') { TC.mode = 'autres'; tcStart(); } else if (v === 'tabacold') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'metro') metroStart(); else if (v === 'demandes') demStart(); else if (v === 'cmds') cmStart(); else if (v === 'strator') stStart(); else if (v === 'corriger') corStart(); else if (v === 'rep') repStart(); else home();
   window.scrollTo(0, 0);
 }
 
@@ -1341,7 +1342,8 @@ function ctrlHub() {
   var tl = STK.last && STK.last['Contrôle tabac'], tp, now0 = new Date(), iso0 = plIso(new Date(now0.getFullYear(), now0.getMonth(), now0.getDate()));
   if (!STK.last) tp = '<span class="sb todo">…</span>'; else if (tl && tl.d === iso0) tp = '<span class="sb fait">Fait aujourd’hui</span>'; else if (!tl) tp = '<span class="sb todo">Jamais contrôlé</span>'; else tp = plChip('tabac', tl.d);
   t += '<div class="fm" style="cursor:pointer" onclick="go(\'tabac\')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center"><b>Tabac</b>' + tp + '</div><small class="mu">' + (STK.last ? (tl ? 'Dernier contrôle : ' + esc(plJourAff(tl.d)) + ' · ' + esc(tl.par) + (tl.st ? ' · ' + esc(tl.st) : '') : 'Aucun contrôle enregistré') + (tl ? couvTxt('tabac') : '') + '<br>' + plLigne('tabac', tl ? tl.d : '') : 'Lecture du dernier contrôle…') + '<br>Ouvre la saisie des écarts par référence (séparée des autres familles).</small></div><span style="font-size:22px;color:#8A6440;align-self:center">›</span></div>';
-  h.groupes.forEach(function (g) {
+  t += '<button class="tile" onclick="go(\'autres\')"><b>Boissons, vape, CBD, fumeurs, jeux à gratter, confiserie</b><span>Contrôle sur les articles Strator, écran article par article, avec le stock théorique revérifié avant de terminer.</span></button>';
+  (gr ? h.groupes : []).forEach(function (g) {
     var d = STK.done.filter(function (x) { return x.groupe === g.id; })[0], p, last;
     if (d) p = '<span class="sb cours">À envoyer · ' + stkEur(d.impact) + '</span>';
     else if (g.faitAuj) p = '<span class="sb fait">Fait aujourd’hui</span>';
@@ -1936,7 +1938,7 @@ function lgLoad() {
   if (LGREF !== null || !B || !B.user) return; LGREF = {};
   google.script.run.withSuccessHandler(function (r) { LGREF = (r && r.map) || {}; try { strPaint(); } catch (e) {} try { if (ST && ST.d && $('view') && $('view').querySelector('.dj')) stView(); } catch (e) {} }).withFailureHandler(function () { LGREF = null; }).tabacRefs(stkP());
 }
-function lgp(nom) { var r = LGREF && LGREF[String(nom || '').trim().toLowerCase()]; return r ? ' <span class="tcp" style="font-size:12px;padding:1px 9px">Logista ' + esc(r) + '</span>' : ''; }
+function lgp(nom) { var r = TC.mode !== 'autres' && LGREF && LGREF[String(nom || '').trim().toLowerCase()]; return r ? ' <span class="tcp" style="font-size:12px;padding:1px 9px">Logista ' + esc(r) + '</span>' : ''; }
 var ST = null;
 function stStart() {
   lgLoad();
@@ -3141,12 +3143,13 @@ function tcHeure(s) {
   var d = new Date(+m[1], +m[2] - 1, +m[3]), j = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'][d.getDay()];
   return (d.toDateString() === new Date().toDateString() ? 'aujourd’hui' : j + ' ' + m[3] + '/' + m[2]) + ' ' + m[4] + ':' + m[5];
 }
-function tcCall(fn, p, ok, ko) { google.script.run.withSuccessHandler(ok).withFailureHandler(ko || tcErr)[fn](stkP(p || {})); }
+function tcCall(fn, p, ok, ko) { var q = p || {}; q.mode = TC.mode || 'tabac'; google.script.run.withSuccessHandler(ok).withFailureHandler(ko || tcErr)[fn](stkP(q)); }
+function tcEnvoyer() { ldRun('Envoi du rapport…', ['Préparation', 'Envoi aux gérants']); tcCall('tabacCtrlEnvoyer', {}, function (r) { ldDone(function () { if (r && r.rapport) { drClear(); DRM = ''; ctrlRapport(r.rapport); } else { tcStart(); } }); }, stkErr); }
 function tcErr(e) { var m = $('tc_m'); var t = (e && e.message) || String(e); if (m) m.innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(t) + '</div>'; else alert(t); TC.busy = false; }
 function tcVib(n) { try { if (navigator.vibrate) navigator.vibrate(n); } catch (e) {} }
 function tcStart() {
   TC.sel = {}; TC.r = null; TC.end = false; TC.notice = null; $('back').style.display = 'block'; $('back2').style.display = 'block';
-  ldRun('Chargement du contrôle tabac…', ['Demande envoyée', 'Lecture de l’avancement', 'Préparation de l’écran']);
+  ldRun('Chargement du contrôle ' + (TC.mode === 'autres' ? 'des autres produits' : 'tabac') + '…', ['Demande envoyée', 'Lecture de l’avancement', 'Préparation de l’écran']);
   tcCall('tabacCtrlEtat', {}, function (r) { TC.e = r; ldDone(tcHome); }, stkErr);
   tcSyncStatut();
 }
@@ -3171,7 +3174,7 @@ function tcSync() {
 function tcHome() {
   var e = TC.e, ger = tcGer(), h = '', fams = e.fams || [], aFaire = fams.filter(function (f) { return f.statut === 'À faire'; }), tous = e.camp && fams.length && fams.every(function (f) { return f.statut === 'Terminée'; });
   var pct = e.total ? Math.round(e.compte * 100 / e.total) : 0;
-  h += '<div id="tc_m"></div>' + (TC.flash ? '<div class="msg" style="background:#d4edda">' + esc(TC.flash) + '</div>' : ''); TC.flash = ''; h += '<div class="tcc"><div class="tct">Contrôle tabac</div>';
+  h += '<div id="tc_m"></div>' + (TC.flash ? '<div class="msg" style="background:#d4edda">' + esc(TC.flash) + '</div>' : ''); TC.flash = ''; h += '<div class="tcc"><div class="tct">' + (TC.mode === 'autres' ? 'Contrôle des autres produits' : 'Contrôle tabac') + '</div>';
   if (e.camp) h += '<div class="tcs"><b>' + e.compte + ' sur ' + e.total + ' comptés</b> · ' + pct + ' %' + (e.debutPar ? ' · lancé par ' + esc(e.debutPar) + ', ' + tcHeure(e.debut) : '') + '</div><div class="tcb"><i style="width:' + pct + '%"></i></div>';
   else h += '<div class="tcs">Choisissez la ou les familles à contrôler. Vous pouvez en faire une aujourd’hui et le reste un autre jour : l’avancement est gardé jusqu’à la fin.</div>';
   h += '</div>';
@@ -3186,11 +3189,12 @@ function tcHome() {
   });
   var ns = Object.keys(TC.sel).filter(function (k) { return TC.sel[k]; });
   if (aFaire.length) {
-    h += '<div class="rw" style="display:flex;gap:10px"><button class="tcg2" onclick="tcToutes()">Tout le tabac</button></div>';
+    h += '<div class="rw" style="display:flex;gap:10px"><button class="tcg2" onclick="tcToutes()">' + (TC.mode === 'autres' ? 'Tout contrôler' : 'Tout le tabac') + '</button></div>';
     if (ns.length) h += '<button class="tcg" onclick="tcDemarrer()">Commencer : ' + esc(ns.join(', ')) + '</button>';
   }
+  var nEnv = fams.filter(function (f) { return f.statut === 'Terminée' && !f.rapporte; }).length; if (TC.mode === 'autres' && nEnv) h += '<button class="tcg" onclick="tcEnvoyer()">Envoyer le rapport (' + nEnv + ' famille' + (nEnv > 1 ? 's' : '') + ' terminée' + (nEnv > 1 ? 's' : '') + ')</button>';
   if (tous) h += ger ? '<button class="tcg" onclick="tcCloturer()">Clôturer le contrôle complet</button>' : '<div class="tcc"><div class="tcs"><b>Contrôle complet.</b> Les gérants le clôturent.</div></div>';
-  if (ger) h += '<p style="text-align:center;margin-top:18px"><a href="#" onclick="go(\'tabacold\');return false" style="color:#8A6440;font-size:13px">Ancien écran de déclaration des écarts</a></p>';
+  if (ger && TC.mode !== 'autres') h += '<p style="text-align:center;margin-top:18px"><a href="#" onclick="go(\'tabacold\');return false" style="color:#8A6440;font-size:13px">Ancien écran de déclaration des écarts</a></p>';
   $('view').innerHTML = h;
 }
 function tcTap(i) {
@@ -3294,7 +3298,7 @@ function tcTout() {
   if (!confirm('Marquer les ' + rest + ' articles restants comme conformes (compté = théorique) ?')) return;
   TC.it.forEach(function (y) { if (y.c === null) tcSet(y, y.theo); }); TC.end = true; tcVib(30); tcCount();
 }
-function tcFlash(r) { TC.flash = r && r.rapport ? 'Contrôle tabac complet : le rapport est parti aux gérants (' + r.rapport.compte + ' références comptées, ' + r.rapport.nb + ' en écart, impact ' + eur(r.rapport.impact) + ').' + (r.rapport.mail ? '' : ' L’e-mail n’est pas parti : prévenez un gérant.') : ''; }
+function tcFlash(r) { if (TC.mode === 'autres') { TC.flash = r && r.rapport ? 'Contrôle clôturé : rapport envoyé aux gérants.' : ''; return; } TC.flash = r && r.rapport ? 'Contrôle tabac complet : le rapport est parti aux gérants (' + r.rapport.compte + ' références comptées, ' + r.rapport.nb + ' en écart, impact ' + eur(r.rapport.impact) + ').' + (r.rapport.mail ? '' : ' L’e-mail n’est pas parti : prévenez un gérant.') : ''; }
 // Règle commune à tous les contrôles : avant de terminer, on resynchronise Strator ; les articles déjà comptés dont le stock a bougé (ventes, livraisons) sont à recompter avec le nouveau théorique.
 function tcTerminer() {
   if (TC.busy) return; TC.busy = true; var fam = TC.r.famille;
@@ -3328,7 +3332,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.44';
+var APP_VERSION = '4.45';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3353,6 +3357,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.45', d: '9 décembre 2026', t: ['Boissons, vape, CBD, articles fumeurs, jeux à gratter et confiserie utilisent maintenant le même écran que le tabac : un article à la fois, stock théorique de Strator, et revérification du stock avant de terminer chaque famille. Le rapport part aux gérants avec le bouton « Envoyer le rapport ».']},
   {v: '4.44', d: '9 décembre 2026', t: ['Le code Logista s’affiche maintenant à côté de chaque article tabac dans « À corriger en priorité », les corrections vérifiées et le Suivi Strator. Un produit ajouté à la main garde son stock Strator quand on rouvre la famille.']},
   {v: '4.43', d: '9 décembre 2026', t: ['Contrôle tabac Strator : quand la dernière famille est terminée (ou quand un gérant clôture), le rapport part automatiquement dans le circuit habituel : écarts avec code Logista, historique des contrôles tabac, e-mail et PDF aux gérants.']},
   {v: '4.42', d: '9 décembre 2026', t: ['Contrôle tabac : avant de terminer une famille, l’appli resynchronise Strator. Si des ventes ont changé le stock d’articles déjà comptés, ils sont à recompter avec le nouveau stock théorique (règle commune à tous les contrôles).']},
