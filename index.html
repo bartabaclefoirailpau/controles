@@ -3136,7 +3136,7 @@ function tcCall(fn, p, ok, ko) { google.script.run.withSuccessHandler(ok).withFa
 function tcErr(e) { var m = $('tc_m'); var t = (e && e.message) || String(e); if (m) m.innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(t) + '</div>'; else alert(t); TC.busy = false; }
 function tcVib(n) { try { if (navigator.vibrate) navigator.vibrate(n); } catch (e) {} }
 function tcStart() {
-  TC.sel = {}; TC.r = null; TC.end = false; $('back').style.display = 'block'; $('back2').style.display = 'block';
+  TC.sel = {}; TC.r = null; TC.end = false; TC.notice = null; $('back').style.display = 'block'; $('back2').style.display = 'block';
   ldRun('Chargement du contrôle tabac…', ['Demande envoyée', 'Lecture de l’avancement', 'Préparation de l’écran']);
   tcCall('tabacCtrlEtat', {}, function (r) { TC.e = r; ldDone(tcHome); }, stkErr);
   tcSyncStatut();
@@ -3229,6 +3229,7 @@ function tcList() {
 }
 function tcCount() {
   var r = TC.r, n = TC.it.length, c = tcCpt(), h = '<div id="tc_m"></div><div id="tc_b"></div>';
+  if (TC.notice && TC.notice.length) h += '<div class="tcw2"><b>Le stock Strator a bougé pendant votre contrôle (ventes).</b> Recomptez ces ' + TC.notice.length + ' article(s) : le théorique a été mis à jour.' + TC.notice.map(function (x) { return '<br>• ' + esc(x.nom) + (x.ref ? ' (Logista ' + esc(x.ref) + ')' : '') + ' : ' + x.avant + ' → ' + x.apres; }).join('') + '</div>';
   h += '<div class="tcc"><div class="tct">' + esc(r.famille) + '</div><div class="tcs"><b>' + c + ' sur ' + n + ' comptés</b>' + (r.debutPar ? ' · commencé par ' + esc(r.debutPar) + ', ' + tcHeure(r.debut) : '') + (r.statut === 'Terminée' ? ' · terminée' : '') + '</div><div class="tcb"><i style="width:' + (n ? Math.round(c * 100 / n) : 0) + '%"></i></div></div>';
   if (TC.ro) h += '<div class="tcw2">Famille terminée : consultation seule. Seuls les gérants peuvent corriger.</div>';
   h += '<div class="tcw"><div class="tcl' + (TC.list ? ' on' : '') + '" id="tcl"><input class="tcq" id="tc_q" placeholder="Code Logista ou nom" value="' + esc(TC.q) + '" oninput="TC.q=this.value;$(\'tc_li\').innerHTML=tcList()"><div id="tc_li">' + tcList() + '</div>' + (TC.ro ? '' : '<button class="tcg2" style="width:100%;margin-top:8px" onclick="tcAjout()">+ Ajouter un produit oublié</button>') + '</div><div class="tcm" id="tcm"></div></div>';
@@ -3241,7 +3242,7 @@ function tcCard() {
   if (TC.end) {
     var ec = TC.it.filter(function (x) { return x.c !== null && x.c !== x.theo; }), h = '<div class="tct" style="color:#2e7d32">✓ Tous les articles sont comptés</div><div class="tcs">' + n + ' articles · ' + (ec.length ? '<span class="tce">' + ec.length + ' écart' + (ec.length > 1 ? 's' : '') + '</span>' : 'aucun écart') + '</div>';
     ec.forEach(function (x) { h += '<div class="tci"><i class="r"></i><div>' + esc(x.nom) + '<small>' + (x.ref ? 'Logista ' + esc(x.ref) : 'Sans code Logista') + ' · théorique ' + x.theo + ' → compté ' + x.c + '</small></div><em class="r">' + (x.c - x.theo > 0 ? '+' : '') + (x.c - x.theo) + '</em></div>'; });
-    if (!TC.ro && TC.r.statut !== 'Terminée') h += '<button class="tcg" onclick="tcTerminer()">Terminer ' + esc(TC.r.famille) + '</button>';
+    if (!TC.ro && TC.r.statut !== 'Terminée') h += '<button class="tcg" onclick="tcTerminer()">Vérifier Strator puis terminer ' + esc(TC.r.famille) + '</button>';
     h += '<button class="tcg2" style="width:100%;margin-top:10px" onclick="TC.end=false;TC.i=0;tcCount()">Revoir les articles</button>';
     m.innerHTML = h; return;
   }
@@ -3284,9 +3285,19 @@ function tcTout() {
   if (!confirm('Marquer les ' + rest + ' articles restants comme conformes (compté = théorique) ?')) return;
   TC.it.forEach(function (y) { if (y.c === null) tcSet(y, y.theo); }); TC.end = true; tcVib(30); tcCount();
 }
+// Règle commune à tous les contrôles : avant de terminer, on resynchronise Strator ; les articles déjà comptés dont le stock a bougé (ventes, livraisons) sont à recompter avec le nouveau théorique.
 function tcTerminer() {
-  if (TC.busy) return; TC.busy = true;
-  var w = setInterval(function () { if (!TCQ.length && !TCQB) { clearInterval(w); tcCall('tabacCtrlTerminer', {famille: TC.r.famille}, function () { TC.busy = false; tcVib([20, 40, 20]); tcStart(); }, tcErr); } else tcPost(); }, 600);
+  if (TC.busy) return; TC.busy = true; var fam = TC.r.famille;
+  $('tcm').innerHTML = '<div class="tct">Vérification du stock Strator…</div><div class="tcs">Je regarde si des ventes ont eu lieu pendant le contrôle (environ 30 secondes). Ne quittez pas l’écran.</div><div class="tcb"><i style="width:60%"></i></div>';
+  var w = setInterval(function () {
+    if (TCQ.length || TCQB) { tcPost(); return; } clearInterval(w);
+    tcCall('stratorSyncNow', {force: 1}, function () {
+      tcCall('tabacCtrlResync', {famille: fam}, function (r) {
+        if (r.changes && r.changes.length) { TC.busy = false; TC.notice = r.changes; tcVib([40, 60, 40]); tcOpen(fam); return; }
+        TC.notice = null; tcCall('tabacCtrlTerminer', {famille: fam}, function () { TC.busy = false; tcVib([20, 40, 20]); tcStart(); }, tcErr);
+      }, function (e) { TC.busy = false; tcErr(e); tcCard(); });
+    }, function (e) { TC.busy = false; tcCard(); tcErr(new Error('Synchronisation Strator impossible : ' + ((e && e.message) || '') + ' Réessayez.')); });
+  }, 600);
 }
 function tcFin() { if (TCQ.length && !confirm('Des comptages ne sont pas encore envoyés. Quitter quand même ?')) return; tcStart(); }
 // --- ajout d'un produit oublié
@@ -3307,7 +3318,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.41';
+var APP_VERSION = '4.42';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3332,6 +3343,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.42', d: '9 décembre 2026', t: ['Contrôle tabac : avant de terminer une famille, l’appli resynchronise Strator. Si des ventes ont changé le stock d’articles déjà comptés, ils sont à recompter avec le nouveau stock théorique (règle commune à tous les contrôles).']},
   {v: '4.41', d: '9 décembre 2026', t: ['Nouveau contrôle tabac relié à Strator : bouton de synchronisation, choix des familles (ou tout le tabac), stock théorique figé au démarrage, comptage un article à la fois avec « Conforme » en un appui et − / + / saisie libre, code Logista sur chaque article, recherche par code ou nom, ajout d’un produit oublié, famille qui passe au vert avec le nom et l’heure de ceux qui l’ont faite, reprise le lendemain. Sur tablette : liste à gauche et article à droite.']},
   {v: '4.40', d: '9 décembre 2026', t: ['Les blocs « Stock Strator » et « À corriger en priorité » sont reliés : chaque ligne Tabac Logista, Autres et FDJ de la carte Stock affiche ses propres points à corriger (stocks négatifs, prix d’achat, fiches), et la carte courte « À corriger » donne la même répartition Tabac, Autres, FDJ. Le Suivi Strator devient un moniteur : il suit tout seul les corrections faites dans « À corriger en priorité ».']},
   {v: '4.39', d: '9 décembre 2026', t: ['Carte Stock Strator (gérants) : détail séparé pour le tabac Logista (nombre de produits, en stock, articles, valeur stock avec commission, hors commission et commission incluse comme dans Strator) et pour Autres, avec une ligne FDJ jeux instantanés (valeur, produits, tickets) et le total du stock valorisé.']},
