@@ -1156,7 +1156,7 @@ function strHtml(d) {
   if (!act) h += '<div class="msg" style="margin-top:10px;background:#f8dedb">⏻ Synchronisation désactivée : aucune connexion à Strator n’est faite.</div>';
   else h += '<button class="btn" style="margin-top:12px;width:100%"' + (bz ? ' disabled' : '') + ' onclick="strGo()">' + (bz ? '⏳ Synchronisation en cours…' : '🔄 Se connecter et synchroniser') + '</button>';
   if (STRS.msg) h += '<div class="mu" style="font-size:13px;margin-top:8px">' + esc(STRS.msg) + '</div>';
-  h += '<div class="mu" style="font-size:12px;margin-top:8px">Synchronisation automatique chaque nuit vers 3 h, et proposée au début d’un contrôle. La session Strator est refermée seule à la fin.</div>';
+  h += '<div class="mu" style="font-size:12px;margin-top:8px">Synchronisation automatique chaque nuit vers 2 h, et proposée au début d’un contrôle. La session Strator est refermée seule à la fin.</div>';
   h += '<button class="btn" style="margin-top:8px;width:100%" onclick="strActif(' + (act ? 'false' : 'true') + ')">' + (act ? '⏻ Désactiver la synchronisation' : '✅ Réactiver la synchronisation') + '</button>';
   return al + h + '</div>';
 }
@@ -1623,11 +1623,18 @@ function tcView() {
   h += '<div class="sec">Dernières apparues</div>' + (hist.length ? hist.map(function (i) { return '<div class="kv"><span>' + esc(tcLib(i)) + ' · apparue en banque</span><b style="font-weight:500">' + eur(TC.by[i].cb) + '</b></div>'; }).join('') : '<p class="lg">Aucune télécollecte apparue pour l’instant.</p>');
   $('view').innerHTML = h;
 }
+function tcTpeHtml(j) {
+  var k = j && j.tpe ? Object.keys(j.tpe).sort() : []; if (!k.length) return '';
+  return '<div style="display:grid;grid-template-columns:repeat(' + Math.min(k.length, 2) + ',1fr);gap:8px;margin:10px 0 2px">' + k.map(function (q) {
+    var v = j.tpe[q], pc = j.cb > 0 ? Math.round(v / j.cb * 100) : 0, n = /^\d+$/.test(q) ? 'TPE ' + q + ' · caisse ' + q : 'TPE ' + q;
+    return '<div style="background:#F0E3CE;border-radius:12px;padding:10px"><div style="font-size:12px;color:#7a6850">' + esc(n) + '</div><div style="font-size:19px;font-weight:600">' + eur(v) + '</div><div style="height:5px;border-radius:3px;background:#e3d3b8;margin-top:6px"><div style="width:' + pc + '%;height:5px;border-radius:3px;background:#8A6440"></div></div></div>';
+  }).join('') + '</div>';
+}
 function tcBloc(iso, sel) {
   var j = TC.by[iso]; if (!j || !(j.cb > 0)) return '';
   var ok = !!j.bq, r = tcRetard(iso, TC.d.auj), jr = function (x) { return x + (x > 1 ? ' jours' : ' jour'); };
-  return '<div class="dj ' + (ok ? 'v' : 'o') + '"><div class="dj1">' + (sel ? '<input type="checkbox"' + (TC.sel[iso] ? ' checked' : '') + ' onchange="tcCoche(\'' + iso + '\',this.checked)" aria-label="Elle est apparue">' : '') + '<div style="flex:1"><b>' + esc(tcLib(iso)) + '</b><small>Carte : ' + eur(j.cb) + '</small></div><b class="dj2">' + eur(j.cb) + '</b></div><span class="dst ' + (ok ? 'ok' : 'wa') + '">' + (ok ? 'Apparue en banque' : 'En attente · ' + (r > 0 ? jr(r) : 'du jour')) + '</span>' +
-    (sel ? '' : '<div><button class="nvb" style="width:auto;padding:8px 14px;font-size:15px;margin:8px 0 0;' + (ok ? '' : 'background:#C6EFCE;color:#14532d;border-color:#2e7d32') + '" onclick="tcTog(\'' + iso + '\')">' + (ok ? 'Remettre « pas encore apparue »' : '✓ Elle est apparue') + '</button></div>') + '</div>';
+  return '<div class="dj ' + (ok ? 'v' : 'o') + '"><div class="dj1">' + (sel ? '<input type="checkbox"' + (TC.sel[iso] ? ' checked' : '') + ' onchange="tcCoche(\'' + iso + '\',this.checked)" aria-label="Elle est apparue">' : '') + '<div style="flex:1"><b>' + esc(tcLib(iso)) + '</b><small>Carte : ' + eur(j.cb) + '</small></div><b class="dj2">' + eur(j.cb) + '</b></div>' + tcTpeHtml(j) + '<span class="dst ' + (ok ? 'ok' : 'wa') + '">' + (ok ? 'Apparue en banque' : 'En attente · ' + (r > 0 ? jr(r) : 'du jour')) + '</span>' +
+    (sel ? '' : '<div><button class="nvb" style="width:auto;padding:8px 14px;font-size:15px;margin:8px 0 0;' + (ok ? '' : 'background:#FCF8F1;color:#8A6440;border-color:#8A6440') + '" onclick="tcTog(\'' + iso + '\')">' + (ok ? 'Remettre « pas encore apparue »' : 'Elle est apparue') + '</button></div>') + '</div>';
 }
 function tcCoche(iso, on) { var y = window.scrollY; TC.sel[iso] = on; tcView(); window.scrollTo(0, y); }
 function tcAll(on) { var y = window.scrollY; Object.keys(TC.by).forEach(function (i) { if (TC.by[i].cb > 0 && !TC.by[i].bq) TC.sel[i] = on; }); tcView(); window.scrollTo(0, y); }
@@ -1656,7 +1663,7 @@ function tcJour(iso) { var y = window.scrollY; TC.jour = iso; tcView(); window.s
 function tcDayHtml(iso) {
   var j = TC.by[iso]; if (!j || !(j.cb > 0)) return '';
   var ok = !!j.bq;
-  return '<div class="dj ' + (ok ? 'v' : 'o') + '"><div class="dj1"><div style="flex:1"><b>' + esc(tcLib(iso)) + '</b><small>Carte : ' + eur(j.cb) + '</small></div><b class="dj2">' + eur(j.cb) + '</b></div><span class="dst ' + (ok ? 'ok' : 'wa') + '">' + (ok ? 'Télécollecte apparue en banque' : 'Pas encore apparue en banque') + '</span><div><button class="nvb" style="width:auto;padding:8px 14px;font-size:15px;margin:8px 0 0;' + (ok ? '' : 'background:#C6EFCE;color:#14532d;border-color:#2e7d32') + '" onclick="tcTog(\'' + iso + '\')">' + (ok ? 'Remettre « pas encore apparue »' : '✓ Elle est apparue') + '</button></div></div>';
+  return '<div class="dj ' + (ok ? 'v' : 'o') + '"><div class="dj1"><div style="flex:1"><b>' + esc(tcLib(iso)) + '</b><small>Carte : ' + eur(j.cb) + '</small></div><b class="dj2">' + eur(j.cb) + '</b></div>' + tcTpeHtml(j) + '<span class="dst ' + (ok ? 'ok' : 'wa') + '">' + (ok ? 'Télécollecte apparue en banque' : 'Pas encore apparue en banque') + '</span><div><button class="nvb" style="width:auto;padding:8px 14px;font-size:15px;margin:8px 0 0;' + (ok ? '' : 'background:#FCF8F1;color:#8A6440;border-color:#8A6440') + '" onclick="tcTog(\'' + iso + '\')">' + (ok ? 'Remettre « pas encore apparue »' : 'Elle est apparue') + '</button></div></div>';
 }
 function tcMode(m) { TC.mode = m; TC.ref = m === 'sem' ? tcMon(TC.d.auj) : TC.d.auj.slice(0, 7) + '-01'; TC.jour = ''; TC.msg = ''; tcView(); }
 function tcSem(w) { TC.mode = 'sem'; TC.ref = w; tcView(); window.scrollTo(0, 0); }
@@ -2748,14 +2755,45 @@ function hiCouvHtml(x) {
   f.reverse().forEach(function (c) { if (!seen[c.g]) { seen[c.g] = 1; out.push(c); } });
   return out.reverse().map(function (c) { return hiCouvLigne(x.t === 'Contrôle tabac' ? '' : (PN[c.g] || c.g), c); }).join('');
 }
+function hiJourItems(iso) { return hiItems().filter(function (i) { return i.d === iso && !i.nf && i.t !== 'Correction'; }); }
+function hiJourVoisin(iso, s) {
+  var ds = {}; hiItems().forEach(function (i) { if (!i.nf && i.t !== 'Correction') ds[i.d] = 1; });
+  var k = Object.keys(ds).sort(); return (s < 0 ? k.filter(function (d) { return d < iso; }).pop() : k.filter(function (d) { return d > iso; })[0]) || '';
+}
+function hiJourLib(iso, c) { return new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', c ? {weekday: 'short', day: '2-digit', month: '2-digit'} : {weekday: 'long'}); }
+function hiJourAller(iso) {
+  var l = hiJourItems(iso); if (!l.length) return;
+  var a = l.filter(function (i) { return i.t === HI.curT; })[0] || l.filter(function (i) { return i.t === 'Clôture du soir'; })[0] || l[0];
+  hiVoir(a.ref);
+}
+function hiNavHtml(x) {
+  var pv = hiJourVoisin(x.d, -1), nx = hiJourVoisin(x.d, 1);
+  var bt = function (iso, g) {
+    return iso ? '<button class="nvb" style="width:74px;flex:none;margin:0;padding:8px 2px;' + (g ? 'background:#8A6440;color:#fff;' : '') + '" onclick="hiJourAller(\'' + iso + '\')"><span style="font-size:22px;line-height:1">' + (g ? '›' : '‹') + '</span><br><span style="font-size:11px;font-weight:400">' + esc(hiJourLib(iso, 1)) + '</span></button>' : '<span style="width:74px;flex:none"></span>';
+  };
+  var d0 = new Date(x.d + 'T12:00:00'), mon = new Date(d0.getTime() - ((d0.getDay() + 6) % 7) * 86400000), strip = '', p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  for (var i = 0; i < 7; i++) {
+    var dd = new Date(mon.getTime() + i * 86400000), iso = dd.getFullYear() + '-' + p2(dd.getMonth() + 1) + '-' + p2(dd.getDate()), l = hiJourItems(iso),
+      cl = l.filter(function (q) { return q.t === 'Clôture du soir'; })[0], col = cl ? (HST[cl.st] || '#777') : (l.length ? '#8A6440' : '#d9cfbd');
+    strip += '<div' + (l.length ? ' onclick="hiJourAller(\'' + iso + '\')"' : '') + ' style="flex:1;text-align:center;font-size:12px;padding:4px 0;border-radius:8px;' + (iso === x.d ? 'background:#8A6440;color:#fff;font-weight:600' : 'color:#7a6850') + (l.length ? ';cursor:pointer' : '') + '">' + 'LMMJVSD'.charAt(i) + '<br><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + col + '"></span></div>';
+  }
+  return '<div style="display:flex;align-items:stretch;gap:8px;margin:0 0 8px">' + bt(pv, false) + '<div style="flex:1;border:1px solid #E3D3B8;border-radius:14px;background:#FCF8F1;text-align:center;padding:6px 4px"><div style="font-size:12px;color:#7a6850">' + esc(hiJourLib(x.d, 0)) + '</div><div style="font-size:18px;font-weight:500">' + esc(x.d.slice(8, 10) + '/' + x.d.slice(5, 7) + '/' + x.d.slice(0, 4)) + '</div></div>' + bt(nx, true) + '</div>' +
+    '<div style="display:flex;gap:4px;margin:0 0 10px">' + strip + '</div>';
+}
+function hiEmpHtml(x) {
+  var l = hiJourItems(x.d).slice().sort(function (a, b) { return String(a.h) < String(b.h) ? -1 : 1; }); if (!l.length) return '';
+  return '<div class="sec">Détail par employé · ' + esc(hiJourLib(x.d, 1)) + '</div><div class="dj" style="padding:4px 12px">' + l.map(function (i, k) {
+    return '<div onclick="hiVoir(\'' + i.ref + '\')" style="display:flex;justify-content:space-between;gap:8px;padding:9px 0;cursor:pointer;' + (k ? 'border-top:1px solid #f1e8d6;' : '') + '"><span><b style="font-weight:' + (i.ref === x.ref ? '700' : '500') + '">' + esc(i.par) + '</b><br><small>' + esc(i.t) + ' · ' + esc(i.h) + '</small></span><span style="text-align:right">' + (i.st ? '<b style="color:' + (HST[i.st] || '#777') + '">● ' + esc(i.st) + '</b>' : '') + '</span></div>';
+  }).join('') + '</div>';
+}
 function hiVoir(ref) {
   var x = HI.r.items.filter(function (i) { return i.ref === ref; })[0]; if (!x) return;
-  HI.sy = window.pageYOffset || 0;
+  if (!HI.det) HI.sy = window.pageYOffset || 0; HI.det = 1; HI.curT = x.t;
   var m = String(x.pdf || '').match(/\/d\/([\w-]+)|[?&]id=([\w-]+)/);
   var st = x.st ? ' <b style="color:' + (HST[x.st] || '#777') + '">● ' + esc(x.st) + '</b>' : '';
-  $('view').innerHTML = '<div class="bn" style="background:#8A6440"><span>Détail du contrôle</span></div><button class="nvb" style="width:auto;padding:6px 12px;font-size:14px;margin:8px 0" onclick="hiRetour()">‹ Retour à la liste</button>' +
+  $('view').innerHTML = '<div class="bn" style="background:#8A6440"><span>Détail du contrôle</span></div><button class="nvb" style="width:auto;padding:6px 12px;font-size:14px;margin:8px 0" onclick="hiRetour()">‹ Retour à la liste</button>' + hiNavHtml(x) +
     '<div class="line">' + hiBadge(x.t) + ' <b>' + esc(x.d.slice(8, 10) + '/' + x.d.slice(5, 7) + '/' + x.d.slice(0, 4)) + ' · ' + esc(x.h) + ' · ' + esc(x.par) + '</b>' + st + '<p class="lg">' + esc(x.res) + '</p>' + hiCouvHtml(x) + '</div>' +
-    '<div id="hi_pdf" class="lg" style="margin:10px 0">Chargement du rapport…</div>' +
+    '<div id="hi_pdf" class="lg" style="margin:10px 0">Chargement du rapport…</div>' + hiEmpHtml(x) +
     '<button class="nvb" style="margin:8px 0" onclick="hiRetour()">‹ Retour à la liste</button>';
   window.scrollTo(0, 0);
   if (x.nd) {
@@ -2783,7 +2821,7 @@ function hiPdfLoad(x, box) {
     var el2 = $(box || 'hi_pdf'); if (el2) el2.innerHTML = '<div class="msg" style="background:#f8d7da">Rapport indisponible : ' + esc(e.message) + '</div>';
   }).getRapportPdf({employe: B.user.nom, pin: B.user.pin, url: x.pdf});
 }
-function hiRetour() { histView(); setTimeout(function () { window.scrollTo(0, HI.sy || 0); }, 30); }
+function hiRetour() { HI.det = 0; histView(); setTimeout(function () { window.scrollTo(0, HI.sy || 0); }, 30); }
 function hiCarte(x) {
   var st = x.st ? ' <b style="color:' + (HST[x.st] || '#777') + '">● ' + esc(x.st) + '</b>' : '', et = x.etat && x.etat !== 'Clôturé' ? ' <span class="dst wa">' + esc(x.etat) + '</span>' : '';
   return '<div class="dj" style="border-left:6px solid ' + (x.nf ? '#bdbdbd' : hiCol(x.t)) + (x.nf ? ';opacity:.6' : '') + '"><div class="dj1"><div style="flex:1">' + hiBadge(x.t) + ' <b style="font-weight:500">' + esc(x.d.slice(8, 10) + '/' + x.d.slice(5, 7)) + ' · ' + esc(x.h) + ' · ' + esc(x.par) + '</b>' + st + et + '</div></div>' +
@@ -2942,7 +2980,7 @@ function hiDeclarer() {
 }
 
 // ---------- Suivi des versions (à modifier à chaque mise à jour : numéro, date et nouveautés)
-var APP_VERSION = '4.34';
+var APP_VERSION = '4.35';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -2965,8 +3003,9 @@ function majChk() {
 majChk();
 document.addEventListener('visibilitychange', function () { if (!document.hidden) majChk(); });
 setInterval(majChk, 300000);
-var APP_DATE = '8 décembre 2026';
+var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.35', d: '9 décembre 2026', t: ['Détail d’un contrôle : boutons jour précédent et jour suivant avec la date, petite barre de la semaine, et en bas le détail par employé du jour. Plus besoin de revenir à la liste pour passer à une autre clôture.', 'Télécollecte : le détail d’un jour montre le montant du TPE 1 et du TPE 2 en plus du total, pour suivre la banque sans calcul. Le bouton « Elle est apparue » reste neutre et ne devient vert qu’une fois cliqué.', 'La synchronisation Strator de nuit passe à 2 h.']},
   {v: '4.34', d: '8 décembre 2026', t: ['Stock Strator : plus besoin de favori ni d’ordinateur. Le bouton « Se connecter et synchroniser » demande une confirmation, lit Strator depuis le serveur en environ 30 secondes puis referme la session. Fonctionne depuis le téléphone.', 'Synchronisation automatique chaque nuit vers 3 h.', 'Au début d’un contrôle, l’appli propose de mettre à jour les données Strator (confirmation demandée, bouton « Plus tard » possible).', 'Un bouton permet aux gérants de désactiver toute connexion à Strator, puis de la réactiver.']},
   {v: '4.33', d: '7 décembre 2026', t: ['Télécollecte : même logique que Dépôts. En haut les totaux (à voir apparaître, jours en attente, apparues du mois, ancienneté), puis la liste des jours en attente à cocher avec un seul bouton « Elles sont apparues », puis le calendrier du mois avec le détail du jour, la liste du mois et les dernières télécollectes apparues. Plus de bascule Semaine / Mois.']},
   {v: '4.32', d: '7 décembre 2026', t: ['Tous les contrôles s’affichent maintenant dans le nouveau format de l’application, y compris les anciennes clôtures et changements d’équipe (reconstruits à partir des feuilles) et les autres anciens rapports (fiche résumée). Le PDF d’origine reste disponible dans un bouton. Si le détail ne peut pas être chargé, un message explique pourquoi.']},
