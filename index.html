@@ -3216,8 +3216,8 @@ function tcTap(i) {
 function tcToutes() { var all = TC.e.fams.filter(function (f) { return f.statut === 'À faire'; }); var on = all.some(function (f) { return !TC.sel[f.nom]; }); all.forEach(function (f) { TC.sel[f.nom] = on; }); tcHome(); }
 function tcDemarrer() {
   var ns = Object.keys(TC.sel).filter(function (k) { return TC.sel[k]; }); if (!ns.length || TC.busy) return;
-  TC.busy = true; $('view').insertAdjacentHTML('afterbegin', '<div class="msg" style="background:#F3E9D8">Chargement du stock théorique figé…</div>');
-  tcCall('tabacCtrlDemarrer', {familles: ns}, function () { TC.busy = false; tcCall('tabacCtrlEtat', {}, function (e) { TC.e = e; TC.sel = {}; if (ns.length === 1) tcOpen(ns[0]); else tcHome(); }, tcErr); }, tcErr);
+  TC.busy = true; $('view').insertAdjacentHTML('afterbegin', '<div class="msg" style="background:#F3E9D8">Synchronisation de Strator puis chargement du stock théorique (environ 30 secondes)…</div>');
+  tcCall('stratorSyncNow', {force: 1}, function (sr) { TC.sy = {actif: true, sync: {t: Date.now(), n: sr && sr.n}}; tcCall('tabacCtrlDemarrer', {familles: ns}, function () { TC.busy = false; tcCall('tabacCtrlEtat', {}, function (e) { TC.e = e; TC.sel = {}; if (ns.length === 1) tcOpen(ns[0]); else tcHome(); }, tcErr); }, tcErr); }, function (e) { TC.busy = false; tcErr(e); });
 }
 function tcCloturer() {
   if (!confirm('Clôturer le contrôle tabac complet ? Un nouveau contrôle pourra ensuite être lancé.')) return;
@@ -3255,7 +3255,7 @@ function tcList() {
 function tcCount() {
   var r = TC.r, n = TC.it.length, c = tcCpt(), h = '<div id="tc_m"></div><div id="tc_b"></div>';
   if (TC.notice && TC.notice.length) h += '<div class="tcw2"><b>Le stock Strator a bougé pendant votre contrôle (ventes).</b> Recomptez ces ' + TC.notice.length + ' article(s) : le théorique a été mis à jour.' + TC.notice.map(function (x) { return '<br>• ' + esc(x.nom) + (x.ref && TC.mode !== 'autres' ? ' (Logista ' + esc(x.ref) + ')' : '') + ' : ' + x.avant + ' → ' + x.apres; }).join('') + '</div>';
-  h += '<div class="tcc"><div class="tct">' + esc(r.famille) + '</div><div class="tcs"><b>' + c + ' sur ' + n + ' comptés</b>' + (r.debutPar ? ' · commencé par ' + esc(r.debutPar) + ', ' + tcHeure(r.debut) : '') + (r.statut === 'Terminée' ? ' · terminée' : '') + '</div><div class="tcb"><i style="width:' + (n ? Math.round(c * 100 / n) : 0) + '%"></i></div></div>';
+  h += '<div class="tcc"><div class="tct">' + esc(r.famille) + '</div><div class="tcs"><b>' + c + ' sur ' + n + ' comptés</b>' + (r.debutPar ? ' · commencé par ' + esc(r.debutPar) + ', ' + tcHeure(r.debut) + ' (stock Strator synchronisé à ce moment)' : '') + (r.statut === 'Terminée' ? ' · terminée' : '') + '</div><div class="tcb"><i style="width:' + (n ? Math.round(c * 100 / n) : 0) + '%"></i></div></div>';
   if (TC.ro) h += '<div class="tcw2">Famille terminée : consultation seule. Seuls les gérants peuvent corriger.</div>';
   h += '<div class="tcw"><div class="tcl' + (TC.list ? ' on' : '') + '" id="tcl"><input class="tcq" id="tc_q" placeholder="' + (TC.mode === 'autres' ? 'Nom de l’article' : 'Code Logista ou nom') + '" value="' + esc(TC.q) + '" oninput="TC.q=this.value;$(\'tc_li\').innerHTML=tcList()"><div id="tc_li">' + tcList() + '</div>' + (TC.ro ? '' : '<button class="tcg2" style="width:100%;margin-top:8px" onclick="tcAjout()">+ Ajouter un produit oublié</button>') + '</div><div class="tcm" id="tcm"></div></div>';
   h += '<div class="rw" style="display:flex;gap:10px;margin-top:12px"><button class="tcg2 tcbl" onclick="TC.list=!TC.list;$(\'tcl\').classList.toggle(\'on\')">☰ Liste des articles</button><button class="tcg2" onclick="tcFin(0)">⌂ Familles</button></div>';
@@ -3345,7 +3345,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.46';
+var APP_VERSION = '4.47';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3370,6 +3370,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.47', d: '10 décembre 2026', t: ['Quand on lance une famille, Strator est maintenant synchronisé automatiquement avant de figer le stock théorique, pour qu’il corresponde à la caisse. L’heure de la synchro est affichée sur l’écran de comptage.']},
   {v: '4.46', d: '9 décembre 2026', t: ['Contrôle des autres produits : jeux offerts FDJ (champ « Jeux offerts » sur les jeux en promo, réglé par les gérants), suivi de couverture enregistré à l’envoi, plus de code Logista affiché à tort. Un contrôle commencé par une personne peut être repris et terminé par une autre : touchez la famille « en cours ».']},
   {v: '4.45', d: '9 décembre 2026', t: ['Boissons, vape, CBD, articles fumeurs, jeux à gratter et confiserie utilisent maintenant le même écran que le tabac : un article à la fois, stock théorique de Strator, et revérification du stock avant de terminer chaque famille. Le rapport part aux gérants avec le bouton « Envoyer le rapport ».']},
   {v: '4.44', d: '9 décembre 2026', t: ['Le code Logista s’affiche maintenant à côté de chaque article tabac dans « À corriger en priorité », les corrections vérifiées et le Suivi Strator. Un produit ajouté à la main garde son stock Strator quand on rouvre la famille.']},
