@@ -3165,21 +3165,28 @@ function tcStart() {
   tcSyncStatut();
 }
 function tcSyncStatut() {
-  tcCall('stratorSyncNow', {statut: 1}, function (r) { TC.sy = r || {actif: false}; if ($('tc_sy')) $('tc_sy').innerHTML = tcSyncInner(); }, function () { TC.sy = {actif: false}; });
+  tcCall('stratorSyncNow', {statut: 1}, function (r) { TC.sy = r || {actif: false}; if ($('tc_sy')) $('tc_sy').innerHTML = tcSyncInner(); tcSyncAuto(); }, function () { TC.sy = {actif: false}; });
+}
+function tcSyncAuto() {
+  var s = TC.sy;
+  if (TC.syBusy || !s || s.actif === false) return;
+  var t = s.sync && s.sync.t ? new Date(s.sync.t).getTime() : 0;
+  if (t && Date.now() - t < 300000) return;
+  tcSync();
 }
 function tcSyncInner() {
   var s = TC.sy, t = s && s.sync && s.sync.t ? new Date(s.sync.t).toLocaleString('fr-FR', {timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '';
-  var h = '<div class="tcs"><b>Stock Strator</b> ' + (TC.syBusy ? ' : synchronisation en cours (environ 30 secondes)…' : (t ? ' mis à jour : ' + esc(t) + (s.sync.n ? ' · ' + s.sync.n + ' produits' : '') : ': date inconnue')) + '</div>';
-  h += '<div class="tcs">Le stock théorique est figé au démarrage de chaque famille : synchronisez avant de commencer.</div>';
+  var h = '<div class="tcs"><b>Stock Strator</b> ' + (TC.syBusy ? ' : synchronisation automatique de Strator en cours (environ 30 secondes). Choisissez la famille ensuite…' : (t ? ' mis à jour : ' + esc(t) + (s.sync.n ? ' · ' + s.sync.n + ' produits' : '') : ': date inconnue')) + '</div>';
+  h += '<div class="tcs">Strator est synchronisé automatiquement à l’ouverture. Le stock théorique est figé au démarrage de chaque famille ; le bouton ci-dessous force une nouvelle synchronisation.</div>';
   if (TC.syMsg) h += '<div class="tcs" style="margin-top:6px">' + esc(TC.syMsg) + '</div>';
   if (!s || s.actif !== false) h += '<button class="tcg2" style="width:100%;margin-top:10px" ' + (TC.syBusy ? 'disabled' : '') + ' onclick="tcSync()">↻ Synchroniser Strator maintenant</button>';
   return h;
 }
 function tcSync() {
-  if (TC.syBusy) return; TC.syBusy = true; TC.syMsg = ''; $('tc_sy').innerHTML = tcSyncInner();
+  if (TC.syBusy) return; TC.syBusy = true; TC.syMsg = ''; if ($('tc_sy')) $('tc_sy').innerHTML = tcSyncInner();
   tcCall('stratorSyncNow', {force: 1}, function (r) {
     TC.syBusy = false; TC.syMsg = '✅ Strator à jour'; TC.sy = {actif: true, sync: {t: Date.now(), n: r && r.n}};
-    tcCall('tabacCtrlEtat', {}, function (e) { TC.e = e; tcHome(); }, tcErr);
+    tcCall('tabacCtrlEtat', {}, function (e) { TC.e = e; if ($('tc_sy')) tcHome(); }, tcErr);
   }, function (e) { TC.syBusy = false; TC.syMsg = '⚠️ ' + ((e && e.message) || 'Synchronisation impossible') + ' Réessayez dans un instant.'; $('tc_sy').innerHTML = tcSyncInner(); });
 }
 function tcHome() {
@@ -3216,8 +3223,10 @@ function tcTap(i) {
 function tcToutes() { var all = TC.e.fams.filter(function (f) { return f.statut === 'À faire'; }); var on = all.some(function (f) { return !TC.sel[f.nom]; }); all.forEach(function (f) { TC.sel[f.nom] = on; }); tcHome(); }
 function tcDemarrer() {
   var ns = Object.keys(TC.sel).filter(function (k) { return TC.sel[k]; }); if (!ns.length || TC.busy) return;
-  TC.busy = true; $('view').insertAdjacentHTML('afterbegin', '<div class="msg" style="background:#F3E9D8">Synchronisation de Strator puis chargement du stock théorique (environ 30 secondes)…</div>');
-  tcCall('stratorSyncNow', {force: 1}, function (sr) { TC.sy = {actif: true, sync: {t: Date.now(), n: sr && sr.n}}; tcCall('tabacCtrlDemarrer', {familles: ns}, function () { TC.busy = false; tcCall('tabacCtrlEtat', {}, function (e) { TC.e = e; TC.sel = {}; if (ns.length === 1) tcOpen(ns[0]); else tcHome(); }, tcErr); }, tcErr); }, function (e) { TC.busy = false; tcErr(e); });
+  if (TC.syBusy) { $('view').insertAdjacentHTML('afterbegin', '<div class="msg" style="background:#F3E9D8">Synchronisation de Strator en cours : réessayez dans quelques secondes.</div>'); return; }
+  var fresh = !!(TC.sy && TC.sy.sync && TC.sy.sync.t && Date.now() - new Date(TC.sy.sync.t).getTime() < 300000);
+  TC.busy = true; $('view').insertAdjacentHTML('afterbegin', '<div class="msg" style="background:#F3E9D8">' + (fresh ? 'Chargement du stock théorique…' : 'Synchronisation de Strator puis chargement du stock théorique (environ 30 secondes)…') + '</div>');
+  tcCall('stratorSyncNow', fresh ? {statut: 1} : {force: 1}, function (sr) { if (!fresh) TC.sy = {actif: true, sync: {t: Date.now(), n: sr && sr.n}}; tcCall('tabacCtrlDemarrer', {familles: ns}, function () { TC.busy = false; tcCall('tabacCtrlEtat', {}, function (e) { TC.e = e; TC.sel = {}; if (ns.length === 1) tcOpen(ns[0]); else tcHome(); }, tcErr); }, tcErr); }, function (e) { TC.busy = false; tcErr(e); });
 }
 function tcCloturer() {
   if (!confirm('Clôturer le contrôle tabac complet ? Un nouveau contrôle pourra ensuite être lancé.')) return;
@@ -3346,7 +3355,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.49';
+var APP_VERSION = '4.50';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3371,6 +3380,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.50', d: '11 décembre 2026', t: ['Strator se synchronise tout seul à l’ouverture d’un contrôle (tabac et autres produits) si la dernière synchronisation date de plus de 5 minutes. Un message indique que la synchronisation est en cours, et le bouton « Synchroniser Strator maintenant » reste disponible pour la forcer. Au démarrage d’une famille, la synchronisation n’est refaite que si elle a plus de 5 minutes.']},
   {v: '4.49', d: '11 décembre 2026', t: ['Tous les contrôles suivent maintenant le même circuit : à la fin de chaque famille (tabac, boissons, vape, CBD, articles fumeurs, jeux à gratter, confiserie), le rapport part aux gérants pour validation, avec la même mise en forme. Les écarts sont valorisés au prix de vente TTC. Le rapport porte le nom de la personne qui a terminé le contrôle et la date du contrôle.']},
   {v: '4.48', d: '10 décembre 2026', t: ['Correction : l’onglet Télécollecte (Dépôts et télécollecte) affichait « Connexion au serveur impossible ». Il utilisait le même nom interne que le nouvel écran de contrôle ; les deux sont maintenant séparés.']},
   {v: '4.47', d: '10 décembre 2026', t: ['Quand on lance une famille, Strator est maintenant synchronisé automatiquement avant de figer le stock théorique, pour qu’il corresponde à la caisse. L’heure de la synchro est affichée sur l’écran de comptage.']},
