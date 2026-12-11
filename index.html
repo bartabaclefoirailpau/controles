@@ -312,15 +312,16 @@ function mcDetail(id) {
 function home() {
   var gr = (B.gerants || []).indexOf(B.user.nom) >= 0, x = B.user.nom === 'Extra';
   var t = '<button class="tile" onclick="go(\'cloture\')"><b>Contrôle de caisse</b><span>Changement d’équipe ou clôture du soir : ticket X, TPE, FDJ, cash back, Nickel puis comptage. Le calcul se fait tout seul.</span></button>';
-  if (!x) t += '<button class="tile" onclick="go(\'stock\')"><b>Stock fin de mois</b><span>Fûts, café, sucres et déca : saisir les quantités du dernier jour du mois.</span></button>' +
+  if (!x) t += '<button class="tile" onclick="go(\'presse\')"><b>Invendus : presse et viennoiseries</b><span>Invendus Pyrénées Presse et magazines, viennoiseries consommées ou jetées.</span></button>' +
     '<button class="tile" onclick="go(\'ctrl\')"><b>Contrôle de stock</b><span id="ct_sub">Tabac, boissons, vape, CBD, articles fumeurs, FDJ, confiserie : écarts entre Strator et le comptage, rapport et validation.</span></button>' +
+    '<button class="tile" onclick="go(\'stock\')"><b>Stock fin de mois</b><span>Fûts, café, sucres et déca : saisir les quantités du dernier jour du mois.</span></button>' +
     '<button class="tile" onclick="go(\'mesctrl\')"><b>Mes contrôles</b><span>Suivi de vos contrôles : en cours, enregistré, validé, clôturé. Rapports et écarts de l’équipe.</span></button>' +
-    '<button class="tile" onclick="go(\'presse\')"><b>Invendus : presse et viennoiseries</b><span>Invendus Pyrénées Presse et magazines, viennoiseries consommées ou jetées.</span></button>' +
-    '<button class="tile" onclick="go(\'demandes\')"><b>Demandes clients</b><span>Un client cherche un produit ? Notez-le avec sa fréquence de consommation : les gérants décident de le prendre ou non.</span></button>' +
-    '<button class="tile" onclick="go(\'cmds\')"><b>Commandes clients</b><span>Commandes préparées pour un établissement ou un client (CBD, charbon de chicha…), avec suivi de la préparation.</span></button>' +
-    '<button class="tile" onclick="go(\'metro\')"><b>Achats Metro</b><span>Liste de courses partagée (viennoiseries, oranges, gobelets…) et achats pro du mois.</span></button>' +
     '<button class="tile" onclick="go(\'hist\')"><b>Contrôles de l’équipe</b><span>Retrouver tous les contrôles faits et validés par l’équipe, par date et par type, avec leur rapport.</span></button>';
+  if (!x) t += '<button class="tile" disabled style="opacity:.55;cursor:default"><b>Planning</b><span>Projet à venir : les plannings de l’équipe.</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'rep\')"><b>Reporting</b><span>Tous les chiffres et contrôles de la semaine ou du mois, retards, conseils : sans ouvrir le PC.</span></button>';
+  if (!x) t += '<button class="tile" onclick="go(\'metro\')"><b>Achats Metro</b><span>Liste de courses partagée (viennoiseries, oranges, gobelets…) et achats pro du mois.</span></button>' +
+    '<button class="tile" onclick="go(\'demandes\')"><b>Demandes clients</b><span>Un client cherche un produit ? Notez-le avec sa fréquence de consommation : les gérants décident de le prendre ou non.</span></button>' +
+    '<button class="tile" onclick="go(\'cmds\')"><b>Commandes clients</b><span>Commandes préparées pour un établissement ou un client (CBD, charbon de chicha…), avec suivi de la préparation.</span></button>';
   if (gr) t += '<button class="tile" onclick="window.open(\'https://sites.google.com/view/simulateurfoirail\', \'_blank\', \'noopener\')"><b>Simulateur prix & marges</b><span>Simuler une hausse de prix ou une baisse d’achat, et voir quoi renégocier. Réservé à Nasim et Wuissem (connexion Google).</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'prix\')"><b>Prix & offres</b><span>Mettre à jour un prix d’achat ou comparer l’offre d’un fournisseur à votre prix actuel.</span></button>';
   if (gr) t += '<button class="tile" onclick="go(\'strator\')"><b>Suivi Strator</b><span>Prix d’achat à vérifier, stocks négatifs, prix à corriger : suivre les mises à jour à faire dans Strator.</span></button>';
@@ -3458,7 +3459,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.57';
+var APP_VERSION = '4.58';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3483,6 +3484,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.58', d: '11 décembre 2026', t: ['Nouvel ordre de l’accueil : contrôle de caisse, invendus, contrôle de stock, contrôles de l’équipe, planning (à venir), reporting, achats Metro, demandes clients, commandes clients.']},
   {v: '4.57', d: '11 décembre 2026', t: ['Le détail rayon / réserve de chaque produit compté est conservé et affiché sous les écarts du rapport (« Mes contrôles »).']},
   {v: '4.56', d: '11 décembre 2026', t: ['Contrôle des autres produits : pour les produits suivis en rayon et en réserve (FDJ notamment), deux saisies apparaissent : le rayon en unités et la réserve en unités de commande (carnets, cartons). Le total compté et les écarts restent calculés sur le stock complet de Strator.']},
   {v: '4.55', d: '11 décembre 2026', t: ['Pour les gérants : le prix d’achat est calculé à l’unité vendue à partir de Strator, et les produits commissionnés (FDJ, tabac, presse, timbres, cartes, Adalya) comptent leur perte au prix de vente entier avec la commission perdue, y compris sur le rapport tabac.']},
