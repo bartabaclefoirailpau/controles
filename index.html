@@ -207,6 +207,7 @@ function pgStart(id) {
 }
 function pgStop() { clearInterval(CL.pgt); CL.pg = null; }
 var INFO = {
+  mesctrl: ['Mes contrôles', 'Suivi de vos contrôles et des rapports de l’équipe : en cours, enregistré, validé, clôturé. Les écarts sont visibles de tous.'],
   demandes: ['Demandes clients', 'Un client cherche un produit que nous n’avons pas (tabac, vapotage, puff, CBD, chicha…) ? Notez-le avec la fréquence de consommation. Les gérants décident ensuite de le commander ou non.'],
   strator: ['Suivi Strator', 'Réservé aux gérants : les prix d’achat à vérifier, les stocks négatifs et les prix de vente à corriger dans Strator. Notez où vous en êtes sur chaque ligne.'],
   cmds: ['Commandes clients', 'Commandes préparées pour un établissement ou un client (CBD, charbon de chicha…) : saisissez les articles, cochez au fur et à mesure de la préparation, puis marquez la commande prête et remise.'],
@@ -240,15 +241,77 @@ function go(v) {
   $('sub').textContent = i ? i[0] : 'Choisissez le contrôle à effectuer';
   $('info').style.display = i ? 'block' : 'none'; $('info').textContent = i ? i[1] : '';
   $('back').style.display = i && (v === 'stock' || v === 'tabac' || v === 'autres' || v === 'ctrl' || v === 'cloture') ? 'block' : 'none'; $('back2').style.display = i ? 'block' : 'none';
-  if (v === 'stock') stockView(); else if (v === 'tabac') { TC.mode = 'tabac'; tcStart(); } else if (v === 'autres') { TC.mode = 'autres'; tcStart(); } else if (v === 'tabacold') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'metro') metroStart(); else if (v === 'demandes') demStart(); else if (v === 'cmds') cmStart(); else if (v === 'strator') stStart(); else if (v === 'corriger') corStart(); else if (v === 'rep') repStart(); else home();
+  if (v === 'stock') stockView(); else if (v === 'tabac') { TC.mode = 'tabac'; tcStart(); } else if (v === 'autres') { TC.mode = 'autres'; tcStart(); } else if (v === 'tabacold') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'metro') metroStart(); else if (v === 'demandes') demStart(); else if (v === 'cmds') cmStart(); else if (v === 'strator') stStart(); else if (v === 'corriger') corStart(); else if (v === 'rep') repStart(); else if (v === 'mesctrl') mcStart(); else home();
   window.scrollTo(0, 0);
 }
 
+var MC = {rap: null, e: {}, avis: [], sel: null};
+var MCET = {'À valider': ['Enregistré · en attente de validation', '#F3E9D8'], 'À saisir dans Strator': ['Validé · saisie dans Strator en cours', '#d4eddc'], 'Clôturé': ['Clôturé', '#d4eddc'], 'À recompter': ['À recompter', '#f8d7da']};
+function mcStart() {
+  MC.sel = null; MC.rap = null; MC.e = {}; MC.avis = [];
+  $('view').innerHTML = '<div class="msg" style="background:#F3E9D8">Chargement de vos contrôles…</div>';
+  var n = 0, fin = function () { if (++n === 4) mcRender(); };
+  google.script.run.withSuccessHandler(function (r) { MC.rap = r; fin(); }).withFailureHandler(stkErr).getMesRapports(stkP());
+  ['tabac', 'autres'].forEach(function (m) {
+    google.script.run.withSuccessHandler(function (e) { MC.e[m] = e; fin(); }).withFailureHandler(function () { MC.e[m] = null; fin(); }).tabacCtrlEtat(stkP({mode: m}));
+  });
+  google.script.run.withSuccessHandler(function (r) { MC.avis = (r && r.avis) || []; fin(); }).withFailureHandler(function () { fin(); }).getAvis(stkP());
+}
+function mcLu(row) {
+  google.script.run.withSuccessHandler(function () {}).withFailureHandler(function () {}).lireAvis(stkP({rows: [row]}));
+  MC.avis = MC.avis.filter(function (a) { return a.row !== row; }); mcRender();
+}
+function mcCarte(r, i) {
+  var et = MCET[r.etat] || [r.etat, '#eee'];
+  return '<div class="tcc" style="cursor:pointer" onclick="mcOpen(' + i + ')"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(r.fams || '') + '</b><b style="color:' + (r.impact < 0 ? '#b5382a' : '#2e7d32') + '">' + stkEur(r.impact) + '</b></div><div class="tcs">' + esc(r.aff) + ' · ' + esc(r.emp) + (r.mien ? ' (vous)' : '') + ' · ' + r.nb + ' article(s)</div><span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:8px;font-size:12px;background:' + et[1] + '">' + esc(et[0]) + '</span></div>';
+}
+function mcRender() {
+  if (MC.sel) { mcDetail(MC.sel); return; }
+  var h = '', R = (MC.rap && MC.rap.rapports) || [], enc = '';
+  MC.avis.forEach(function (a) { h += '<div class="msg" style="background:#FFF3CD"><b>' + esc(a.date) + '</b> · ' + esc(a.msg) + '<br><button class="tcg2" style="margin-top:6px" onclick="mcLu(' + a.row + ')">J’ai lu</button></div>'; });
+  [['tabac', 'Tabac'], ['autres', 'Autres produits']].forEach(function (m) {
+    var e = MC.e[m[0]]; if (!e || !e.fams) return;
+    e.fams.forEach(function (f) {
+      var cours = f.statut === 'En cours', att = f.statut === 'Terminée' && f.rapporte === false;
+      if (!cours && !att) return;
+      enc += '<div class="tcc" style="cursor:pointer" onclick="go(\'' + m[0] + '\')"><b>' + esc(m[1]) + ' · ' + esc(f.nom) + '</b><div class="tcs">' + (cours ? 'En cours · ' + f.compte + ' sur ' + f.n + ' comptés' + (f.debutPar ? ' · lancé par ' + esc(f.debutPar) : '') + ' · touchez pour reprendre' : 'Terminé · rapport pas encore envoyé · touchez pour l’envoyer') + '</div></div>';
+    });
+  });
+  h += '<h2>En cours</h2>' + (enc || '<div class="tcs">Aucun contrôle en cours.</div>');
+  var mine = '', all = '';
+  R.forEach(function (r, i) { if (r.mien) mine += mcCarte(r, i); else all += mcCarte(r, i); });
+  h += '<h2>Mes rapports</h2>' + (mine || '<div class="tcs">Aucun rapport à votre nom pour le moment.</div>');
+  h += '<h2>Rapports de l’équipe</h2>' + (all || '<div class="tcs">Aucun autre rapport.</div>');
+  $('view').innerHTML = h;
+}
+function mcOpen(i) { var r = ((MC.rap && MC.rap.rapports) || [])[i]; MC.sel = r ? r.id : null; mcRender(); window.scrollTo(0, 0); }
+function mcDetail(id) {
+  var r = ((MC.rap && MC.rap.rapports) || []).filter(function (x) { return x.id === id; })[0];
+  if (!r) { MC.sel = null; mcRender(); return; }
+  var q = {t1: 50, t2: 200}; try { q = B.seuilsTabac || q; } catch (e) {}
+  var et = MCET[r.etat] || [r.etat, '#eee'], avecL = false;
+  var h = '<button class="tcg2" style="width:100%;margin-bottom:8px" onclick="MC.sel=null;mcRender()">← Mes contrôles</button>';
+  h += stkIc('Rapport · ' + esc(r.aff) + ' · ' + esc(r.emp), r.impact, q.t1, q.t2, esc(r.statut) + ' · ' + r.nb + ' référence(s) · prix de vente TTC');
+  h += '<div class="msg" style="background:' + et[1] + '"><b>' + esc(et[0]) + '</b>' + (r.par ? ' · par ' + esc(r.par) : '') + (r.note ? '<br>' + esc(r.note) : '') + '</div>';
+  h += '<div class="mg"><div class="mk"><small>Pertes</small><b class="cvr">' + stkEur(r.pertes) + '</b></div><div class="mk"><small>Gains</small><b class="cvg">' + stkEur(r.gains) + '</b></div></div>';
+  (r.fam || []).forEach(function (f) {
+    var ls = f.lignes || [], ec = ls.filter(function (x) { return x[3] !== 0; });
+    if (ls.length) avecL = true;
+    h += '<h2>' + esc(f.nom) + '</h2><div class="tcs"><b>Articles comptés ' + f.nb + ' / ' + (f.tot || f.nb) + '</b> · ' + (ls.length ? ec.length + ' écart(s)' : 'détail non conservé') + ' · ' + stkEur(f.impact) + '</div>';
+    ec.forEach(function (x) { h += '<div class="li2"><span>' + esc(x[0]) + '<br><small>théorique ' + x[1] + ' · compté ' + x[2] + ' · écart ' + (x[3] > 0 ? '+' : '') + x[3] + '</small></span><b>' + stkEur(x[4]) + '</b></div>'; });
+    if (ls.length && !ec.length) h += '<div class="tcs">Aucun écart.</div>';
+  });
+  if (!avecL && (r.top || []).length) h += '<h2>Plus gros écarts</h2>' + r.top.map(function (x) { return '<div class="li2"><span>' + esc(x.nom) + '</span><b>' + stkEur(x.impact) + '</b></div>'; }).join('');
+  h += r.pdf ? '<div id="mc_pdf" style="margin-top:10px"></div>' : '<div class="tcs" style="margin-top:10px">Le PDF sera disponible après la validation par un gérant.</div>';
+  $('view').innerHTML = h;
+  if (r.pdf) hiPdfLoad(r, 'mc_pdf');
+}
 function home() {
   var gr = (B.gerants || []).indexOf(B.user.nom) >= 0, x = B.user.nom === 'Extra';
   var t = '<button class="tile" onclick="go(\'cloture\')"><b>Contrôle de caisse</b><span>Changement d’équipe ou clôture du soir : ticket X, TPE, FDJ, cash back, Nickel puis comptage. Le calcul se fait tout seul.</span></button>';
   if (!x) t += '<button class="tile" onclick="go(\'stock\')"><b>Stock fin de mois</b><span>Fûts, café, sucres et déca : saisir les quantités du dernier jour du mois.</span></button>' +
     '<button class="tile" onclick="go(\'ctrl\')"><b>Contrôle de stock</b><span id="ct_sub">Tabac, boissons, vape, CBD, articles fumeurs, FDJ, confiserie : écarts entre Strator et le comptage, rapport et validation.</span></button>' +
+    '<button class="tile" onclick="go(\'mesctrl\')"><b>Mes contrôles</b><span>Suivi de vos contrôles : en cours, enregistré, validé, clôturé. Rapports et écarts de l’équipe.</span></button>' +
     '<button class="tile" onclick="go(\'presse\')"><b>Invendus : presse et viennoiseries</b><span>Invendus Pyrénées Presse et magazines, viennoiseries consommées ou jetées.</span></button>' +
     '<button class="tile" onclick="go(\'demandes\')"><b>Demandes clients</b><span>Un client cherche un produit ? Notez-le avec sa fréquence de consommation : les gérants décident de le prendre ou non.</span></button>' +
     '<button class="tile" onclick="go(\'cmds\')"><b>Commandes clients</b><span>Commandes préparées pour un établissement ou un client (CBD, charbon de chicha…), avec suivi de la préparation.</span></button>' +
@@ -1478,7 +1541,7 @@ function ctrlRapport(r) {
   t += '<div class="mg"><div class="mk"><small>Pertes</small><b class="cvr">' + stkEur(r.pertes) + '</b></div><div class="mk"><small>Gains</small><b class="cvg">' + stkEur(r.gains) + '</b></div>' + (r.prec !== null ? '<div class="mk"><small>Rapport précédent</small><b>' + stkEur(r.prec) + '</b></div>' : '') + '</div>';
   t += '<h2>Par famille</h2>' + ctrlBarres(r.fam);
   if (r.top.length) t += '<h2>Plus gros écarts</h2>' + r.top.map(function (x) { return '<div class="li2"><span>' + esc(x.nom) + '</span><b>' + stkEur(x.impact) + '</b></div>'; }).join('');
-  t += r.mail ? '<div class="msg" style="background:#d4edda">Rapport envoyé : les gérants sont prévenus par e-mail et valideront dans l’application.</div>' : '<div class="msg">Rapport enregistré, mais l’e-mail n’est pas parti : prévenez un gérant pour qu’il ouvre « À valider ».</div>';
+  t += r.mail ? '<div class="msg" style="background:#d4edda">Rapport enregistré : les gérants le valident dans l’application. Retrouvez-le à tout moment dans « Mes contrôles ». Le PDF est disponible après la validation.</div>' : '<div class="msg">Rapport enregistré, mais l’e-mail n’est pas parti : prévenez un gérant pour qu’il ouvre « À valider ».</div>';
   t += '<button onclick="go(\'home\')">Retour au menu</button>';
   $('view').innerHTML = t; window.scrollTo(0, 0);
 }
@@ -3367,7 +3430,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.51';
+var APP_VERSION = '4.52';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3392,6 +3455,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.52', d: '11 décembre 2026', t: ['Nouvel écran « Mes contrôles » : vos contrôles en cours, vos rapports et ceux de l’équipe avec leur statut (enregistré, validé, saisi dans Strator, clôturé, à recompter), le détail des articles comptés et des écarts. Le PDF n’est plus créé à l’envoi : il est disponible après la validation d’un gérant et envoyé aux gérants à ce moment. Le rapport tabac détaille chaque sous-famille. Les avis sur vos contrôles apparaissent en haut de l’écran.']},
   {v: '4.51', d: '11 décembre 2026', t: ['La synchronisation automatique de Strator se déclenche dès que la dernière a plus d’une minute, à l’ouverture du contrôle et au démarrage d’une famille. Une barre de progression s’affiche pendant la synchronisation.']},
   {v: '4.50', d: '11 décembre 2026', t: ['Strator se synchronise tout seul à l’ouverture d’un contrôle (tabac et autres produits) si la dernière synchronisation date de plus de 5 minutes. Un message indique que la synchronisation est en cours, et le bouton « Synchroniser Strator maintenant » reste disponible pour la forcer. Au démarrage d’une famille, la synchronisation n’est refaite que si elle a plus de 5 minutes.']},
   {v: '4.49', d: '11 décembre 2026', t: ['Tous les contrôles suivent maintenant le même circuit : à la fin de chaque famille (tabac, boissons, vape, CBD, articles fumeurs, jeux à gratter, confiserie), le rapport part aux gérants pour validation, avec la même mise en forme. Les écarts sont valorisés au prix de vente TTC. Le rapport porte le nom de la personne qui a terminé le contrôle et la date du contrôle.']},
