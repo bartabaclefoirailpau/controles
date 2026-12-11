@@ -1394,7 +1394,7 @@ function boissonsInit() {
   h += offPanelHtml(); h += '<div id="pgp"></div><h2>1. Ajouter une référence</h2><div class="row"><select id="fam">' + opts(uniq(BS.map(function (c) { return c[2]; })), 'Toutes les sous-familles') + '</select></div>';
   h += '<input id="q" placeholder="Rechercher un produit (2 lettres minimum)" style="margin-top:6px"><div class="res" id="res"></div>';
   h += '<h2>2. Quantités <span id="cnt"></span></h2><p class="lg">Chaque référence en stock doit être comptée, avec un réel à 0 si le produit n’existe plus. Vous pouvez mettre en pause et reprendre plus tard : la validation n’a lieu qu’à la fin du contrôle complet.</p><div id="lines"></div>';
-  h += '<h2>3. Impact de l’écart</h2><p class="lg">' + legende() + ' Valeur au prix d’achat HT.</p><div id="recap"></div><div id="msg"></div><button id="save" disabled>Enregistrer cette famille</button><button id="pause" class="bs2" onclick="pauseNow()">Mettre en pause · reprendre plus tard</button>';
+  h += '<h2>3. Impact de l’écart</h2><p class="lg">' + legende() + ' Valeur au prix de vente TTC.</p><div id="recap"></div><div id="msg"></div><button id="save" disabled>Enregistrer cette famille</button><button id="pause" class="bs2" onclick="pauseNow()">Mettre en pause · reprendre plus tard</button>';
   $('view').innerHTML = h;
   if (m.typ) $('typ').value = m.typ; if (m.cre) $('cre').value = m.cre; if (m.eff) $('eff').value = m.eff;
   $('fam').onchange = function () { BSF = this.value; bsRes(); };
@@ -1474,7 +1474,7 @@ function ctrlBarres(fam) {
 }
 function ctrlRapport(r) {
   var q = {t1: 50, t2: 200}; try { q = B.seuilsTabac; } catch (e) {}
-  var t = stkIc('Rapport · ' + esc(r.aff) + ' · ' + esc(r.emp), r.impact, q.t1, q.t2, esc(r.statut) + ' · ' + r.nb + ' référence(s) · prix d’achat HT');
+  var t = stkIc('Rapport · ' + esc(r.aff) + ' · ' + esc(r.emp), r.impact, q.t1, q.t2, esc(r.statut) + ' · ' + r.nb + ' référence(s) · prix de vente TTC');
   t += '<div class="mg"><div class="mk"><small>Pertes</small><b class="cvr">' + stkEur(r.pertes) + '</b></div><div class="mk"><small>Gains</small><b class="cvg">' + stkEur(r.gains) + '</b></div>' + (r.prec !== null ? '<div class="mk"><small>Rapport précédent</small><b>' + stkEur(r.prec) + '</b></div>' : '') + '</div>';
   t += '<h2>Par famille</h2>' + ctrlBarres(r.fam);
   if (r.top.length) t += '<h2>Plus gros écarts</h2>' + r.top.map(function (x) { return '<div class="li2"><span>' + esc(x.nom) + '</span><b>' + stkEur(x.impact) + '</b></div>'; }).join('');
@@ -3221,7 +3221,7 @@ function tcDemarrer() {
 }
 function tcCloturer() {
   if (!confirm('Clôturer le contrôle tabac complet ? Un nouveau contrôle pourra ensuite être lancé.')) return;
-  tcCall('tabacCtrlCloturer', {}, function (r2) { tcFlash(r2); tcStart(); }, tcErr);
+  tcCall('tabacCtrlCloturer', {}, function (r2) { if (!tcRapportVue(r2)) { tcFlash(r2); tcStart(); } }, tcErr);
 }
 // --- comptage
 var TCQ = [], TCQB = false;
@@ -3311,6 +3311,7 @@ function tcTout() {
   if (!confirm('Marquer les ' + rest + ' articles restants comme conformes (compté = théorique) ?')) return;
   TC.it.forEach(function (y) { if (y.c === null) tcSet(y, y.theo); }); TC.end = true; tcVib(30); tcCount();
 }
+function tcRapportVue(r) { if (r && r.rapport && r.rapport.id) { drClear(); DRM = ''; ctrlRapport(r.rapport); return true; } return false; }
 function tcFlash(r) { if (TC.mode === 'autres') { TC.flash = r && r.rapport ? 'Contrôle clôturé : rapport envoyé aux gérants.' : ''; return; } TC.flash = r && r.rapport ? 'Contrôle tabac complet : le rapport est parti aux gérants (' + r.rapport.compte + ' références comptées, ' + r.rapport.nb + ' en écart, impact ' + eur(r.rapport.impact) + ').' + (r.rapport.mail ? '' : ' L’e-mail n’est pas parti : prévenez un gérant.') : ''; }
 // Règle commune à tous les contrôles : avant de terminer, on resynchronise Strator ; les articles déjà comptés dont le stock a bougé (ventes, livraisons) sont à recompter avec le nouveau théorique.
 function tcTerminer() {
@@ -3321,7 +3322,7 @@ function tcTerminer() {
     tcCall('stratorSyncNow', {force: 1}, function () {
       tcCall('tabacCtrlResync', {famille: fam}, function (r) {
         if (r.changes && r.changes.length) { TC.busy = false; TC.notice = r.changes; tcVib([40, 60, 40]); tcOpen(fam); return; }
-        TC.notice = null; tcCall('tabacCtrlTerminer', {famille: fam}, function (r2) { TC.busy = false; tcVib([20, 40, 20]); tcFlash(r2); tcStart(); }, tcErr);
+        TC.notice = null; tcCall('tabacCtrlTerminer', {famille: fam}, function (r2) { TC.busy = false; tcVib([20, 40, 20]); if (!tcRapportVue(r2)) { tcFlash(r2); tcStart(); } }, tcErr);
       }, function (e) { TC.busy = false; tcErr(e); tcCard(); });
     }, function (e) { TC.busy = false; tcCard(); tcErr(new Error('Synchronisation Strator impossible : ' + ((e && e.message) || '') + ' Réessayez.')); });
   }, 600);
@@ -3345,7 +3346,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.48';
+var APP_VERSION = '4.49';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3370,6 +3371,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.49', d: '11 décembre 2026', t: ['Tous les contrôles suivent maintenant le même circuit : à la fin de chaque famille (tabac, boissons, vape, CBD, articles fumeurs, jeux à gratter, confiserie), le rapport part aux gérants pour validation, avec la même mise en forme. Les écarts sont valorisés au prix de vente TTC. Le rapport porte le nom de la personne qui a terminé le contrôle et la date du contrôle.']},
   {v: '4.48', d: '10 décembre 2026', t: ['Correction : l’onglet Télécollecte (Dépôts et télécollecte) affichait « Connexion au serveur impossible ». Il utilisait le même nom interne que le nouvel écran de contrôle ; les deux sont maintenant séparés.']},
   {v: '4.47', d: '10 décembre 2026', t: ['Quand on lance une famille, Strator est maintenant synchronisé automatiquement avant de figer le stock théorique, pour qu’il corresponde à la caisse. L’heure de la synchro est affichée sur l’écran de comptage.']},
   {v: '4.46', d: '9 décembre 2026', t: ['Contrôle des autres produits : jeux offerts FDJ (champ « Jeux offerts » sur les jeux en promo, réglé par les gérants), suivi de couverture enregistré à l’envoi, plus de code Logista affiché à tort. Un contrôle commencé par une personne peut être repris et terminé par une autre : touchez la famille « en cours ».']},
