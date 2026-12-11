@@ -301,7 +301,7 @@ function mcDetail(id) {
     if (f.sfs && f.sfs.length > 1) { h += '<div class="tcs" style="margin-top:6px"><b>Par sous-famille</b></div>'; f.sfs.forEach(function (s) { h += '<div class="li2"><span>' + esc(s.nom) + '<br><small>' + s.nb + ' article(s) · ' + (s.ec ? s.ec + ' écart(s)' : 'aucun écart') + '</small></span><b>' + stkEur(s.impact) + ((s.pa !== undefined && s.pa) ? '<br><small>achat ' + stkEur(s.pa) + '</small>' : '') + '</b></div>'; }); }
     if (f.com !== undefined) h += '<div class="tcs">Gérants · commission perdue : ' + stkEur(f.com) + ' (FDJ : 6 % jusqu’à 3 €, 5,2 % au-delà ; autres produits : commission Strator). Un produit commissionné perdu coûte son prix de vente entier.</div>';
     if (f.impactPa !== undefined && f.com === undefined) h += '<div class="tcs">Gérants · impact au prix d’achat : ' + (f.couvPa ? stkEur(f.impactPa) + ' (' + f.couvPa + ' / ' + f.nb + ' références avec prix d’achat fiable)' : 'non disponible (prix d’achat Strator non exploitable pour cette famille)') + '</div>';
-    ec.forEach(function (x) { h += '<div class="li2"><span>' + esc(x[0]) + '<br><small>théorique ' + x[1] + ' · compté ' + x[2] + ' · écart ' + (x[3] > 0 ? '+' : '') + x[3] + '</small></span><b>' + stkEur(x[4]) + '</b></div>'; });
+    ec.forEach(function (x) { h += '<div class="li2"><span>' + esc(x[0]) + '<br><small>théorique ' + x[1] + ' · compté ' + x[2] + ' · écart ' + (x[3] > 0 ? '+' : '') + x[3] + '</small>' + (x[6] ? '<br><small>' + esc(x[6]) + '</small>' : '') + '</span><b>' + stkEur(x[4]) + '</b></div>'; });
     if (ls.length && !ec.length) h += '<div class="tcs">Aucun écart.</div>';
   });
   if (!avecL && (r.top || []).length) h += '<h2>Plus gros écarts</h2>' + r.top.map(function (x) { return '<div class="li2"><span>' + esc(x.nom) + '</span><b>' + stkEur(x.impact) + '</b></div>'; }).join('');
@@ -3409,7 +3409,8 @@ function tcValide() {
 function tcSet(x, v, og) { x.of = og || 0;
   x.hist = x.c === null ? [{v: v, par: B.user.nom}] : [{v: x.c, par: x.par}, {v: v, par: B.user.nom}];
   x.c = v; x.par = B.user.nom; x.q = new Date().toISOString().slice(0, 16).replace('T', ' ');
-  TCQ.push({famille: TC.r.famille, ref: x.ref, nom: x.nom, valeur: v, ajout: x.ajout ? 1 : 0, pv: x.pv || 0, offerts: x.of || 0}); tcPost();
+  var ry = $('tc_ray'), rr = $('tc_res');
+  TCQ.push({famille: TC.r.famille, ref: x.ref, nom: x.nom, valeur: v, ajout: x.ajout ? 1 : 0, pv: x.pv || 0, offerts: x.of || 0, ray: ry && rr ? (Number(ry.value) || 0) : undefined, resU: ry && rr ? (Number(rr.value) || 0) * tcUcE(x) : undefined}); tcPost();
 }
 function tcNext() {
   var n = TC.it.length, k, j;
@@ -3457,7 +3458,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.56';
+var APP_VERSION = '4.57';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3482,6 +3483,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.57', d: '11 décembre 2026', t: ['Le détail rayon / réserve de chaque produit compté est conservé et affiché sous les écarts du rapport (« Mes contrôles »).']},
   {v: '4.56', d: '11 décembre 2026', t: ['Contrôle des autres produits : pour les produits suivis en rayon et en réserve (FDJ notamment), deux saisies apparaissent : le rayon en unités et la réserve en unités de commande (carnets, cartons). Le total compté et les écarts restent calculés sur le stock complet de Strator.']},
   {v: '4.55', d: '11 décembre 2026', t: ['Pour les gérants : le prix d’achat est calculé à l’unité vendue à partir de Strator, et les produits commissionnés (FDJ, tabac, presse, timbres, cartes, Adalya) comptent leur perte au prix de vente entier avec la commission perdue, y compris sur le rapport tabac.']},
   {v: '4.54', d: '11 décembre 2026', t: ['Pour les gérants : sur les jeux FDJ, l’impact est la perte au prix de vente (le carnet est dû à la FDJ) et le détail indique la commission perdue (6 % jusqu’à 3 € de mise, 5,2 % au-delà). Les autres familles utilisent le prix d’achat de Strator quand il est fiable.']},
