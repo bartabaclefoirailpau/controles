@@ -299,7 +299,8 @@ function mcDetail(id) {
     if (ls.length) avecL = true;
     h += '<h2>' + esc(f.nom) + '</h2><div class="tcs"><b>Articles comptés ' + f.nb + ' / ' + (f.tot || f.nb) + '</b> · ' + (ls.length ? ec.length + ' écart(s)' : 'détail non conservé') + ' · ' + stkEur(f.impact) + '</div>';
     if (f.sfs && f.sfs.length > 1) { h += '<div class="tcs" style="margin-top:6px"><b>Par sous-famille</b></div>'; f.sfs.forEach(function (s) { h += '<div class="li2"><span>' + esc(s.nom) + '<br><small>' + s.nb + ' article(s) · ' + (s.ec ? s.ec + ' écart(s)' : 'aucun écart') + '</small></span><b>' + stkEur(s.impact) + ((s.pa !== undefined && s.pa) ? '<br><small>achat ' + stkEur(s.pa) + '</small>' : '') + '</b></div>'; }); }
-    if (f.impactPa !== undefined) h += '<div class="tcs">Gérants · impact au prix d’achat : ' + (f.couvPa ? stkEur(f.impactPa) + ' (' + f.couvPa + ' / ' + f.nb + ' références avec prix d’achat fiable)' : 'non disponible (prix d’achat Strator non exploitable pour cette famille)') + '</div>';
+    if (f.com !== undefined) h += '<div class="tcs">Gérants · commission FDJ perdue : ' + stkEur(f.com) + ' (6 % jusqu’à 3 €, 5,2 % au-delà). Un jeu perdu coûte son prix de vente entier.</div>';
+    if (f.impactPa !== undefined && f.com === undefined) h += '<div class="tcs">Gérants · impact au prix d’achat : ' + (f.couvPa ? stkEur(f.impactPa) + ' (' + f.couvPa + ' / ' + f.nb + ' références avec prix d’achat fiable)' : 'non disponible (prix d’achat Strator non exploitable pour cette famille)') + '</div>';
     ec.forEach(function (x) { h += '<div class="li2"><span>' + esc(x[0]) + '<br><small>théorique ' + x[1] + ' · compté ' + x[2] + ' · écart ' + (x[3] > 0 ? '+' : '') + x[3] + '</small></span><b>' + stkEur(x[4]) + '</b></div>'; });
     if (ls.length && !ec.length) h += '<div class="tcs">Aucun écart.</div>';
   });
@@ -3432,7 +3433,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.53';
+var APP_VERSION = '4.54';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3457,6 +3458,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.54', d: '11 décembre 2026', t: ['Pour les gérants : sur les jeux FDJ, l’impact est la perte au prix de vente (le carnet est dû à la FDJ) et le détail indique la commission perdue (6 % jusqu’à 3 € de mise, 5,2 % au-delà). Les autres familles utilisent le prix d’achat de Strator quand il est fiable.']},
   {v: '4.53', d: '11 décembre 2026', t: ['Les rapports détaillent maintenant les sous-familles de toutes les familles : jeux FDJ classés par prix (1, 2, 3, 5, 10 et 15 €), autres produits par famille Strator. Pour les gérants uniquement : impact au prix d’achat Strator, affiché quand le prix est fiable. Le prix d’achat est synchronisé depuis Strator.']},
   {v: '4.52', d: '11 décembre 2026', t: ['Nouvel écran « Mes contrôles » : vos contrôles en cours, vos rapports et ceux de l’équipe avec leur statut (enregistré, validé, saisi dans Strator, clôturé, à recompter), le détail des articles comptés et des écarts. Le PDF n’est plus créé à l’envoi : il est disponible après la validation d’un gérant et envoyé aux gérants à ce moment. Le rapport tabac détaille chaque sous-famille. Les avis sur vos contrôles apparaissent en haut de l’écran.']},
   {v: '4.51', d: '11 décembre 2026', t: ['La synchronisation automatique de Strator se déclenche dès que la dernière a plus d’une minute, à l’ouverture du contrôle et au démarrage d’une famille. Une barre de progression s’affiche pendant la synchronisation.']},
