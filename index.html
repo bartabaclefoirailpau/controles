@@ -1405,11 +1405,11 @@ function ctrlHub() {
   L = []; done = false; window.okSave = false; chk = function () { return false; };
   var t = strCtrlHtml() + healthHtml(h); mgLoad();
   if (gr) t += '<button class="tile" onclick="ctrlValider()"><b>À valider' + (h.aValider ? ' (' + h.aValider + ')' : '') + '</b><span>Rapports envoyés par l’équipe, tableau de bord et suivi Strator.</span></button>';
-  t += '<h2>Quelle famille contrôlez-vous ?</h2><p class="lg">' + (((gr ? h.groupes : []) || []).length ? 'Sélectionnez une famille ci-dessous, ou cochez-en plusieurs pour les enchaîner l’une après l’autre.' : 'Sélectionnez la famille à contrôler : le contrôle s’ouvre directement.') + '</p>';
+  t += '<div id="hm_enc"></div><h2>Quelle famille contrôlez-vous ?</h2><p class="lg">' + (((gr ? h.groupes : []) || []).length ? 'Sélectionnez une famille ci-dessous, ou cochez-en plusieurs pour les enchaîner l’une après l’autre.' : 'Sélectionnez la famille à contrôler : le contrôle s’ouvre directement.') + '</p>';
   var tl = STK.last && STK.last['Contrôle tabac'], tp, now0 = new Date(), iso0 = plIso(new Date(now0.getFullYear(), now0.getMonth(), now0.getDate()));
   if (!STK.last) tp = '<span class="sb todo">…</span>'; else if (tl && tl.d === iso0) tp = '<span class="sb fait">Fait aujourd’hui</span>'; else if (!tl) tp = '<span class="sb todo">Jamais contrôlé</span>'; else tp = plChip('tabac', tl.d);
-  t += '<div class="fm" style="cursor:pointer" onclick="go(\'tabac\')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center"><b>Tabac</b>' + tp + '</div><small class="mu">' + (STK.last ? (tl ? 'Dernier contrôle : ' + esc(plJourAff(tl.d)) + ' · ' + esc(tl.par) + (tl.st ? ' · ' + esc(tl.st) : '') : 'Aucun contrôle enregistré') + (tl ? couvTxt('tabac') : '') + '<br>' + plLigne('tabac', tl ? tl.d : '') : 'Lecture du dernier contrôle…') + '<br>Ouvre la saisie des écarts par référence (séparée des autres familles).</small></div><span style="font-size:22px;color:#8A6440;align-self:center">›</span></div>';
-  t += '<button class="tile" onclick="go(\'autres\')"><b>Boissons, vape, CBD, fumeurs, jeux à gratter, confiserie</b><span>Contrôle sur les articles Strator, écran article par article, avec le stock théorique revérifié avant de terminer.</span></button>';
+  t += '<div class="fm" id="hm_tab" style="cursor:pointer" onclick="go(\'tabac\')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center"><b>Tabac</b>' + tp + '</div><small class="mu">' + (STK.last ? (tl ? 'Dernier contrôle : ' + esc(plJourAff(tl.d)) + ' · ' + esc(tl.par) + (tl.st ? ' · ' + esc(tl.st) : '') : 'Aucun contrôle enregistré') + (tl ? couvTxt('tabac') : '') + '<br>' + plLigne('tabac', tl ? tl.d : '') : 'Lecture du dernier contrôle…') + '<br>Ouvre la saisie des écarts par référence (séparée des autres familles).</small></div><span style="font-size:22px;color:#8A6440;align-self:center">›</span></div>';
+  t += '<div id="hm_oth"><button class="tile" onclick="go(\'autres\')"><b>Boissons, vape, CBD, fumeurs, jeux à gratter, confiserie</b><span>Lecture des familles…</span></button></div>';
   (gr ? h.groupes : []).forEach(function (g) {
     var d = STK.done.filter(function (x) { return x.groupe === g.id; })[0], p, last;
     if (d) p = '<span class="sb cours">À envoyer · ' + stkEur(d.impact) + '</span>';
@@ -1424,7 +1424,65 @@ function ctrlHub() {
   });
   t += !((gr ? h.groupes : []) || []).length ? '' : '<button id="ct_go" ' + (ok ? '' : 'disabled') + ' onclick="ctrlGo()">' + (ok ? 'Commencer · ' + ok + (ok > 1 ? ' familles' : ' famille') : 'Sélectionnez au moins une famille') + '</button>';
   if (STK.done.length) t += '<button class="bs2" onclick="ctrlTerminer()">Terminer et envoyer le rapport · ' + STK.done.length + (STK.done.length > 1 ? ' familles' : ' famille') + '</button>';
-  $('view').innerHTML = t; drSave(true);
+  $('view').innerHTML = t; drSave(true); ctrlEnc();
+}
+var ENCL = [];
+function ctrlEncData(cb) {
+  var res = {}, n = 0;
+  ['tabac', 'autres'].forEach(function (m) {
+    var fin = function (r) { res[m] = r || {}; if (++n === 2) cb(res); };
+    google.script.run.withSuccessHandler(fin).withFailureHandler(function () { fin({}); }).tabacCtrlEtat(stkP({mode: m}));
+  });
+}
+function ctrlJours(f) {
+  var d = f.dernier; d = (d && typeof d === 'object') ? d.q : d; d = d || f.debut; if (!d) return 0;
+  var t = new Date(String(d).replace(' ', 'T')); if (isNaN(t.getTime())) return 0;
+  return Math.floor((Date.now() - t.getTime()) / 86400000);
+}
+function ctrlEnc() {
+  var rendre = function (R) {
+    STK.enc = {t: Date.now(), r: R}; ENCL = [];
+    var h = '', oth = '', tabEn = false;
+    ['tabac', 'autres'].forEach(function (m) {
+      var fams = (R[m] && R[m].fams) || [];
+      fams.forEach(function (f) {
+        var lib = (m === 'tabac' ? 'Tabac · ' : '') + f.nom;
+        if (f.statut === 'En cours') {
+          if (m === 'tabac') tabEn = true;
+          var i = ENCL.push({m: m, nom: f.nom, par: f.debutPar || '', c: f.compte, n: f.n}) - 1, j = ctrlJours(f), full = f.n && f.compte >= f.n;
+          var note = full ? 'Tout est compté : touchez pour vérifier et terminer' : (j >= 1 ? 'Aucune activité depuis ' + j + ' jour' + (j > 1 ? 's' : '') + ' : à reprendre ou à terminer' : '');
+          h += '<div class="line" style="border-color:#8A6440;margin-bottom:10px"><div style="cursor:pointer;display:flex;gap:10px;align-items:center" onclick="ctrlOuvre(' + i + ')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(lib) + '</b><span class="sb cours">En cours</span></div><div class="mu" style="font-size:14px;margin-top:4px">' + f.compte + ' / ' + f.n + ' comptées' + (f.debutPar ? ' · commencé par ' + esc(f.debutPar) + ', ' + tcHeure(f.debut) : '') + '</div>' + (note ? '<div style="font-size:13px;color:#b26a00;margin-top:4px">⏳ ' + note + '</div>' : '') + '</div><span style="font-size:22px;color:#8A6440">›</span></div><button class="bs2" style="margin-top:8px;width:100%" onclick="ctrlRepartir(' + i + ')">Repartir de zéro (l’ancien est archivé)</button></div>';
+        } else if (m === 'autres') {
+          var k = ENCL.push({m: m, nom: f.nom}) - 1;
+          if (f.statut === 'Terminée' && !f.rapporte) {
+            h += '<div class="line" style="border-color:#8A6440;margin-bottom:10px;cursor:pointer;display:flex;gap:10px;align-items:center" onclick="ctrlOuvre(' + k + ')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(f.nom) + '</b><span class="sb cours">Terminée</span></div><div class="mu" style="font-size:14px;margin-top:4px">Rapport pas encore envoyé aux gérants</div><div style="font-size:13px;color:#b26a00;margin-top:4px">⏳ Touchez pour envoyer le rapport</div></div><span style="font-size:22px;color:#8A6440">›</span></div>';
+          } else {
+            var chip = f.statut === 'Terminée' ? '<span class="sb fait">Fait</span>' : '<span class="sb todo">À faire</span>';
+            oth += '<div class="fm" style="cursor:pointer" onclick="ctrlOuvre(' + k + ')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center"><b>' + esc(f.nom) + '</b>' + chip + '</div><small class="mu">' + (f.statut === 'Terminée' ? 'Terminée par ' + esc(f.finPar || '') + ', ' + tcHeure(f.fin) : f.n + ' articles · ' + eur(f.val || 0) + ' de stock théorique') + '</small></div><span style="font-size:22px;color:#8A6440;align-self:center">›</span></div>';
+          }
+        }
+      });
+    });
+    if ($('hm_enc')) $('hm_enc').innerHTML = h ? '<h2 style="margin-top:6px">Contrôles en cours</h2><p class="lg">Un contrôle a été commencé et n’est pas terminé : reprenez-le avant d’en lancer un autre.</p>' + h : '';
+    if ($('hm_tab')) $('hm_tab').style.display = tabEn ? 'none' : '';
+    if ($('hm_oth') && oth) $('hm_oth').innerHTML = oth;
+  };
+  if (STK.enc && Date.now() - STK.enc.t < 15000) rendre(STK.enc.r); else ctrlEncData(rendre);
+}
+function ctrlOuvre(i) { var x = ENCL[i]; if (!x) return; TC.pre = x.m === 'autres' ? x.nom : ''; go(x.m); }
+function ctrlRepartir(i) {
+  var x = ENCL[i]; if (!x) return;
+  if (!confirm('« ' + x.nom + ' » a été commencé par ' + (x.par || 'un collègue') + ' (' + x.c + ' / ' + x.n + ' comptés).\n\nL’archiver et repartir de zéro ?\nL’ancien contrôle reste conservé dans les archives.')) return;
+  ldRun('Archivage du contrôle…', ['Demande envoyée', 'Archivage', 'Remise à zéro']);
+  google.script.run.withSuccessHandler(function () { STK.enc = null; ldDone(function () { ctrlHub(); }); }).withFailureHandler(stkErr).tabacCtrlRepartir(stkP({mode: x.m, famille: x.nom}));
+}
+function tcPre() {
+  var f = TC.pre; TC.pre = ''; if (!f || !TC.e || !TC.e.fams) return;
+  var i = -1; TC.e.fams.forEach(function (x, k) { if (x.nom === f) i = k; });
+  if (i < 0) return;
+  var x = TC.e.fams[i];
+  if (x.statut === 'En cours') tcTap(i);
+  else if (x.statut === 'À faire') { TC.sel = {}; TC.sel[f] = true; tcDemarrer(); }
 }
 function ctrlSel(id, v) { STK.sel[id] = v; ctrlHub(); }
 function ctrlGo() {
@@ -3229,7 +3287,7 @@ function tcStart() {
   TC.sel = {}; TC.r = null; TC.end = false; TC.notice = null; $('back').style.display = 'block'; $('back2').style.display = 'block';
   ldRun('Chargement du contrôle ' + (TC.mode === 'autres' ? 'des autres produits' : 'tabac') + '…', ['Demande envoyée', 'Lecture de l’avancement', 'Préparation de l’écran']);
   if (TC.mode === 'autres') tcCall('getOffresFdj', {}, function (o) { OFFX = o || OFFX; }, function () {});
-  tcCall('tabacCtrlEtat', {}, function (r) { TC.e = r; ldDone(tcHome); }, stkErr);
+  tcCall('tabacCtrlEtat', {}, function (r) { TC.e = r; ldDone(function () { tcHome(); tcPre(); }); }, stkErr);
   tcSyncStatut();
 }
 function tcSyncStatut() {
@@ -3487,7 +3545,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.63';
+var APP_VERSION = '4.64';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3512,6 +3570,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.64', d: '12 décembre 2026', t: ['Contrôle de stock : une section « Contrôles en cours » rappelle ce qui est commencé et pas terminé (qui, quand, avancement). Une famille commencée se reprend au lieu d’être relancée ; on peut « repartir de zéro », l’ancien contrôle est alors archivé. Les familles des autres produits (boissons, vape, CBD, fumeurs, jeux à gratter, confiserie) sont maintenant des cartes séparées.']},
   {v: '4.63', d: '12 décembre 2026', t: ['Contrôle de stock : les textes disent « Sélectionnez » quand on touche une famille pour l’ouvrir, et le bouton gris « Cochez au moins une famille » n’apparaît plus quand il n’y a aucune case à cocher.']},
   {v: '4.62', d: '12 décembre 2026', t: ['Recherche de produits plus souple partout (ajout d’un produit oublié, liste des articles du contrôle, boissons, prix) : les majuscules, les accents et les petites fautes de frappe ne bloquent plus la recherche (« malb » trouve « Marlboro »).']},
   {v: '4.61', d: '12 décembre 2026', t: ['Contrôle de stock : une fois tous les articles comptés (ou « Tout conforme »), la liste se replie et l’écran descend directement sur le bouton « Vérifier Strator puis terminer », sans avoir à rouvrir un article.']},
