@@ -3424,13 +3424,13 @@ function tcList() {
   TC.it.forEach(function (x, i) {
     if (q && !fzOk(x.nom, TC.q) && String(x.ref).indexOf(q) < 0) return;
     var s = x.c === null ? '' : (tcEc(x) === 0 ? 'v' : 'r');
-    h += '<div class="tci' + (i === TC.i && !TC.end ? ' cur' : '') + '" onclick="tcGo(' + i + ')"><i class="' + s + '"></i><div>' + esc(x.nom) + '<small>' + tcRefTxt(x) + '</small></div><em class="' + s + '">' + (x.c === null ? '—' : x.c) + '</em></div>';
+    h += '<div class="tci' + (i === TC.i && !TC.end ? ' cur' : '') + '" onclick="tcGo(' + i + ')"><i class="' + s + '"></i><div>' + esc(tcNm(x.nom)) + '<small>' + tcRefTxt(x) + '</small></div><em class="' + s + '">' + (x.c === null ? '—' : x.c) + '</em></div>';
   });
   return h || '<div class="tcs">Aucun article. <a href="#" onclick="tcAjout();return false" style="color:#8A6440">Ajouter ce produit</a></div>';
 }
 function tcCount() {
   var r = TC.r, n = TC.it.length, c = tcCpt(), h = '<div id="tc_m"></div><div id="tc_b"></div>';
-  if (TC.notice && TC.notice.length) h += '<div class="tcw2"><b>Le stock Strator a bougé pendant votre contrôle (ventes).</b> Recomptez ces ' + TC.notice.length + ' article(s) : le théorique a été mis à jour.' + TC.notice.map(function (x) { return '<br>• ' + esc(x.nom) + (x.ref && TC.mode !== 'autres' ? ' (Logista ' + esc(x.ref) + ')' : '') + ' : ' + x.avant + ' → ' + x.apres; }).join('') + '</div>';
+  if (TC.notice && TC.notice.length) h += '<div class="tcw2"><b>Le stock Strator a bougé pendant votre contrôle (ventes).</b> Recomptez ces ' + TC.notice.length + ' article(s) : le théorique a été mis à jour.' + TC.notice.map(function (x) { return '<br>• ' + esc(tcNm(x.nom)) + (x.ref && TC.mode !== 'autres' ? ' (Logista ' + esc(x.ref) + ')' : '') + ' : ' + x.avant + ' → ' + x.apres; }).join('') + '</div>';
   h += '<div class="tcc"><div class="tct">' + esc(r.famille) + '</div><div class="tcs"><b>' + c + ' sur ' + n + ' comptés</b>' + (r.debutPar ? ' · commencé par ' + esc(r.debutPar) + ', ' + tcHeure(r.debut) + ' (stock Strator synchronisé à ce moment)' : '') + (r.statut === 'Terminée' ? ' · terminée' : '') + '</div><div class="tcb"><i style="width:' + (n ? Math.round(c * 100 / n) : 0) + '%"></i></div></div>';
   if (TC.ro) h += '<div class="tcw2">Famille terminée : consultation seule. Seuls les gérants peuvent corriger.</div>';
   h += '<div class="tcw"><div class="tcl' + (TC.list ? ' on' : '') + '" id="tcl"><input class="tcq" id="tc_q" placeholder="' + (TC.mode === 'autres' ? 'Nom de l’article' : 'Code Logista ou nom') + '" value="' + esc(TC.q) + '" oninput="TC.q=this.value;$(\'tc_li\').innerHTML=tcList()"><div id="tc_li">' + tcList() + '</div>' + (TC.ro ? '' : '<button class="tcg2" style="width:100%;margin-top:8px" onclick="tcAjout()">+ Ajouter un produit oublié</button>') + '</div><div class="tcm" id="tcm"></div></div>';
@@ -3442,14 +3442,14 @@ function tcCard() {
   if (!m) return;
   if (TC.end) {
     var ec = TC.it.filter(function (x) { return x.c !== null && tcEc(x) !== 0; }), h = '<div class="tct" style="color:#2e7d32">✓ Tous les articles sont comptés</div><div class="tcs">' + n + ' articles · ' + (ec.length ? '<span class="tce">' + ec.length + ' écart' + (ec.length > 1 ? 's' : '') + '</span>' : 'aucun écart') + '</div>';
-    ec.forEach(function (x) { h += '<div class="tci"><i class="r"></i><div>' + esc(x.nom) + '<small>' + tcRefTxt(x) + ' · théorique ' + x.theo + ' → compté ' + x.c + (x.of ? ' + ' + x.of + ' offerts' : '') + '</small></div><em class="r">' + (tcEc(x) > 0 ? '+' : '') + tcEc(x) + '</em></div>'; });
+    ec.forEach(function (x) { h += '<div class="tci"><i class="r"></i><div>' + esc(tcNm(x.nom)) + '<small>' + tcRefTxt(x) + ' · théorique ' + x.theo + ' → compté ' + x.c + (x.of ? ' + ' + x.of + ' offerts' : '') + '</small></div><em class="r">' + (tcEc(x) > 0 ? '+' : '') + tcEc(x) + '</em></div>'; });
     if (!TC.ro && TC.r.statut !== 'Terminée') h += '<button class="tcg" onclick="tcTerminer()">Vérifier Strator puis terminer ' + esc(TC.r.famille) + '</button>';
     h += '<button class="tcg2" style="width:100%;margin-top:10px" onclick="TC.end=false;TC.i=0;tcCount()">Revoir les articles</button>';
     m.innerHTML = h; try { setTimeout(function () { var q = $('tcm'); if (q) q.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 60); } catch (e) {} return;
   }
   var x = TC.it[TC.i]; if (!x) { m.innerHTML = '<div class="tcs">Aucun article dans cette famille.</div>'; return; }
   TC.v = x.c !== null ? x.c : x.theo;
-  var h2 = '<div style="display:flex;justify-content:space-between"><span class="tcs" style="color:#8A6440">' + esc(TC.r.famille) + '</span><span class="tcs">Article ' + (TC.i + 1) + ' sur ' + n + '</span></div><div class="tcn">' + esc(x.nom) + '</div>' + tcPill(x);
+  var h2 = '<div style="display:flex;justify-content:space-between"><span class="tcs" style="color:#8A6440">' + esc(TC.r.famille) + '</span><span class="tcs">Article ' + (TC.i + 1) + ' sur ' + n + '</span></div><div class="tcn">' + esc(tcNm(x.nom)) + '</div>' + tcPill(x);
   h2 += '<div class="tcx"><div class="th"><label>Théorique</label><div class="big' + (x.theo < 0 ? ' neg' : '') + '">' + x.theo + '</div></div><div class="cp" id="tc_cp"><label>Compté</label><div class="tcs2"><button onclick="tcStep(-1)" ' + (TC.ro ? 'disabled' : '') + '>−</button><input id="tc_v" type="number" inputmode="numeric" value="' + TC.v + '" onkeydown="if(event.key===\'+\'||event.key===\'e\'||event.key===\'.\'||event.key===\',\')event.preventDefault()" oninput="tcUpd()" ' + (TC.ro ? 'disabled' : '') + '><button onclick="tcStep(1)" ' + (TC.ro ? 'disabled' : '') + '>+</button></div></div></div>' + (x.theo < 0 ? '<div class="tcy">Le stock Strator de cet article est négatif (ventes enregistrées avant l’entrée en stock). Comptez ce qu’il y a réellement : l’écart est calculé par rapport à ce solde.</div>' : '');
   h2 += tcSplitHtml(x);
   if (offOn(x)) h2 += '<div class="tcx"><div class="cp" style="width:100%"><label>Jeux offerts (promo FDJ)</label><div class="tcs2"><button onclick="tcOf(-1)" ' + (TC.ro ? 'disabled' : '') + '>−</button><input id="tc_of" type="number" inputmode="numeric" min="0" value="' + (x.of || 0) + '" oninput="tcUpd()" ' + (TC.ro ? 'disabled' : '') + '><button onclick="tcOf(1)" ' + (TC.ro ? 'disabled' : '') + '>+</button></div></div></div>';
@@ -3489,8 +3489,11 @@ function tcSyncSplit(v) {
   var x = TC.it[TC.i]; if (!x || !$('tc_ray')) return;
   $('tc_ray').value = Math.max(0, v - (Number($('tc_res').value) || 0) * tcUcE(x)); tcSpInfo();
 }
+function tcFdj() { return !!(TC.mode === 'autres' && TC.r && /^FDJ/i.test(TC.r.famille || '')); }
+function tcNm(n) { return String(n || '').replace(/^\(FDJ\)\s*/i, ''); }
 function tcSplitHtml(x) {
-  if (!(x.res > 0)) return '';
+  if (x.res === undefined) x.res = 0; if (x.ray === undefined) x.ray = x.theo;
+  if (!(x.res > 0) && !tcFdj()) return '';
   var u = tcUcE(x), rs0 = x.res / u, ray0 = TC.v === x.theo ? x.ray : Math.max(0, TC.v - x.res), dis = TC.ro ? ' disabled' : '';
   return '<div class="tcx" style="flex-wrap:wrap;gap:8px"><div class="cp" style="width:48%"><label>Rayon (unités) · théorique ' + x.ray + '</label><input id="tc_ray" type="number" inputmode="numeric" min="0" value="' + ray0 + '" oninput="tcSplit()"' + dis + '></div><div class="cp" style="width:48%"><label>Réserve (' + (u > 1 ? 'UC de ' + u : 'unités') + ') · théorique ' + rs0 + '</label><input id="tc_res" type="number" inputmode="numeric" min="0" value="' + rs0 + '" oninput="tcSplit()"' + dis + '></div><div class="tcs" id="tc_sp" style="width:100%">' + tcSpText(x, ray0, rs0) + '</div></div>';
 }
@@ -3587,7 +3590,7 @@ function tcChercher(enter) {
   });
   res.sort(function (a, b) { return b.sc - a.sc || (a.nom < b.nom ? -1 : 1); });
   TC.res = res.slice(0, 15);
-  out.innerHTML = TC.res.length ? TC.res.map(function (x, i) { return '<div class="tci" onclick="tcPrendre(' + i + ')"><div>' + esc(x.nom) + '<small>Logista ' + esc(x.ref || '—') + ' · stock Strator ' + x.stock + ' · ' + esc(x.fam) + '</small></div></div>'; }).join('') : '<div class="tcs">Rien dans Strator pour cette recherche.</div>';
+  out.innerHTML = TC.res.length ? TC.res.map(function (x, i) { return '<div class="tci" onclick="tcPrendre(' + i + ')"><div>' + esc(tcNm(x.nom)) + '<small>Logista ' + esc(x.ref || '—') + ' · stock Strator ' + x.stock + ' · ' + esc(x.fam) + '</small></div></div>'; }).join('') : '<div class="tcs">Rien dans Strator pour cette recherche.</div>';
   if (enter) { el.blur(); out.scrollIntoView({block: 'start', behavior: 'smooth'}); }
 }
 function tcInsere(x) { var k = TC.it.length ? TC.i + 1 : 0; TC.it.splice(k, 0, x); TC.i = k; TC.end = false; TC.add = false; tcCount(); }
@@ -3597,7 +3600,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.73';
+var APP_VERSION = '4.74';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3622,6 +3625,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.74', d: '12 décembre 2026', t: ['Jeux FDJ : le préfixe « (FDJ) » est retiré des noms (plus de place, lecture plus simple). Tous les jeux FDJ ont maintenant les champs Rayon et Réserve, même ceux sans réserve connue ； le détail rayon / réserve compté est enregistré pour chacun.']},
   {v: '4.73', d: '12 décembre 2026', t: ['Ouverture d’un contrôle en cours : fini le chargement qui traîne et les premiers articles lents. La synchronisation automatique de Strator ne se lance plus quand une famille est déjà en cours (elle bloquait le serveur environ 30 secondes) ； elle reste faite au démarrage d’une nouvelle famille.']},
   {v: '4.72', d: '12 décembre 2026', t: ['Comptage : le compté peut maintenant être négatif (bouton − sous zéro, ou signe − à la saisie), le serveur l’accepte. L’écart s’affiche en « Manque de n ».']},
   {v: '4.71', d: '12 décembre 2026', t: ['Un article ajouté par erreur peut être retiré (bouton « Retirer cet article » sur sa fiche ； la ligne reste dans le journal). Sur le dernier article restant à compter, le bouton de validation propose directement « terminer le contrôle ».']},
