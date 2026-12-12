@@ -2799,6 +2799,7 @@ function blkWhy(s, cs, neutre) {
 }
 function clNav(d) { CL.step = Math.max(0, Math.min(6, CL.step + d)); clStep(); window.scrollTo(0, 0); }
 function clStep() {
+  if (B && B.user) { $('sub').textContent = 'Contrôle de caisse'; $('back').style.display = 'block'; $('back2').style.display = 'block'; }
   var s = CL.step;
   var h = '<div class="stp">Étape ' + (s + 1) + ' sur ' + CL_STEPS.length + ' · <b>' + CL_STEPS[s] + '</b></div>' + band(s) + (s >= 1 && s <= 5 ? '<div id="blkTop"></div>' : '') + (s > 0 && CL.v.cl_mode === 'reprise' ? '<div class="msg">Reprise de la journée du ' + fr(CL.v.cl_date) + (CL.rep ? ' · validée par ' + esc(CL.rep.nom) : '') + '</div>' : '') + [clS0, clS1, clS2, clS3, clS4, clS5, clS6][s]() +
     '<div class="row" style="margin-top:12px">' + (s > 0 ? '<button class="nvb" onclick="clNav(-1)">← Précédent</button>' : '') + (s < 6 ? '<button id="clnext" onclick="clNav(1)">Suivant →</button>' : '') + '</div>' + (s >= 1 && s <= 5 ? '<p class="lg" id="blk" style="color:#7f1020"></p>' : '') + (s < 6 ? '<div id="msg"></div>' : '');
@@ -3459,7 +3460,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.58';
+var APP_VERSION = '4.59';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3484,6 +3485,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.59', d: '12 décembre 2026', t: ['Contrôle de caisse : les boutons « Retour au menu principal » et « Choisir un autre contrôle » restent visibles à toutes les étapes, même quand le contrôle est repris ou rouvert, pour ne plus avoir à se déconnecter.']},
   {v: '4.58', d: '11 décembre 2026', t: ['Nouvel ordre de l’accueil : contrôle de caisse, invendus, contrôle de stock, contrôles de l’équipe, planning (à venir), reporting, achats Metro, demandes clients, commandes clients.']},
   {v: '4.57', d: '11 décembre 2026', t: ['Le détail rayon / réserve de chaque produit compté est conservé et affiché sous les écarts du rapport (« Mes contrôles »).']},
   {v: '4.56', d: '11 décembre 2026', t: ['Contrôle des autres produits : pour les produits suivis en rayon et en réserve (FDJ notamment), deux saisies apparaissent : le rayon en unités et la réserve en unités de commande (carnets, cartons). Le total compté et les écarts restent calculés sur le stock complet de Strator.']},
