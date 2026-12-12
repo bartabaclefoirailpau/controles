@@ -129,10 +129,10 @@ button.bs2{background:#FCF8F1;color:#3d2b1c;border:1.5px solid #8A6440;margin-to
 .tcn{font-size:20px;font-weight:600;line-height:1.15;margin:3px 0 6px}.tcsv{font-size:13px;color:#6b5842;margin:0 2px 8px}
 .tcp{display:inline-block;background:#EADFCB;color:#5a4630;border-radius:20px;padding:5px 14px;font-size:15px}.tcp.rd{background:#f8d7da;color:#c62828}.tcp.aj{background:#fff3cd;color:#8a6d00;margin-left:6px}
 .tcx{display:flex;gap:8px;margin:8px 0 2px}.tcx>div{flex:1;border-radius:12px;padding:6px 8px;text-align:center}
-.tcx .th{background:#F3E9D8}.tcx .cp{background:#fff;border:2px dashed #D9C7AA}.tcx .cp.v{border:2px solid #2e7d32}.tcx .cp.r{border:2px solid #c62828}
-.tcx label{display:block;font-size:13px;color:#6b5842}.tcx .big{font-size:34px;font-weight:500;line-height:1.1}
-.tcs2{display:flex;align-items:center;justify-content:center;gap:6px}.tcs2 button{width:46px;height:52px;border-radius:12px;border:1.5px solid #D9C7AA;background:#FCF8F1;font-size:28px;color:#8A6440;cursor:pointer;flex:none}
-.tcs2 input{width:84px;text-align:center;font:500 46px 'Jost',Arial,sans-serif;border:0;background:transparent;padding:0;color:#1F1B18}
+.tcx .th{background:#F3E9D8;border:2px solid transparent}.tcx>div{display:flex;flex-direction:column;justify-content:center}.tcx .cp{background:#fff;border:2px dashed #D9C7AA}.tcx .cp.v{border:2px solid #2e7d32}.tcx .cp.r{border:2px solid #c62828}
+.tcx label{display:block;font-size:13px;color:#6b5842}.tcx .big{font-size:40px;font-weight:500;line-height:52px;height:52px}
+.tcs2{display:flex;align-items:center;justify-content:center;gap:6px}.tcs2 button{width:46px;height:52px;border-radius:12px;border:1.5px solid #D9C7AA;background:#FCF8F1;font-size:28px;color:#8A6440;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;padding:0;line-height:1}
+.tcs2 input{width:84px;height:52px;text-align:center;font:500 40px/52px 'Jost',Arial,sans-serif;border:0;background:transparent;padding:0;color:#1F1B18}
 .tcm .rw{display:flex;gap:10px;margin-top:10px}
 .tcy{background:#fff3cd;border-radius:10px;padding:8px 12px;font-size:13px;color:#6b5842;margin-top:10px}
 .tce{color:#c62828}.tcw2{background:#fff3cd;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14px}
@@ -3545,7 +3545,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.66';
+var APP_VERSION = '4.67';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3570,6 +3570,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.67', d: '12 décembre 2026', t: ['Contrôle de stock : les blocs « Théorique » et « Compté » ont la même hauteur, des chiffres de la même taille, parfaitement alignés, et les boutons − et + sont centrés.']},
   {v: '4.66', d: '12 décembre 2026', t: ['Un contrôle n’est « Fait » qu’une fois son rapport validé par un gérant : en attendant il est « En attente de validation ». Si un gérant refuse le rapport (recompter), la famille repasse « À faire » et l’ancien comptage est archivé.']},
   {v: '4.65', d: '12 décembre 2026', t: ['Quand on touche une famille « À faire » dans Contrôle de stock, le contrôle démarre dès que la synchronisation Strator est terminée (il n’y a plus de message « réessayez » à gérer).']},
   {v: '4.64', d: '12 décembre 2026', t: ['Contrôle de stock : une section « Contrôles en cours » rappelle ce qui est commencé et pas terminé (qui, quand, avancement). Une famille commencée se reprend au lieu d’être relancée ; on peut « repartir de zéro », l’ancien contrôle est alors archivé. Les familles des autres produits (boissons, vape, CBD, fumeurs, jeux à gratter, confiserie) sont maintenant des cartes séparées.']},
