@@ -3453,11 +3453,21 @@ function tcCard() {
   h2 += tcSplitHtml(x);
   if (offOn(x)) h2 += '<div class="tcx"><div class="cp" style="width:100%"><label>Jeux offerts (promo FDJ)</label><div class="tcs2"><button onclick="tcOf(-1)" ' + (TC.ro ? 'disabled' : '') + '>−</button><input id="tc_of" type="number" inputmode="numeric" min="0" value="' + (x.of || 0) + '" oninput="tcUpd()" ' + (TC.ro ? 'disabled' : '') + '><button onclick="tcOf(1)" ' + (TC.ro ? 'disabled' : '') + '>+</button></div></div></div>';
   if (!TC.ro) h2 += '<button class="tcg" id="tc_ok" onclick="tcValide()"></button>';
-  h2 += '<div class="rw"><button class="tcg2" onclick="tcGo(TC.i-1)" ' + (TC.i ? '' : 'disabled') + '>← Précédent</button><button class="tcg2" onclick="tcGo(TC.i+1)" ' + (TC.i < n - 1 ? '' : 'disabled') + '>Passer →</button></div>';
+  if (!TC.ro && n > 1 && tcDernier(x) && x.c === null) h2 += '<div class="tcy" style="background:#e8f5e9;color:#2e7d32">Dernier article à compter : après validation, vous pourrez terminer le contrôle.</div>';
+  h2 += '<div class="rw"><button class="tcg2" onclick="tcGo(TC.i-1)" ' + (TC.i ? '' : 'disabled') + '>← Précédent</button><button class="tcg2" onclick="tcGo(TC.i+1)" ' + (TC.i < n - 1 ? '' : 'disabled') + '>Passer →</button></div>' + (!TC.ro && x.ajout ? '<button class="tcg2" style="width:100%;margin-top:10px;color:#c62828;border-color:#c62828" onclick="tcRetirer()">Retirer cet article (ajouté par erreur)</button>' : '');
   if (x.c !== null) h2 += '<div class="tcy">Compté par <b>' + esc(x.par || '') + '</b>' + (x.q ? ', ' + tcHeure(x.q) : '') + (x.hist && x.hist.length > 1 ? ' · avant : ' + esc(String(x.hist[x.hist.length - 2].v)) + ' (' + esc(x.hist[x.hist.length - 2].par || '') + ')' : '') + '</div>';
   var rest = TC.it.filter(function (y) { return y.c === null; }).length;
   if (!TC.ro && rest > 1) h2 += '<button class="tcg2" style="width:100%;margin-top:10px" onclick="tcTout()">Tout conforme pour les ' + rest + ' articles restants</button>';
   m.innerHTML = h2; tcUpd();
+}
+function tcDernier(x) { return !TC.it.some(function (y) { return y !== x && y.c === null; }); }
+function tcRetirer() {
+  var x = TC.it[TC.i]; if (!x || !x.ajout || TC.ro) return;
+  if (!confirm('Retirer « ' + x.nom + ' » du contrôle ?')) return;
+  var fin = function () { TC.it.splice(TC.i, 1); TC.end = false; if (TC.i >= TC.it.length) TC.i = Math.max(0, TC.it.length - 1); for (var k = 0; k < TC.it.length; k++) if (TC.it[k].c === null) { TC.i = k; break; } TC.end = TC.it.length > 0 && TC.it.every(function (y) { return y.c !== null; }); tcVib(20); tcCount(); };
+  if (x.c === null) { fin(); return; }
+  if (TCQ.length || TCQB) { alert('Enregistrement en cours : réessayez dans quelques secondes.'); return; }
+  tcCall('tabacCtrlRetirer', {famille: TC.r.famille, ref: x.ref || '', nom: x.nom}, fin, tcErr);
 }
 function tcVal() { var e = $('tc_v'); if (e && /[^0-9]/.test(e.value) && e.value !== '') e.value = e.value.replace(/[^0-9]/g, ''); var v = parseInt(e.value, 10); return isNaN(v) || v < 0 ? null : v; }
 function tcUcE(x) { return (x.uc > 1 && x.res % x.uc === 0) ? x.uc : 1; }
@@ -3488,7 +3498,7 @@ function tcUpd() {
   var x = TC.it[TC.i], v = tcVal(), b = $('tc_ok'), cp = $('tc_cp'); if (!x || !cp) return;
   var og = tcOfV(), ok = v !== null && v + og === x.theo, cl = v === null ? '' : (ok ? 'v' : 'r');
   cp.className = 'cp ' + cl;
-  if (b) { b.className = 'tcg' + (ok ? '' : ' rd'); b.disabled = v === null; b.textContent = v === null ? 'Saisissez un nombre' : (ok ? 'Conforme ✓ article suivant' : (v + og - x.theo > 0 ? 'Surplus de ' : 'Manque de ') + Math.abs(v + og - x.theo) + ' · valider et suivant'); }
+  if (b) { b.className = 'tcg' + (ok ? '' : ' rd'); b.disabled = v === null; b.textContent = v === null ? 'Saisissez un nombre' : (ok ? 'Conforme ✓ ' + (tcDernier(x) ? 'terminer le contrôle' : 'article suivant') : (v + og - x.theo > 0 ? 'Surplus de ' : 'Manque de ') + Math.abs(v + og - x.theo) + ' · valider et ' + (tcDernier(x) ? 'terminer' : 'suivant')); }
 }
 function tcValide() {
   var x = TC.it[TC.i], v = tcVal(); if (!x || v === null) return;
@@ -3586,7 +3596,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.70';
+var APP_VERSION = '4.71';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3611,6 +3621,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.71', d: '12 décembre 2026', t: ['Un article ajouté par erreur peut être retiré (bouton « Retirer cet article » sur sa fiche ； la ligne reste dans le journal). Sur le dernier article restant à compter, le bouton de validation propose directement « terminer le contrôle ».']},
   {v: '4.70', d: '12 décembre 2026', t: ['Comptage : le compté ne peut jamais être négatif (le signe − est refusé à la saisie). Si le stock théorique Strator d’un article est négatif, il est affiché en rouge avec une explication, et ces articles sont maintenant inclus dans les contrôles. Le bouton de validation dit « Manque de n » ou « Surplus de n » au lieu d’« Écart de −n ».']},
   {v: '4.69', d: '12 décembre 2026', t: ['Recherche de produit : les résultats les plus proches s’affichent en premier (ex. « e lui » propose d’abord les e-liquides), les lettres isolées sont ignorées.']},
   {v: '4.68', d: '12 décembre 2026', t: ['Ajout d’un produit oublié : la recherche est maintenant instantanée (le catalogue Strator se charge une fois à l’ouverture du contrôle, puis la recherche se fait sur le téléphone à chaque lettre). Tolérante aux majuscules, accents et fautes. La touche Entrée du clavier lance la recherche et range le clavier pour voir les résultats.']},
