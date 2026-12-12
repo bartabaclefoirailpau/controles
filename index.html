@@ -1482,7 +1482,7 @@ function tcPre() {
   if (i < 0) return;
   var x = TC.e.fams[i];
   if (x.statut === 'En cours') tcTap(i);
-  else if (x.statut === 'À faire') { TC.sel = {}; TC.sel[f] = true; tcDemarrer(); }
+  else if (x.statut === 'À faire') { TC.sel = {}; TC.sel[f] = true; tcHome(); var n = 0; (function att() { if (!TC.sy || TC.syBusy) { if (++n < 45) setTimeout(att, 1500); return; } if (TC.sel && TC.sel[f] && !TC.busy) tcDemarrer(); })(); }
 }
 function ctrlSel(id, v) { STK.sel[id] = v; ctrlHub(); }
 function ctrlGo() {
@@ -3545,7 +3545,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.64';
+var APP_VERSION = '4.65';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3570,6 +3570,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.65', d: '12 décembre 2026', t: ['Quand on touche une famille « À faire » dans Contrôle de stock, le contrôle démarre dès que la synchronisation Strator est terminée (il n’y a plus de message « réessayez » à gérer).']},
   {v: '4.64', d: '12 décembre 2026', t: ['Contrôle de stock : une section « Contrôles en cours » rappelle ce qui est commencé et pas terminé (qui, quand, avancement). Une famille commencée se reprend au lieu d’être relancée ; on peut « repartir de zéro », l’ancien contrôle est alors archivé. Les familles des autres produits (boissons, vape, CBD, fumeurs, jeux à gratter, confiserie) sont maintenant des cartes séparées.']},
   {v: '4.63', d: '12 décembre 2026', t: ['Contrôle de stock : les textes disent « Sélectionnez » quand on touche une famille pour l’ouvrir, et le bouton gris « Cochez au moins une famille » n’apparaît plus quand il n’y a aucune case à cocher.']},
   {v: '4.62', d: '12 décembre 2026', t: ['Recherche de produits plus souple partout (ajout d’un produit oublié, liste des articles du contrôle, boissons, prix) : les majuscules, les accents et les petites fautes de frappe ne bloquent plus la recherche (« malb » trouve « Marlboro »).']},
