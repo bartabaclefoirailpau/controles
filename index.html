@@ -1477,6 +1477,7 @@ function ctrlRepartir(i) {
   google.script.run.withSuccessHandler(function () { STK.enc = null; ldDone(function () { ctrlHub(); }); }).withFailureHandler(stkErr).tabacCtrlRepartir(stkP({mode: x.m, famille: x.nom}));
 }
 function tcPre() {
+  try { if (TCCAT[TC.mode]) TCCAT[TC.mode].t = 0; tcCatLoad(); } catch (e0) {}
   var f = TC.pre; TC.pre = ''; if (!f || !TC.e || !TC.e.fams) return;
   var i = -1; TC.e.fams.forEach(function (x, k) { if (x.nom === f) i = k; });
   if (i < 0) return;
@@ -3530,13 +3531,53 @@ function tcFin() { if (TCQ.length && !confirm('Des comptages ne sont pas encore 
 // --- ajout d'un produit oublié
 function tcAjout() {
   var m = $('tcm'); TC.add = true;
-  m.innerHTML = '<div class="tct">Ajouter un produit oublié</div><div class="tcs">Cherchez d’abord dans Strator (code Logista ou nom). S’il n’existe pas, créez-le.</div><input class="tcq" id="ad_q" placeholder="Code Logista ou nom (2 lettres minimum)" style="margin-top:10px" oninput="tcChercher()"><div id="ad_r"></div><h2 style="font-size:15px;margin-top:14px">Créer un nouveau produit</h2><input class="tcq" id="ad_n" placeholder="Nom du produit"><input class="tcq" id="ad_c" inputmode="numeric" placeholder="Code Logista (facultatif)"><button class="tcg2" style="width:100%" onclick="tcCreer()">Créer et compter</button><button class="tcg2" style="width:100%;margin-top:8px" onclick="tcCard()">Annuler</button>';
-  TC.list = false; if ($('tcl')) $('tcl').classList.remove('on'); m.scrollIntoView();
+  m.innerHTML = '<div class="tct">Ajouter un produit oublié</div><div class="tcs">Cherchez d’abord dans Strator (code Logista ou nom). S’il n’existe pas, créez-le.</div><input class="tcq" id="ad_q" placeholder="Code Logista ou nom (2 lettres minimum)" style="margin-top:10px" oninput="tcChercher()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();tcChercher(true);}" enterkeyhint="search" autocomplete="off"><div id="ad_r"></div><h2 style="font-size:15px;margin-top:14px">Créer un nouveau produit</h2><input class="tcq" id="ad_n" placeholder="Nom du produit"><input class="tcq" id="ad_c" inputmode="numeric" placeholder="Code Logista (facultatif)"><button class="tcg2" style="width:100%" onclick="tcCreer()">Créer et compter</button><button class="tcg2" style="width:100%;margin-top:8px" onclick="tcCard()">Annuler</button>';
+  TC.list = false; if ($('tcl')) $('tcl').classList.remove('on'); m.scrollIntoView(); tcChercher();
 }
-function tcChercher() {
-  clearTimeout(TC.ft); var q = $('ad_q').value;
-  TC.ft = setTimeout(function () { if (q.trim().length < 2) { $('ad_r').innerHTML = ''; return; }
-    tcCall('tabacCtrlChercher', {q: q}, function (r) { TC.res = (r && r.res) || []; $('ad_r').innerHTML = TC.res.length ? TC.res.map(function (x, i) { return '<div class="tci" onclick="tcPrendre(' + i + ')"><div>' + esc(x.nom) + '<small>Logista ' + esc(x.ref || '—') + ' · stock Strator ' + x.stock + ' · ' + esc(x.fam) + '</small></div></div>'; }).join('') : '<div class="tcs">Rien dans Strator pour cette recherche.</div>'; }, tcErr); }, 350);
+var TCCAT = {};
+function tcCatLoad(cb) {
+  var m = TC.mode, c = TCCAT[m];
+  if (c && c.busy) { if (cb) c.w.push(cb); return; }
+  if (c && c.cat && Date.now() - c.t < 600000) { if (cb) cb(true); return; }
+  c = TCCAT[m] = {busy: true, w: cb ? [cb] : [], t: 0, cat: c && c.cat, deja: c && c.deja};
+  tcCall('tabacCtrlCatalogue', {}, function (r) {
+    var w = c.w; c.busy = false; c.w = [];
+    c.cat = ((r && r.cat) || []).map(function (a) { return {ref: String(a[0] || ''), r: String(a[0] || '').toLowerCase(), nom: String(a[1] || ''), pv: a[2], stock: a[3], fam: a[4] || '', n: fzNorm(a[1])}; });
+    c.deja = {}; ((r && r.deja) || []).forEach(function (k) { c.deja[k] = 1; });
+    c.t = Date.now(); w.forEach(function (f) { f(true); });
+  }, function () { var w = c.w; c.busy = false; c.w = []; w.forEach(function (f) { f(false); }); });
+}
+function tcKeyC(ref, nom) { return ref ? 'r:' + ref : 'n:' + String(nom).toLowerCase(); }
+function tcScore(it, qs, q0) {
+  if (it.r && q0 && it.r.indexOf(q0) === 0) return 4;
+  var all = 3, i, j, w = it.n.split(' ');
+  for (i = 0; i < qs.length; i++) {
+    if (it.n.indexOf(qs[i]) < 0) return fzOk(it.nom, qs.join(' ')) ? 1 : 0;
+    var ps = false; for (j = 0; j < w.length; j++) if (w[j].indexOf(qs[i]) === 0) { ps = true; break; }
+    if (!ps) all = 2;
+  }
+  return all;
+}
+function tcChercher(enter) {
+  var el = $('ad_q'); if (!el) return;
+  var out = $('ad_r'), c = TCCAT[TC.mode], qn = fzNorm(el.value), qs = qn.split(' ').filter(function (w) { return w; }), q0 = qn.replace(/ /g, '');
+  if (!c || !c.cat) {
+    if (q0.length >= 2) out.innerHTML = '<div class="tcs">⏳ Chargement du catalogue Strator…</div>';
+    tcCatLoad(function (ok) { if (!$('ad_q')) return; if (ok) tcChercher(enter); else $('ad_r').innerHTML = '<div class="tcs tce">Catalogue indisponible : vérifiez la connexion puis réessayez.</div>'; });
+    return;
+  }
+  if (!c.busy && Date.now() - c.t > 600000) tcCatLoad();
+  if (q0.length < 2) { out.innerHTML = ''; TC.res = []; return; }
+  var have = {}; (TC.it || []).forEach(function (y) { have[tcKeyC(String(y.ref || '').trim(), y.nom)] = 1; });
+  var res = [];
+  c.cat.forEach(function (it) {
+    var k = tcKeyC(it.ref.trim(), it.nom); if (c.deja[k] || have[k]) return;
+    var sc = tcScore(it, qs, q0); if (sc) res.push({ref: it.ref, nom: it.nom, pv: it.pv, stock: it.stock, fam: it.fam, sc: sc});
+  });
+  res.sort(function (a, b) { return b.sc - a.sc || (a.nom < b.nom ? -1 : 1); });
+  TC.res = res.slice(0, 15);
+  out.innerHTML = TC.res.length ? TC.res.map(function (x, i) { return '<div class="tci" onclick="tcPrendre(' + i + ')"><div>' + esc(x.nom) + '<small>Logista ' + esc(x.ref || '—') + ' · stock Strator ' + x.stock + ' · ' + esc(x.fam) + '</small></div></div>'; }).join('') : '<div class="tcs">Rien dans Strator pour cette recherche.</div>';
+  if (enter) { el.blur(); out.scrollIntoView({block: 'start', behavior: 'smooth'}); }
 }
 function tcInsere(x) { var k = TC.it.length ? TC.i + 1 : 0; TC.it.splice(k, 0, x); TC.i = k; TC.end = false; TC.add = false; tcCount(); }
 function tcPrendre(i) { var y = TC.res[i]; tcInsere({k: 'x' + Date.now(), ref: y.ref, nom: y.nom, pv: y.pv, theo: y.stock, c: null, par: '', q: '', ajout: true, hist: []}); }
@@ -3545,7 +3586,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.67';
+var APP_VERSION = '4.68';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3570,6 +3611,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.68', d: '12 décembre 2026', t: ['Ajout d’un produit oublié : la recherche est maintenant instantanée (le catalogue Strator se charge une fois à l’ouverture du contrôle, puis la recherche se fait sur le téléphone à chaque lettre). Tolérante aux majuscules, accents et fautes. La touche Entrée du clavier lance la recherche et range le clavier pour voir les résultats.']},
   {v: '4.67', d: '12 décembre 2026', t: ['Contrôle de stock : les blocs « Théorique » et « Compté » ont la même hauteur, des chiffres de la même taille, parfaitement alignés, et les boutons − et + sont centrés.']},
   {v: '4.66', d: '12 décembre 2026', t: ['Un contrôle n’est « Fait » qu’une fois son rapport validé par un gérant : en attendant il est « En attente de validation ». Si un gérant refuse le rapport (recompter), la famille repasse « À faire » et l’ancien comptage est archivé.']},
   {v: '4.65', d: '12 décembre 2026', t: ['Quand on touche une famille « À faire » dans Contrôle de stock, le contrôle démarre dès que la synchronisation Strator est terminée (il n’y a plus de message « réessayez » à gérer).']},
