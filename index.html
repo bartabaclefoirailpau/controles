@@ -1473,7 +1473,7 @@ function boissonsInit() {
 function bsRes() {
   var q = bsNorm(BSQ).trim(), r;
   if (!BSF && q.length < 2) { $('res').innerHTML = '<div style="cursor:default;color:#666">Choisissez une sous-famille ou tapez le nom d’un produit.</div>'; return; }
-  r = BS.filter(function (c) { return (!BSF || c[2] === BSF) && (q.length < 2 || q.split(/\s+/).every(function (w) { return bsNorm(c[1]).indexOf(w) >= 0; })) && !L.some(function (l) { return l.c[0] === c[0]; }); });
+  r = BS.filter(function (c) { return (!BSF || c[2] === BSF) && (q.length < 2 || fzOk(c[1], q)) && !L.some(function (l) { return l.c[0] === c[0]; }); });
   if (!r.length) { $('res').innerHTML = '<div style="cursor:default">Aucun résultat.</div>'; return; }
   $('res').innerHTML = (r.length > 60 ? '<div style="cursor:default;color:#666">' + r.length + ' résultats, 60 affichés : affinez la recherche.</div>' : '') + r.slice(0, 60).map(function (c) { return '<div onclick="bsAdd(' + c[0] + ')">' + esc(c[1]) + '<small>' + esc(c[2]) + ' · ' + esc(c[3]) + ' · ' + eur(c[4]) + '</small></div>'; }).join('');
 }
@@ -1613,7 +1613,7 @@ function pxFam() {
 function pxFiltre() {
   var f = $('px_fa').value, sf = $('px_sf').value, q = ($('px_q').value || '').toLowerCase().trim(), h = '', n = 0;
   if (!f && !q) { $('px_s').innerHTML = '<option disabled>Choisis d’abord une famille (ou tape un nom)</option>'; return; }
-  PX.cat.forEach(function (a, i) { if (n < 200 && a.on && (!f || pxFamOf(a) === f) && (!sf || pxSubOf(a) === sf) && (!q || (a.n + ' ' + a.f + ' ' + a.fo).toLowerCase().indexOf(q) >= 0)) { h += '<option value="' + i + '">' + esc(a.n) + ' · ' + esc(a.fo) + '</option>'; n++; } });
+  PX.cat.forEach(function (a, i) { if (n < 200 && a.on && (!f || pxFamOf(a) === f) && (!sf || pxSubOf(a) === sf) && (!q || fzOk(a.n + ' ' + a.f + ' ' + a.fo, q))) { h += '<option value="' + i + '">' + esc(a.n) + ' · ' + esc(a.fo) + '</option>'; n++; } });
   $('px_s').innerHTML = h || '<option disabled>Aucun article</option>';
 }
 function pxDelOpts(sel) { return PX_DELAIS.map(function (d, i) { return '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + d[0] + '</option>'; }).join(''); }
@@ -3332,10 +3332,37 @@ function tcOpen(nom) {
 function tcCpt() { var n = 0; TC.it.forEach(function (x) { if (x.c !== null) n++; }); return n; }
 function tcNorm(s) { s = String(s || '').toLowerCase(); return s.normalize ? s.normalize('NFD').replace(/[̀-ͯ]/g, '') : s; }
 function tcPill(x) { if (TC.mode === 'autres') return (offOn(x) ? '<span class="tcp aj">Offre FDJ : jeux offerts</span>' : '') + (x.ajout ? '<span class="tcp aj">Ajouté à la main</span>' : ''); return (x.ref ? '<span class="tcp">Logista ' + esc(x.ref) + '</span>' : '<span class="tcp rd">Sans code Logista</span>') + (x.ajout ? '<span class="tcp aj">Ajouté à la main</span>' : ''); }
+// Recherche tolérante (majuscules, accents, fautes de frappe, lettres oubliées) : 2 = contient, 1 = proche, 0 = non
+function fzNorm(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' '); }
+function fzLev(a, b) {
+  var m = a.length, n = b.length, prev = [], cur, i, j; if (!m) return n; if (!n) return m;
+  for (j = 0; j <= n; j++) prev[j] = j;
+  for (i = 1; i <= m; i++) { cur = [i]; for (j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1)); prev = cur; }
+  return prev[n];
+}
+function fzSub(t, w) { var k = 0, i; for (i = 0; i < w.length && k < t.length; i++) if (w.charAt(i) === t.charAt(k)) k++; return k === t.length; }
+function fzOk(text, q) {
+  var n = fzNorm(text), qs = fzNorm(q).split(' ').filter(function (w) { return w; });
+  if (!qs.length) return 2;
+  var words = n.split(' ').filter(function (w) { return w; }), sc = 2, k, i, t, ok, w;
+  for (k = 0; k < qs.length; k++) {
+    t = qs[k];
+    if (n.indexOf(t) >= 0) continue;
+    ok = false;
+    if (t.length >= 3) for (i = 0; i < words.length && !ok; i++) {
+      w = words[i];
+      if (fzLev(w.slice(0, t.length), t) <= (t.length >= 5 ? 2 : 1)) ok = true;
+      else if (w.charAt(0) === t.charAt(0) && fzSub(t, w)) ok = true;
+    }
+    if (!ok) return 0;
+    sc = 1;
+  }
+  return sc;
+}
 function tcList() {
   var q = tcNorm(TC.q).trim(), h = '';
   TC.it.forEach(function (x, i) {
-    if (q && tcNorm(x.nom).indexOf(q) < 0 && String(x.ref).indexOf(q) < 0) return;
+    if (q && !fzOk(x.nom, TC.q) && String(x.ref).indexOf(q) < 0) return;
     var s = x.c === null ? '' : (tcEc(x) === 0 ? 'v' : 'r');
     h += '<div class="tci' + (i === TC.i && !TC.end ? ' cur' : '') + '" onclick="tcGo(' + i + ')"><i class="' + s + '"></i><div>' + esc(x.nom) + '<small>' + tcRefTxt(x) + '</small></div><em class="' + s + '">' + (x.c === null ? '—' : x.c) + '</em></div>';
   });
@@ -3460,7 +3487,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.61';
+var APP_VERSION = '4.62';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3485,6 +3512,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.62', d: '12 décembre 2026', t: ['Recherche de produits plus souple partout (ajout d’un produit oublié, liste des articles du contrôle, boissons, prix) : les majuscules, les accents et les petites fautes de frappe ne bloquent plus la recherche (« malb » trouve « Marlboro »).']},
   {v: '4.61', d: '12 décembre 2026', t: ['Contrôle de stock : une fois tous les articles comptés (ou « Tout conforme »), la liste se replie et l’écran descend directement sur le bouton « Vérifier Strator puis terminer », sans avoir à rouvrir un article.']},
   {v: '4.60', d: '12 décembre 2026', t: ['Contrôle de stock : carte de l’article plus compacte, et le bandeau jaune « pas encore envoyé » est remplacé par un simple « Enregistrement en cours… » (l’alerte orange ne s’affiche plus qu’en cas de vraie difficulté de connexion).']},
   {v: '4.59', d: '12 décembre 2026', t: ['Contrôle de caisse : les boutons « Retour au menu principal » et « Choisir un autre contrôle » restent visibles à toutes les étapes, même quand le contrôle est repris ou rouvert, pour ne plus avoir à se déconnecter.']},
