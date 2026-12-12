@@ -118,19 +118,19 @@ button.bs2{background:#FCF8F1;color:#3d2b1c;border:1.5px solid #8A6440;margin-to
 .tcf.en{background:#F3E9D8;border-color:#8A6440}
 .tcf.sel{border-color:#8A6440;box-shadow:0 0 0 3px rgba(138,100,64,.25)}
 .tcf .tcb{margin-top:8px}
-.tcg{background:#2e7d32;color:#fff;border:0;border-radius:14px;font:600 19px 'Jost',Arial,sans-serif;padding:18px 12px;width:100%;margin-top:10px;cursor:pointer}
+.tcg{background:#2e7d32;color:#fff;border:0;border-radius:14px;font:600 17px 'Jost',Arial,sans-serif;padding:13px 12px;width:100%;margin-top:8px;cursor:pointer}
 .tcg.rd{background:#c62828}.tcg:disabled{opacity:.5}
-.tcg2{background:#fff;color:#1F1B18;border:1.5px solid #D9C7AA;border-radius:14px;font:500 16px 'Jost',Arial,sans-serif;padding:14px 10px;cursor:pointer;flex:1}
+.tcg2{background:#fff;color:#1F1B18;border:1.5px solid #D9C7AA;border-radius:14px;font:500 15px 'Jost',Arial,sans-serif;padding:10px 8px;cursor:pointer;flex:1}
 .tcw{display:block}.tcl{display:none;background:#FCF8F1;border:1px solid #D9C7AA;border-radius:14px;padding:10px;margin-bottom:12px}.tcl.on{display:block}
 .tcm{background:#FCF8F1;border:1px solid #D9C7AA;border-radius:14px;padding:14px 16px}
 .tci{display:flex;align-items:center;gap:10px;padding:9px 6px;border-radius:10px;cursor:pointer}.tci.cur{background:#F3E9D8}
 .tci i{width:5px;align-self:stretch;border-radius:3px;background:#D9C7AA;flex:none}.tci i.v{background:#2e7d32}.tci i.r{background:#c62828}
 .tci div{flex:1;font-size:15px;line-height:1.25}.tci small{display:block;color:#6b5842;font-size:12px}.tci em{font-style:normal;font-weight:600;min-width:28px;text-align:right}.tci em.v{color:#2e7d32}.tci em.r{color:#c62828}
-.tcn{font-size:26px;font-weight:600;line-height:1.15;margin:6px 0 8px}
+.tcn{font-size:20px;font-weight:600;line-height:1.15;margin:3px 0 6px}.tcsv{font-size:13px;color:#6b5842;margin:0 2px 8px}
 .tcp{display:inline-block;background:#EADFCB;color:#5a4630;border-radius:20px;padding:5px 14px;font-size:15px}.tcp.rd{background:#f8d7da;color:#c62828}.tcp.aj{background:#fff3cd;color:#8a6d00;margin-left:6px}
-.tcx{display:flex;gap:10px;margin:14px 0 4px}.tcx>div{flex:1;border-radius:14px;padding:10px;text-align:center}
+.tcx{display:flex;gap:8px;margin:8px 0 2px}.tcx>div{flex:1;border-radius:12px;padding:6px 8px;text-align:center}
 .tcx .th{background:#F3E9D8}.tcx .cp{background:#fff;border:2px dashed #D9C7AA}.tcx .cp.v{border:2px solid #2e7d32}.tcx .cp.r{border:2px solid #c62828}
-.tcx label{display:block;font-size:14px;color:#6b5842}.tcx .big{font-size:52px;font-weight:500;line-height:1.1}
+.tcx label{display:block;font-size:13px;color:#6b5842}.tcx .big{font-size:34px;font-weight:500;line-height:1.1}
 .tcs2{display:flex;align-items:center;justify-content:center;gap:6px}.tcs2 button{width:46px;height:52px;border-radius:12px;border:1.5px solid #D9C7AA;background:#FCF8F1;font-size:28px;color:#8A6440;cursor:pointer;flex:none}
 .tcs2 input{width:84px;text-align:center;font:500 46px 'Jost',Arial,sans-serif;border:0;background:transparent;padding:0;color:#1F1B18}
 .tcm .rw{display:flex;gap:10px;margin-top:10px}
@@ -3317,9 +3317,9 @@ var TCQ = [], TCQB = false;
 function tcPost() {
   if (TCQB || !TCQ.length) { tcBan(); return; } TCQB = true;
   var x = TCQ[0];
-  tcCall('tabacCtrlCompter', x, function () { TCQ.shift(); TCQB = false; tcPost(); }, function (e) { TCQB = false; tcBan(e); setTimeout(tcPost, 6000); });
+  tcCall('tabacCtrlCompter', x, function () { TCQ.shift(); TCQB = false; tcPost(); }, function (e) { TCQB = false; tcBan(e); setTimeout(tcPost, 3000); });
 }
-function tcBan(e) { var b = $('tc_b'); if (!b) return; b.innerHTML = TCQ.length ? '<div class="tcw2">⚠️ ' + TCQ.length + ' comptage(s) pas encore envoyé(s)' + (e ? ' : ' + esc(e.message || '') : '') + '. Nouvel essai automatique ; ne quittez pas l’écran.</div>' : ''; }
+function tcBan(e) { var b = $('tc_b'); if (!b) return; b.innerHTML = !TCQ.length ? '' : (e ? '<div class="tcw2">⚠️ Connexion lente : ' + TCQ.length + ' comptage(s) en attente d’enregistrement. Nouvel essai automatique, ne quittez pas l’écran.</div>' : '<div class="tcsv">⏳ Enregistrement en cours…</div>'); }
 function tcOpen(nom) {
   ldRun('Chargement de ' + nom + '…', ['Demande envoyée', 'Lecture des articles', 'Préparation de l’écran']);
   tcCall('tabacCtrlLire', {famille: nom}, function (r) {
@@ -3460,7 +3460,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.59';
+var APP_VERSION = '4.60';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3485,6 +3485,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.60', d: '12 décembre 2026', t: ['Contrôle de stock : carte de l’article plus compacte, et le bandeau jaune « pas encore envoyé » est remplacé par un simple « Enregistrement en cours… » (l’alerte orange ne s’affiche plus qu’en cas de vraie difficulté de connexion).']},
   {v: '4.59', d: '12 décembre 2026', t: ['Contrôle de caisse : les boutons « Retour au menu principal » et « Choisir un autre contrôle » restent visibles à toutes les étapes, même quand le contrôle est repris ou rouvert, pour ne plus avoir à se déconnecter.']},
   {v: '4.58', d: '11 décembre 2026', t: ['Nouvel ordre de l’accueil : contrôle de caisse, invendus, contrôle de stock, contrôles de l’équipe, planning (à venir), reporting, achats Metro, demandes clients, commandes clients.']},
   {v: '4.57', d: '11 décembre 2026', t: ['Le détail rayon / réserve de chaque produit compté est conservé et affiché sous les écarts du rapport (« Mes contrôles »).']},
