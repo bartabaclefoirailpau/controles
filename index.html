@@ -3471,7 +3471,7 @@ function tcRetirer() {
   tcCall('tabacCtrlRetirer', {famille: TC.r.famille, ref: x.ref || '', nom: x.nom}, fin, tcErr);
 }
 function tcVal() { var e = $('tc_v'); if (e && /[^0-9-]|.-/.test(e.value) && e.value !== '') e.value = e.value.replace(/[^0-9-]/g, '').replace(/(?!^)-/g, ''); var v = parseInt(e.value, 10); return isNaN(v) ? null : v; }
-function tcUcE(x) { return (x.uc > 1 && x.res % x.uc === 0) ? x.uc : 1; }
+function tcUcE(x) { return 1; }
 function tcSpText(x, ray, rs) {
   var u = tcUcE(x), er = ray - x.ray, ee = rs * u - x.res, f = function (n) { return n === 0 ? 'conforme' : (n > 0 ? '+' : '−') + Math.abs(n); };
   return 'Total ' + (ray + rs * u) + ' unités · rayon ' + f(er) + ' · réserve ' + f(ee);
@@ -3600,7 +3600,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.75';
+var APP_VERSION = '4.76';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3625,6 +3625,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.76', d: '12 décembre 2026', t: ['Rayon et réserve se comptent toujours dans l’unité du stock (pour les jeux FDJ : en tickets), sans carton ni livret : plus simple, car toutes les unités de commande ne sont pas renseignées.']},
   {v: '4.75', d: '12 décembre 2026', t: ['Contrôle des autres produits : les champs Rayon et Réserve sont maintenant proposés pour tous les articles (boissons, vape, CBD, articles fumeurs, confiserie, FDJ), pas seulement ceux qui ont déjà du stock en réserve dans Strator. Pour les jeux FDJ, la réserve se compte en livrets (nombre de tickets par livret du catalogue FDJ).']},
   {v: '4.74', d: '12 décembre 2026', t: ['Jeux FDJ : le préfixe « (FDJ) » est retiré des noms (plus de place, lecture plus simple). Tous les jeux FDJ ont maintenant les champs Rayon et Réserve, même ceux sans réserve connue ； le détail rayon / réserve compté est enregistré pour chacun.']},
   {v: '4.73', d: '12 décembre 2026', t: ['Ouverture d’un contrôle en cours : fini le chargement qui traîne et les premiers articles lents. La synchronisation automatique de Strator ne se lance plus quand une famille est déjà en cours (elle bloquait le serveur environ 30 secondes) ； elle reste faite au démarrage d’une nouvelle famille.']},
