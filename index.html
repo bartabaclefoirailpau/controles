@@ -3552,7 +3552,7 @@ function tcScore(it, qs, q0) {
   if (it.r && q0 && it.r.indexOf(q0) === 0) return 4;
   var all = 3, i, j, w = it.n.split(' ');
   for (i = 0; i < qs.length; i++) {
-    if (it.n.indexOf(qs[i]) < 0) return fzOk(it.nom, qs.join(' ')) ? 1 : 0;
+    if (it.n.indexOf(qs[i]) < 0) { if (!fzOk(it.nom, qs.join(' '))) return 0; var bo = 0; for (j = 0; j < w.length; j++) { var t = qs[i], k = 0, x; if (t.length > 2 && w[j].charAt(0) === t.charAt(0) && w[j].length - t.length <= 6) { for (x = 0; x < w[j].length && k < t.length; x++) if (w[j].charAt(x) === t.charAt(k)) k++; if (k === t.length) bo = 0.5; } } return 1 + bo; }
     var ps = false; for (j = 0; j < w.length; j++) if (w[j].indexOf(qs[i]) === 0) { ps = true; break; }
     if (!ps) all = 2;
   }
@@ -3560,7 +3560,7 @@ function tcScore(it, qs, q0) {
 }
 function tcChercher(enter) {
   var el = $('ad_q'); if (!el) return;
-  var out = $('ad_r'), c = TCCAT[TC.mode], qn = fzNorm(el.value), qs = qn.split(' ').filter(function (w) { return w; }), q0 = qn.replace(/ /g, '');
+  var out = $('ad_r'), c = TCCAT[TC.mode], qn = fzNorm(el.value), qs = qn.split(' ').filter(function (w) { return w; }), q0 = qn.replace(/ /g, ''); if (qs.length > 1) { var q2 = qs.filter(function (w) { return w.length > 1; }); if (q2.length) qs = q2; }
   if (!c || !c.cat) {
     if (q0.length >= 2) out.innerHTML = '<div class="tcs">⏳ Chargement du catalogue Strator…</div>';
     tcCatLoad(function (ok) { if (!$('ad_q')) return; if (ok) tcChercher(enter); else $('ad_r').innerHTML = '<div class="tcs tce">Catalogue indisponible : vérifiez la connexion puis réessayez.</div>'; });
@@ -3586,7 +3586,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.68';
+var APP_VERSION = '4.69';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3611,6 +3611,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.69', d: '12 décembre 2026', t: ['Recherche de produit : les résultats les plus proches s’affichent en premier (ex. « e lui » propose d’abord les e-liquides), les lettres isolées sont ignorées.']},
   {v: '4.68', d: '12 décembre 2026', t: ['Ajout d’un produit oublié : la recherche est maintenant instantanée (le catalogue Strator se charge une fois à l’ouverture du contrôle, puis la recherche se fait sur le téléphone à chaque lettre). Tolérante aux majuscules, accents et fautes. La touche Entrée du clavier lance la recherche et range le clavier pour voir les résultats.']},
   {v: '4.67', d: '12 décembre 2026', t: ['Contrôle de stock : les blocs « Théorique » et « Compté » ont la même hauteur, des chiffres de la même taille, parfaitement alignés, et les boutons − et + sont centrés.']},
   {v: '4.66', d: '12 décembre 2026', t: ['Un contrôle n’est « Fait » qu’une fois son rapport validé par un gérant : en attendant il est « En attente de validation ». Si un gérant refuse le rapport (recompter), la famille repasse « À faire » et l’ancien comptage est archivé.']},
