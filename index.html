@@ -1405,7 +1405,7 @@ function ctrlHub() {
   L = []; done = false; window.okSave = false; chk = function () { return false; };
   var t = strCtrlHtml() + healthHtml(h); mgLoad();
   if (gr) t += '<button class="tile" onclick="ctrlValider()"><b>À valider' + (h.aValider ? ' (' + h.aValider + ')' : '') + '</b><span>Rapports envoyés par l’équipe, tableau de bord et suivi Strator.</span></button>';
-  t += '<h2>Quelles familles contrôlez-vous ?</h2><p class="lg">Cochez une ou plusieurs familles : vous les enchaînez l’une après l’autre.</p>';
+  t += '<h2>Quelle famille contrôlez-vous ?</h2><p class="lg">' + (((gr ? h.groupes : []) || []).length ? 'Sélectionnez une famille ci-dessous, ou cochez-en plusieurs pour les enchaîner l’une après l’autre.' : 'Sélectionnez la famille à contrôler : le contrôle s’ouvre directement.') + '</p>';
   var tl = STK.last && STK.last['Contrôle tabac'], tp, now0 = new Date(), iso0 = plIso(new Date(now0.getFullYear(), now0.getMonth(), now0.getDate()));
   if (!STK.last) tp = '<span class="sb todo">…</span>'; else if (tl && tl.d === iso0) tp = '<span class="sb fait">Fait aujourd’hui</span>'; else if (!tl) tp = '<span class="sb todo">Jamais contrôlé</span>'; else tp = plChip('tabac', tl.d);
   t += '<div class="fm" style="cursor:pointer" onclick="go(\'tabac\')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center"><b>Tabac</b>' + tp + '</div><small class="mu">' + (STK.last ? (tl ? 'Dernier contrôle : ' + esc(plJourAff(tl.d)) + ' · ' + esc(tl.par) + (tl.st ? ' · ' + esc(tl.st) : '') : 'Aucun contrôle enregistré') + (tl ? couvTxt('tabac') : '') + '<br>' + plLigne('tabac', tl ? tl.d : '') : 'Lecture du dernier contrôle…') + '<br>Ouvre la saisie des écarts par référence (séparée des autres familles).</small></div><span style="font-size:22px;color:#8A6440;align-self:center">›</span></div>';
@@ -1422,7 +1422,7 @@ function ctrlHub() {
     t += '<label class="fm' + (STK.sel[g.id] && !d ? ' sel' : '') + '"><input type="checkbox" ' + (d ? 'disabled' : (STK.sel[g.id] ? 'checked' : '')) + ' onchange="ctrlSel(\'' + g.id + '\',this.checked)"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center"><b>' + esc(g.nom) + '</b>' + p + '</div><small class="mu">' + last + '</small>' + sp + '</div></label>';
     if (STK.sel[g.id] && !d) ok++;
   });
-  t += '<button id="ct_go" ' + (ok ? '' : 'disabled') + ' onclick="ctrlGo()">' + (ok ? 'Commencer · ' + ok + (ok > 1 ? ' familles' : ' famille') : 'Cochez au moins une famille') + '</button>';
+  t += !((gr ? h.groupes : []) || []).length ? '' : '<button id="ct_go" ' + (ok ? '' : 'disabled') + ' onclick="ctrlGo()">' + (ok ? 'Commencer · ' + ok + (ok > 1 ? ' familles' : ' famille') : 'Sélectionnez au moins une famille') + '</button>';
   if (STK.done.length) t += '<button class="bs2" onclick="ctrlTerminer()">Terminer et envoyer le rapport · ' + STK.done.length + (STK.done.length > 1 ? ' familles' : ' famille') + '</button>';
   $('view').innerHTML = t; drSave(true);
 }
@@ -3487,7 +3487,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.62';
+var APP_VERSION = '4.63';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3512,6 +3512,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.63', d: '12 décembre 2026', t: ['Contrôle de stock : les textes disent « Sélectionnez » quand on touche une famille pour l’ouvrir, et le bouton gris « Cochez au moins une famille » n’apparaît plus quand il n’y a aucune case à cocher.']},
   {v: '4.62', d: '12 décembre 2026', t: ['Recherche de produits plus souple partout (ajout d’un produit oublié, liste des articles du contrôle, boissons, prix) : les majuscules, les accents et les petites fautes de frappe ne bloquent plus la recherche (« malb » trouve « Marlboro »).']},
   {v: '4.61', d: '12 décembre 2026', t: ['Contrôle de stock : une fois tous les articles comptés (ou « Tout conforme »), la liste se replie et l’écran descend directement sur le bouton « Vérifier Strator puis terminer », sans avoir à rouvrir un article.']},
   {v: '4.60', d: '12 décembre 2026', t: ['Contrôle de stock : carte de l’article plus compacte, et le bandeau jaune « pas encore envoyé » est remplacé par un simple « Enregistrement en cours… » (l’alerte orange ne s’affiche plus qu’en cas de vraie difficulté de connexion).']},
