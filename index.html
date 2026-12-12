@@ -1457,7 +1457,7 @@ function ctrlEnc() {
           if (f.statut === 'Terminée' && !f.rapporte) {
             h += '<div class="line" style="border-color:#8A6440;margin-bottom:10px;cursor:pointer;display:flex;gap:10px;align-items:center" onclick="ctrlOuvre(' + k + ')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(f.nom) + '</b><span class="sb cours">Terminée</span></div><div class="mu" style="font-size:14px;margin-top:4px">Rapport pas encore envoyé aux gérants</div><div style="font-size:13px;color:#b26a00;margin-top:4px">⏳ Touchez pour envoyer le rapport</div></div><span style="font-size:22px;color:#8A6440">›</span></div>';
           } else {
-            var chip = f.statut === 'Terminée' ? '<span class="sb fait">Fait</span>' : '<span class="sb todo">À faire</span>';
+            var chip = f.statut === 'Terminée' ? (f.vld === 'att' ? '<span class="sb cours">En attente de validation</span>' : '<span class="sb fait">Fait</span>') : '<span class="sb todo">À faire</span>';
             oth += '<div class="fm" style="cursor:pointer" onclick="ctrlOuvre(' + k + ')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center"><b>' + esc(f.nom) + '</b>' + chip + '</div><small class="mu">' + (f.statut === 'Terminée' ? 'Terminée par ' + esc(f.finPar || '') + ', ' + tcHeure(f.fin) : f.n + ' articles · ' + eur(f.val || 0) + ' de stock théorique') + '</small></div><span style="font-size:22px;color:#8A6440;align-self:center">›</span></div>';
           }
         }
@@ -3545,7 +3545,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.65';
+var APP_VERSION = '4.66';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3570,6 +3570,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.66', d: '12 décembre 2026', t: ['Un contrôle n’est « Fait » qu’une fois son rapport validé par un gérant : en attendant il est « En attente de validation ». Si un gérant refuse le rapport (recompter), la famille repasse « À faire » et l’ancien comptage est archivé.']},
   {v: '4.65', d: '12 décembre 2026', t: ['Quand on touche une famille « À faire » dans Contrôle de stock, le contrôle démarre dès que la synchronisation Strator est terminée (il n’y a plus de message « réessayez » à gérer).']},
   {v: '4.64', d: '12 décembre 2026', t: ['Contrôle de stock : une section « Contrôles en cours » rappelle ce qui est commencé et pas terminé (qui, quand, avancement). Une famille commencée se reprend au lieu d’être relancée ; on peut « repartir de zéro », l’ancien contrôle est alors archivé. Les familles des autres produits (boissons, vape, CBD, fumeurs, jeux à gratter, confiserie) sont maintenant des cartes séparées.']},
   {v: '4.63', d: '12 décembre 2026', t: ['Contrôle de stock : les textes disent « Sélectionnez » quand on touche une famille pour l’ouvrir, et le bouton gris « Cochez au moins une famille » n’apparaît plus quand il n’y a aucune case à cocher.']},
