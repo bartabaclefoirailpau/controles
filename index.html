@@ -3288,7 +3288,7 @@ function tcStart() {
   TC.sel = {}; TC.r = null; TC.end = false; TC.notice = null; $('back').style.display = 'block'; $('back2').style.display = 'block';
   ldRun('Chargement du contrôle ' + (TC.mode === 'autres' ? 'des autres produits' : 'tabac') + '…', ['Demande envoyée', 'Lecture de l’avancement', 'Préparation de l’écran']);
   if (TC.mode === 'autres') tcCall('getOffresFdj', {}, function (o) { OFFX = o || OFFX; }, function () {});
-  tcCall('tabacCtrlEtat', {}, function (r) { TC.e = r; ldDone(function () { tcHome(); tcPre(); }); }, stkErr);
+  tcCall('tabacCtrlEtat', {}, function (r) { TC.e = r; ldDone(function () { tcHome(); tcPre(); tcSyncAuto(); }); }, stkErr);
   tcSyncStatut();
 }
 function tcSyncStatut() {
@@ -3297,6 +3297,7 @@ function tcSyncStatut() {
 function tcSyncAuto() {
   var s = TC.sy;
   if (TC.syBusy || !s || s.actif === false) return;
+  if (!TC.e || (TC.e.fams || []).some(function (f) { return f.statut === 'En cours'; })) return;
   var t = s.sync && s.sync.t ? new Date(s.sync.t).getTime() : 0;
   if (t && Date.now() - t < 60000) return;
   tcSync();
@@ -3596,7 +3597,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.72';
+var APP_VERSION = '4.73';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3621,6 +3622,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.73', d: '12 décembre 2026', t: ['Ouverture d’un contrôle en cours : fini le chargement qui traîne et les premiers articles lents. La synchronisation automatique de Strator ne se lance plus quand une famille est déjà en cours (elle bloquait le serveur environ 30 secondes) ； elle reste faite au démarrage d’une nouvelle famille.']},
   {v: '4.72', d: '12 décembre 2026', t: ['Comptage : le compté peut maintenant être négatif (bouton − sous zéro, ou signe − à la saisie), le serveur l’accepte. L’écart s’affiche en « Manque de n ».']},
   {v: '4.71', d: '12 décembre 2026', t: ['Un article ajouté par erreur peut être retiré (bouton « Retirer cet article » sur sa fiche ； la ligne reste dans le journal). Sur le dernier article restant à compter, le bouton de validation propose directement « terminer le contrôle ».']},
   {v: '4.70', d: '12 décembre 2026', t: ['Comptage : le compté ne peut jamais être négatif (le signe − est refusé à la saisie). Si le stock théorique Strator d’un article est négatif, il est affiché en rouge avec une explication, et ces articles sont maintenant inclus dans les contrôles. Le bouton de validation dit « Manque de n » ou « Surplus de n » au lieu d’« Écart de −n ».']},
