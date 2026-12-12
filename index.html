@@ -3358,7 +3358,7 @@ function tcCard() {
     ec.forEach(function (x) { h += '<div class="tci"><i class="r"></i><div>' + esc(x.nom) + '<small>' + tcRefTxt(x) + ' · théorique ' + x.theo + ' → compté ' + x.c + (x.of ? ' + ' + x.of + ' offerts' : '') + '</small></div><em class="r">' + (tcEc(x) > 0 ? '+' : '') + tcEc(x) + '</em></div>'; });
     if (!TC.ro && TC.r.statut !== 'Terminée') h += '<button class="tcg" onclick="tcTerminer()">Vérifier Strator puis terminer ' + esc(TC.r.famille) + '</button>';
     h += '<button class="tcg2" style="width:100%;margin-top:10px" onclick="TC.end=false;TC.i=0;tcCount()">Revoir les articles</button>';
-    m.innerHTML = h; return;
+    m.innerHTML = h; try { setTimeout(function () { var q = $('tcm'); if (q) q.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 60); } catch (e) {} return;
   }
   var x = TC.it[TC.i]; if (!x) { m.innerHTML = '<div class="tcs">Aucun article dans cette famille.</div>'; return; }
   TC.v = x.c !== null ? x.c : x.theo;
@@ -3417,13 +3417,13 @@ function tcSet(x, v, og) { x.of = og || 0;
 function tcNext() {
   var n = TC.it.length, k, j;
   for (k = 1; k <= n; k++) { j = (TC.i + k) % n; if (TC.it[j].c === null) { TC.i = j; tcCount(); return; } }
-  TC.end = true; tcCount();
+  TC.end = true; TC.list = false; tcCount();
 }
 function tcGo(i) { if (i < 0 || i >= TC.it.length) return; TC.i = i; TC.end = false; TC.list = false; tcCount(); window.scrollTo(0, 0); }
 function tcTout() {
   var rest = TC.it.filter(function (y) { return y.c === null; }).length;
   if (!confirm('Marquer les ' + rest + ' articles restants comme conformes (compté = théorique) ?')) return;
-  TC.it.forEach(function (y) { if (y.c === null) tcSet(y, y.theo); }); TC.end = true; tcVib(30); tcCount();
+  TC.it.forEach(function (y) { if (y.c === null) tcSet(y, y.theo); }); TC.end = true; TC.list = false; tcVib(30); tcCount();
 }
 function tcRapportVue(r) { if (r && r.rapport && r.rapport.id) { drClear(); DRM = ''; ctrlRapport(r.rapport); return true; } return false; }
 function tcFlash(r) { if (TC.mode === 'autres') { TC.flash = r && r.rapport ? 'Contrôle clôturé : rapport envoyé aux gérants.' : ''; return; } TC.flash = r && r.rapport ? 'Contrôle tabac complet : le rapport est parti aux gérants (' + r.rapport.compte + ' références comptées, ' + r.rapport.nb + ' en écart, impact ' + eur(r.rapport.impact) + ').' + (r.rapport.mail ? '' : ' L’e-mail n’est pas parti : prévenez un gérant.') : ''; }
@@ -3460,7 +3460,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.60';
+var APP_VERSION = '4.61';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3485,6 +3485,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.61', d: '12 décembre 2026', t: ['Contrôle de stock : une fois tous les articles comptés (ou « Tout conforme »), la liste se replie et l’écran descend directement sur le bouton « Vérifier Strator puis terminer », sans avoir à rouvrir un article.']},
   {v: '4.60', d: '12 décembre 2026', t: ['Contrôle de stock : carte de l’article plus compacte, et le bandeau jaune « pas encore envoyé » est remplacé par un simple « Enregistrement en cours… » (l’alerte orange ne s’affiche plus qu’en cas de vraie difficulté de connexion).']},
   {v: '4.59', d: '12 décembre 2026', t: ['Contrôle de caisse : les boutons « Retour au menu principal » et « Choisir un autre contrôle » restent visibles à toutes les étapes, même quand le contrôle est repris ou rouvert, pour ne plus avoir à se déconnecter.']},
   {v: '4.58', d: '11 décembre 2026', t: ['Nouvel ordre de l’accueil : contrôle de caisse, invendus, contrôle de stock, contrôles de l’équipe, planning (à venir), reporting, achats Metro, demandes clients, commandes clients.']},
