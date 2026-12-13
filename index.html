@@ -840,7 +840,7 @@ function ideKeep() {
 }
 function ideScanHtml() {
   if (IDE.busy) return '<p class="lg">Lecture du ticket en cours…</p>';
-  var h = '<label class="cam">' + CAMSVG + (IDE.photo ? 'Scanner un autre ticket' : 'Scanner le ticket du terminal') + '<input type="file" accept="image/*"' + capAttr() + ' onchange="ideScan(this)"></label>';
+  var h = '<label class="cam">' + CAMSVG + (IDE.photo ? 'Scanner un autre ticket' : 'Scanner le ticket du terminal') + '<input type="file" accept="image/*" capture="environment" onchange="ideScan(this)"></label>';
   if (IDE.photo) h += '<div style="margin:6px 0"><img src="' + IDE.photo + '" alt="" style="max-width:100%;max-height:150px;border-radius:8px;border:1px solid #eadfcb"><br><small class="mu">✓ Ticket photographié : il sera conservé avec l’enregistrement.</small> <button type="button" class="x" onclick="ideNoPhoto()">Retirer</button></div>';
   return h;
 }
@@ -3793,7 +3793,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.78';
+var APP_VERSION = '4.79';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3818,7 +3818,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
-  {v: '4.78', d: '13 décembre 2026', t: ['Abonnements Idelis : à chaque vente, on scanne le ticket du terminal (comme pour le ticket TPE). L’abonnement, le prix, le paiement et le n° de session sont lus automatiquement, la photo est conservée avec la vente, et les gérants voient les ventes sans ticket. Le ticket de fermeture de session se scanne aussi.']},
+  {v: '4.79', d: '13 décembre 2026', t: ['Abonnements Idelis : à chaque vente, on scanne le ticket du terminal (comme pour le ticket TPE). L’abonnement, le prix, le paiement et le n° de session sont lus automatiquement, la photo est conservée avec la vente, et les gérants voient les ventes sans ticket. Le ticket de fermeture de session se scanne aussi.']},
   {v: '4.77', d: '13 décembre 2026', t: ['Nouveau : Abonnements Idelis. Même principe que les invendus presse : un calendrier, on touche le jour pour enregistrer chaque vente faite sur le terminal Idelis (abonnement, prix, paiement, n° de session). Une erreur s’annule avec un motif, rien n’est supprimé. Le ticket de fermeture de session se recopie pour vérifier les montants, et les gérants ont la synthèse du mois.']},
   {v: '4.76', d: '12 décembre 2026', t: ['Rayon et réserve se comptent toujours dans l’unité du stock (pour les jeux FDJ : en tickets), sans carton ni livret : plus simple, car toutes les unités de commande ne sont pas renseignées.']},
   {v: '4.75', d: '12 décembre 2026', t: ['Contrôle des autres produits : les champs Rayon et Réserve sont maintenant proposés pour tous les articles (boissons, vape, CBD, articles fumeurs, confiserie, FDJ), pas seulement ceux qui ont déjà du stock en réserve dans Strator. Pour les jeux FDJ, la réserve se compte en livrets (nombre de tickets par livret du catalogue FDJ).']},
