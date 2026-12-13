@@ -798,7 +798,7 @@ function ideErr(e) { return '<div class="msg" style="background:#f8d7da">' + esc
 function ideOk(t) { return '<div class="msg" style="background:#d4edda">' + t + '</div>'; }
 function ideStart() {
   ldRun('Chargement des abonnements Idelis…', ['Demande envoyée', 'Lecture des ventes']);
-  IDE = {types: [], mois: dpMoisNow(), jour: '', lignes: [], sess: [], gerant: false, msg: '', annul: '', lastSes: '', photo: '', pn: '', busy: false, f: null, tk: null, tkOpen: false, dmsg: ''};
+  IDE = {types: [], mois: dpMoisNow(), jour: '', lignes: [], sess: [], gerant: false, msg: '', annul: '', lastSes: '', photo: '', pn: '', busy: false, f: null, tk: null, tkOpen: false, dmsg: '', smsg: ''};
   google.script.run.withSuccessHandler(function (t) {
     IDE.types = t.types || [];
     ideCharge(function () { ldDone(ideView); });
@@ -814,22 +814,22 @@ function ideNav(s) {
   var k = y + '-' + (m < 10 ? '0' : '') + m; if (k > dpMoisNow()) return;
   IDE.mois = k; IDE.jour = ''; IDE.annul = ''; ideReset(); ldRun('Chargement…', ['Lecture']); ideCharge(function () { ldDone(ideView); });
 }
-function ideReset() { IDE.photo = ''; IDE.pn = ''; IDE.f = null; IDE.tk = null; IDE.tkOpen = false; IDE.dmsg = ''; IDE.busy = false; }
+function ideReset() { IDE.photo = ''; IDE.pn = ''; IDE.f = null; IDE.tk = null; IDE.tkOpen = false; IDE.dmsg = ''; IDE.smsg = ''; IDE.busy = false; }
 function ideJour(iso) { IDE.annul = ''; ideReset(); IDE.jour = IDE.jour === iso ? '' : iso; ideView(); }
 function ideView() {
   var m = IDE.mois, y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)), nbj = new Date(y, mo, 0).getDate(), off = (new Date(y, mo - 1, 1).getDay() + 6) % 7, today = prIso(new Date());
-  var h = IDE.msg + '<p class="lg">Employé : <b>' + esc(B.user.aff) + '</b> · Touchez un jour, puis scannez le ticket du terminal Idelis à chaque vente : la photo est lue, conservée avec la vente, et suivie ici.</p>';
+  var h = IDE.msg + '<p class="lg">Employé : <b>' + esc(B.user.aff) + '</b> · Touchez un jour, enregistrez chaque vente, puis scannez le ticket de fermeture du terminal en fin de journée : il sert à vérifier les montants.</p>';
   IDE.msg = '';
   h += '<div class="calh"><button class="nvb calb" onclick="ideNav(-1)" aria-label="Mois précédent">‹</button><b>' + esc(dpMoisLib(m)) + '</b><button class="nvb calb" onclick="ideNav(1)" aria-label="Mois suivant">›</button></div><div class="cal">' + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(function (x) { return '<span class="cdw">' + x + '</span>'; }).join('');
   for (var i = 0; i < off; i++) h += '<span class="cd e"></span>';
   for (var d = 1; d <= nbj; d++) {
     var iso = m + '-' + (d < 10 ? '0' : '') + d, fut = iso > today;
     var act = IDE.lignes.filter(function (l) { return l.d === iso && l.st !== 'Annulé'; });
-    var col = act.length ? (act.some(function (l) { return !l.ses || l.ph === 'SANS TICKET'; }) ? '#e08a00' : '#2e7d32') : '';
+    var col = act.length ? (act.some(function (l) { return !l.ses || !IDE.sess.some(function (s) { return s.n === l.ses; }); }) ? '#e08a00' : '#2e7d32') : '';
     var dot = col ? '<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + col + '"></i>' : '';
     h += '<div class="cd' + (IDE.jour === iso ? ' sel' : '') + '" style="cursor:' + (fut ? 'default;opacity:.45' : 'pointer') + (iso === today ? ';background:#FFF4D6' : '') + '"' + (fut ? '' : ' onclick="ideJour(\'' + iso + '\')"') + '><b>' + d + '</b><span style="display:flex;justify-content:center;margin-top:2px;min-height:10px">' + dot + '</span></div>';
   }
-  h += '</div><div class="lg" style="display:flex;gap:14px;flex-wrap:wrap;margin:6px 0"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2e7d32"></i> Ventes saisies avec ticket</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e08a00"></i> N° de session ou ticket manquant</span></div>';
+  h += '</div><div class="lg" style="display:flex;gap:14px;flex-wrap:wrap;margin:6px 0"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2e7d32"></i> Ticket de fermeture enregistré</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e08a00"></i> Ticket de fermeture à scanner</span></div>';
   h += '<div id="ide_day"></div>' + (IDE.gerant ? ideSynthHtml() : '');
   $('view').innerHTML = h; ideDay();
 }
@@ -840,10 +840,12 @@ function ideKeep() {
 }
 function ideScanHtml() {
   if (IDE.busy) return '<p class="lg">Lecture du ticket en cours…</p>';
-  var h = '<label class="cam">' + CAMSVG + (IDE.photo ? 'Scanner un autre ticket' : 'Scanner le ticket du terminal') + '<input type="file" accept="image/*" capture="environment" onchange="ideScan(this)"></label>';
+  var h = '<label class="cam">' + CAMSVG + (IDE.photo ? 'Scanner un autre ticket' : 'Scanner le ticket de fermeture') + '<input type="file" accept="image/*" capture="environment" onchange="ideScan(this)"></label>';
   if (IDE.photo) h += '<div style="margin:6px 0"><img src="' + IDE.photo + '" alt="" style="max-width:100%;max-height:150px;border-radius:8px;border:1px solid #eadfcb"><br><small class="mu">✓ Ticket photographié : il sera conservé avec l’enregistrement.</small> <button type="button" class="x" onclick="ideNoPhoto()">Retirer</button></div>';
+  if (!IDE.photo) h += '<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:6px 0"><input id="ide_nc" type="checkbox" style="width:auto"> Impossible de scanner : je recopie le ticket à la main</label>';
   return h;
 }
+function ideSMsg(h) { IDE.smsg = h; var m = $('ide_smsg'); if (m) m.innerHTML = h; }
 function ideNoPhoto() { ideKeep(); IDE.photo = ''; IDE.pn = ''; ideDay(); }
 function ideNorm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
 function ideMatch(lib) {
@@ -858,31 +860,20 @@ function ideMatch(lib) {
 }
 function ideScan(inp) {
   var f = inp.files && inp.files[0]; if (!f) return;
-  ideKeep(); IDE.busy = true; IDE.dmsg = ''; ideDay();
+  ideKeep(); IDE.busy = true; IDE.smsg = ''; ideDay();
   packImage(f, function (data) {
-    if (!data) { IDE.busy = false; IDE.dmsg = ideErr({message: 'Photo illisible : recommencez.'}); ideDay(); return; }
+    if (!data) { IDE.busy = false; IDE.smsg = ideErr({message: 'Photo illisible : recommencez.'}); ideDay(); return; }
     IDE.photo = data; IDE.pn = '';
     google.script.run.withSuccessHandler(function (r) { IDE.busy = false; ideApplyScan(r); ideDay(); })
-      .withFailureHandler(function (e) { IDE.busy = false; IDE.dmsg = ideErr(e); ideDay(); }).ideScanner({employe: B.user.nom, pin: B.user.pin, image: data});
+      .withFailureHandler(function (e) { IDE.busy = false; IDE.smsg = ideErr(e); ideDay(); }).ideScanner({employe: B.user.nom, pin: B.user.pin, image: data});
   });
 }
 function ideApplyScan(r) {
-  if (!r || !r.ok) { IDE.dmsg = ideErr({message: (r && r.message) || 'Lecture impossible.'}) + '<p class="lg">La photo est conservée : saisissez la vente à la main.</p>'; return; }
+  if (!r || !r.ok) { IDE.smsg = ideErr({message: (r && r.message) || 'Lecture impossible.'}) + '<p class="lg">La photo est conservée : recopiez le n° de session et le montant du ticket.</p>'; return; }
   IDE.pn = r.nature;
-  var jfr = IDE.jour.slice(8, 10) + '/' + IDE.jour.slice(5, 7), warn = '';
-  if (r.date && r.date !== IDE.jour) warn = '<p class="lg" style="color:#d32f2f">Attention : le ticket est daté du ' + esc(r.date.slice(8, 10) + '/' + r.date.slice(5, 7)) + ' et vous êtes sur le ' + jfr + '.</p>';
-  if (r.nature === 'fermeture') {
-    IDE.tk = {s: r.session || '', m: r.montant != null ? String(r.montant) : ''}; IDE.tkOpen = true;
-    IDE.dmsg = ideOk('Ticket de fermeture de session lu (session ' + esc(r.session || '?') + ', ' + (r.montant != null ? prEur(r.montant) : 'montant illisible') + '). Vérifiez dans « Ticket de fermeture de session » plus bas, puis enregistrez.') + warn; return;
-  }
-  var L = (r.lignes || [])[0];
-  if (r.nature !== 'vente' || !L) { IDE.dmsg = ideErr({message: 'Ticket non reconnu comme une vente Idelis.'}) + '<p class="lg">La photo est conservée : saisissez la vente à la main.</p>'; return; }
-  var i = ideMatch(L.l), q = L.q && L.q >= 1 ? L.q : 1, tot = L.m != null ? L.m : r.montant, f = IDE.f || {};
-  f.q = String(q); if (tot != null) f.p = String(Math.round(tot / q * 100) / 100);
-  if (i >= 0) f.t = String(i);
-  f.pay = r.paiement || f.pay || 'Carte'; if (r.session) f.s = r.session;
-  IDE.f = f;
-  IDE.dmsg = ideOk('Lu sur le ticket : ' + q + ' × ' + esc(L.l) + (tot != null ? ' · ' + prEur(tot) : '') + (r.paiement ? ' · ' + esc(r.paiement) : '') + (r.session ? ' · session ' + esc(r.session) : '') + '. Vérifiez puis enregistrez.') + (i < 0 ? '<p class="lg" style="color:#d32f2f">Abonnement « ' + esc(L.l) + ' » non reconnu : choisissez-le dans la liste.</p>' : '') + ((r.lignes || []).length > 1 ? '<p class="lg">Le ticket comporte ' + r.lignes.length + ' lignes : enregistrez-les une par une (scannez de nouveau).</p>' : '') + warn;
+  if (r.nature !== 'fermeture') { IDE.photo = ''; IDE.smsg = ideErr({message: 'Ce n’est pas le ticket « Fermeture session de vente ». Scannez le ticket de fin de journée.'}); return; }
+  IDE.tk = {s: r.session || '', m: r.montant != null ? String(r.montant) : ''};
+  IDE.smsg = ideOk('Ticket lu : session ' + esc(r.session || '?') + ', ' + (r.montant != null ? prEur(r.montant) : 'montant illisible') + '. Vérifiez les champs puis touchez « Enregistrer le ticket ».');
 }
 function ideDay() {
   var e = $('ide_day'); if (!e) return; if (!IDE.jour) { e.innerHTML = ''; return; }
@@ -891,7 +882,7 @@ function ideDay() {
   var h = '<div class="line"><b>' + jl + ' ' + esc(prFr(iso)) + '</b>', tot = 0, nb = 0;
   L.forEach(function (l) {
     var ann = l.st === 'Annulé'; if (!ann) { tot += l.q * l.p; nb += l.q; }
-    var tk = l.ph === 'SANS TICKET' ? ' · <b style="color:#d32f2f">sans ticket</b>' : (l.ph ? (IDE.gerant && /^https/.test(l.ph) ? ' · <a href="' + esc(l.ph.split(' ')[0]) + '" target="_blank" rel="noopener">📎 ticket</a>' : ' · 📎 ticket') : '');
+    var tk = '';
     h += '<div style="margin:10px 0;padding-top:8px;border-top:1px solid #eadfcb' + (ann ? ';opacity:.6' : '') + '"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><span' + (ann ? ' style="text-decoration:line-through"' : '') + '><b>' + l.q + ' × ' + esc(l.t) + '</b><br><small class="mu">' + prEur(l.q * l.p) + ' · ' + esc(l.pay) + (l.ses ? ' · session ' + esc(l.ses) : ' · session non renseignée') + ' · saisi par ' + esc(l.emp) + ' le ' + esc(l.h) + (l.note ? ' · ' + esc(l.note) : '') + tk + '</small></span>';
     if (!ann && (IDE.gerant || l.emp === B.user.nom)) h += '<button class="x" onclick="ideCancelAsk(\'' + l.id + '\')">Annuler</button>';
     h += '</div>';
@@ -901,17 +892,16 @@ function ideDay() {
   });
   if (!L.length) h += '<p class="lg">Aucune vente enregistrée ce jour-là.</p>';
   else h += '<p class="lg"><b>' + nb + '</b> abonnement(s) · <b>' + prEur(tot) + '</b></p>';
-  h += '<div id="ide_msg">' + IDE.dmsg + '</div><div style="margin:10px 0 2px"><b>Nouvelle vente</b></div>' + ideScanHtml();
+  h += '<div id="ide_msg">' + IDE.dmsg + '</div><div style="margin:10px 0 2px"><b>Nouvelle vente</b></div>';
   h += '<label>Abonnement<select id="ide_t" onchange="ideType()">' + IDE.types.map(function (t, i) { return '<option value="' + i + '"' + (String(i) === String(F.t || 0) ? ' selected' : '') + '>' + esc(t.t) + (t.prix ? ' · ' + prEur(t.prix) : '') + '</option>'; }).join('') + '</select></label>';
   h += '<label>Quantité<input id="ide_q" type="number" inputmode="numeric" min="1" max="99" step="1" value="' + esc(String(F.q || 1)) + '"></label>';
   h += '<label>Prix unitaire encaissé (€)<input id="ide_p" type="number" inputmode="decimal" min="0" step="0.01" value="' + esc(String(F.p !== undefined ? F.p : (IDE.types[Number(F.t || 0)] ? IDE.types[Number(F.t || 0)].prix : ''))) + '"></label>';
   h += '<label>Paiement<select id="ide_pay">' + ['Carte', 'Espèces', 'Chèque'].map(function (x) { return '<option' + ((F.pay || 'Carte') === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>';
   h += '<label>N° de session du terminal<input id="ide_s" type="text" inputmode="numeric" maxlength="10" placeholder="ex. 650" value="' + esc(F.s !== undefined ? F.s : IDE.lastSes) + '"></label>';
   h += '<label>Remarque (facultatif)<input id="ide_n" type="text" maxlength="120" value="' + esc(F.n || '') + '"></label>';
-  if (!IDE.photo) h += '<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input id="ide_np" type="checkbox" style="width:auto"> Pas de ticket (impossible à scanner : expliquez pourquoi dans la remarque)</label>';
   h += '<button id="ide_save" onclick="ideSave()">Enregistrer la vente</button>';
   var T = IDE.sess.filter(function (s) { return s.d === iso; });
-  h += '<details style="margin-top:14px"' + (T.length || IDE.tkOpen ? ' open' : '') + '><summary>Ticket de fermeture de session</summary><p class="lg">Scannez le ticket imprimé à la fermeture (ou recopiez-le) : il sert à vérifier que toutes les ventes ont bien été saisies.</p>';
+  h += '<details style="margin-top:14px" open><summary>Ticket de fermeture de session (fin de journée)</summary><p class="lg">En fin de journée, scannez le ticket « Fermeture session de vente » imprimé par le terminal : il sert à vérifier que toutes les ventes ont bien été saisies.</p>' + ideScanHtml() + '<div id="ide_smsg">' + (IDE.smsg || '') + '</div>';
   T.forEach(function (s) { h += '<p class="mu" style="margin:4px 0">Session ' + esc(s.n) + ' · ' + prEur(s.m) + ' · saisi par ' + esc(s.emp) + ' le ' + esc(s.h) + (s.ph ? ' · 📎 ticket' : '') + '</p>'; });
   h += '<label>N° de session<input id="ide_ts" type="text" inputmode="numeric" maxlength="10" value="' + esc(K.s || '') + '"></label><label>Montant du ticket (€)<input id="ide_tm" type="number" inputmode="decimal" min="0" step="0.01" value="' + esc(K.m || '') + '"></label><button onclick="ideTicket()">Enregistrer le ticket</button></details></div>';
   e.innerHTML = h;
@@ -920,12 +910,10 @@ function ideType() { var t = IDE.types[Number($('ide_t').value)]; if (t) $('ide_
 function ideMsg(h) { IDE.dmsg = h; var m = $('ide_msg'); if (m) m.innerHTML = h; }
 function ideSave() {
   var t = IDE.types[Number($('ide_t').value)], q = Number($('ide_q').value), p = Number(String($('ide_p').value).replace(',', '.')), s = $('ide_s').value.trim(), np = $('ide_np') && $('ide_np').checked;
-  var photo = IDE.pn === 'fermeture' ? '' : IDE.photo;
+  var photo = '';
   if (!t) { ideMsg(ideErr({message: 'Choisissez un abonnement.'})); return; }
   if (!(q >= 1) || Math.round(q) !== q) { ideMsg(ideErr({message: 'Indiquez une quantité (nombre entier).'})); return; }
   if (isNaN(p) || p < 0 || $('ide_p').value === '') { ideMsg(ideErr({message: 'Indiquez le prix encaissé.'})); return; }
-  if (!photo && !np) { ideMsg(ideErr({message: 'Scannez le ticket du terminal avant d’enregistrer (ou cochez « Pas de ticket » et expliquez pourquoi dans la remarque).'})); return; }
-  if (!photo && $('ide_n').value.trim().length < 3) { ideMsg(ideErr({message: 'Expliquez dans la remarque pourquoi il n’y a pas de ticket.'})); return; }
   var b = $('ide_save'); b.disabled = true; b.textContent = 'Enregistrement…';
   var arg = {employe: B.user.nom, pin: B.user.pin, date: IDE.jour, type: t.t, qte: q, prix: p, paiement: $('ide_pay').value, session: s, note: $('ide_n').value.trim(), photo: photo, sansPhoto: !photo};
   google.script.run.withSuccessHandler(function () {
@@ -942,12 +930,13 @@ function ideCancel() {
   }).withFailureHandler(function (e) { ideMsg(ideErr(e)); }).ideAnnuler({employe: B.user.nom, pin: B.user.pin, id: id, motif: mo});
 }
 function ideTicket() {
-  var n = $('ide_ts').value.trim(), m = Number(String($('ide_tm').value).replace(',', '.')), photo = IDE.pn === 'vente' ? '' : IDE.photo;
-  if (!/^\d{1,10}$/.test(n)) { ideMsg(ideErr({message: 'Indiquez le n° de session (chiffres uniquement).'})); return; }
-  if (isNaN(m) || m < 0 || $('ide_tm').value === '') { ideMsg(ideErr({message: 'Indiquez le montant du ticket.'})); return; }
+  var n = $('ide_ts').value.trim(), m = Number(String($('ide_tm').value).replace(',', '.')), photo = IDE.pn === 'fermeture' ? IDE.photo : '', nc = $('ide_nc') && $('ide_nc').checked;
+  if (!photo && !nc) { ideSMsg(ideErr({message: 'Scannez d’abord le ticket de fermeture (ou cochez « Impossible de scanner »).'})); return; }
+  if (!/^\d{1,10}$/.test(n)) { ideSMsg(ideErr({message: 'Indiquez le n° de session (chiffres uniquement).'})); return; }
+  if (isNaN(m) || m < 0 || $('ide_tm').value === '') { ideSMsg(ideErr({message: 'Indiquez le montant du ticket.'})); return; }
   google.script.run.withSuccessHandler(function () {
     ideReset(); ideCharge(function () { IDE.msg = ideOk('Ticket de la session ' + esc(n) + ' enregistré (' + prEur(m) + ').'); ideView(); window.scrollTo(0, 0); });
-  }).withFailureHandler(function (e) { ideMsg(ideErr(e)); }).ideSession({employe: B.user.nom, pin: B.user.pin, date: IDE.jour, session: n, montant: m, photo: photo});
+  }).withFailureHandler(function (e) { ideSMsg(ideErr(e)); }).ideSession({employe: B.user.nom, pin: B.user.pin, date: IDE.jour, session: n, montant: m, photo: photo});
 }
 function ideSynthHtml() {
   var A = IDE.lignes.filter(function (l) { return l.st !== 'Annulé'; }), N = IDE.lignes.filter(function (l) { return l.st === 'Annulé'; });
@@ -3794,7 +3783,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.80';
+var APP_VERSION = '4.81';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3819,6 +3808,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.81', d: '13 décembre 2026', t: ['Abonnements Idelis : on enregistre chaque vente à la main, sans ticket, puis on scanne le ticket de fermeture du terminal en fin de journée. Le montant du ticket est comparé aux ventes saisies pour chaque session.']},
   {v: '4.80', d: '13 décembre 2026', t: ['Mise à jour Strator plus rapide : on choisit ce qu’on compte (tabac ou autres produits) et seule cette partie est mise à jour, environ 15 à 20 secondes au lieu de 40. La connexion à Strator est aussi gardée quelques minutes. Les gérants peuvent toujours tout mettre à jour.']},
   {v: '4.79', d: '13 décembre 2026', t: ['Abonnements Idelis : à chaque vente, on scanne le ticket du terminal (comme pour le ticket TPE). L’abonnement, le prix, le paiement et le n° de session sont lus automatiquement, la photo est conservée avec la vente, et les gérants voient les ventes sans ticket. Le ticket de fermeture de session se scanne aussi.']},
   {v: '4.77', d: '13 décembre 2026', t: ['Nouveau : Abonnements Idelis. Même principe que les invendus presse : un calendrier, on touche le jour pour enregistrer chaque vente faite sur le terminal Idelis (abonnement, prix, paiement, n° de session). Une erreur s’annule avec un motif, rien n’est supprimé. Le ticket de fermeture de session se recopie pour vérifier les montants, et les gérants ont la synthèse du mois.']},
