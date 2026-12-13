@@ -1378,16 +1378,16 @@ function corStart() { $('view').innerHTML = '<div id="cor_v"><div class="mu" sty
 function strVu() { google.script.run.withSuccessHandler(function () { strLoad(true); }).withFailureHandler(function () {}).stratorVu(stkP()); }
 var STRS = {s: null, chk: false, busy: false, msg: '', ok: false, skip: false};
 function strRepaint() { if (typeof strPaint === 'function') strPaint(); if ($('ct_go')) ctrlHub(); }
-function strGo() {
+function strGo(pt) {
   if (STRS.busy) return;
-  if (!confirm('Se connecter à Strator pour mettre à jour les stocks et les prix ?\nCela prend environ 30 secondes, puis la session est refermée.')) return;
+  if (!confirm('Se connecter à Strator pour mettre à jour les stocks et les prix ?\nCela prend 10 à 20 secondes.')) return;
   STRS.busy = true; STRS.msg = ''; strRepaint();
   google.script.run.withSuccessHandler(function (r) {
     STRS.busy = false; STRS.ok = true; STRS.msg = '✅ Strator à jour · ' + r.n + ' produits';
-    STRS.s = {actif: true, sync: {t: Date.now(), n: r.n}}; STR.t = 0; strLoad(true); strRepaint();
+    STRS.s = Object.assign({}, STRS.s, {actif: true}); if (pt === 'tabac') STRS.s.tabac = {t: Date.now(), n: r.n}; else { STRS.s.sync = {t: Date.now(), n: r.n}; if (pt !== 'autres') STRS.s.tabac = {t: Date.now(), n: r.nt}; } STR.t = 0; strLoad(true); strRepaint();
   }).withFailureHandler(function (e) {
     STRS.busy = false; STRS.ok = false; STRS.msg = '⚠️ ' + ((e && e.message) || String(e || 'Synchronisation impossible.')) + ' Réessayez dans un instant.'; strRepaint();
-  }).stratorSyncNow(stkP({force: 1}));
+  }).stratorSyncNow(stkP({force: 1, portee: pt || 'tout'}));
 }
 function strActif(v) {
   if (!confirm(v ? 'Réactiver la synchronisation avec Strator ?' : 'Désactiver la synchronisation ? Plus aucune connexion à Strator ne sera faite (ni la nuit, ni dans les contrôles).')) return;
@@ -1404,11 +1404,12 @@ function strCtrlHtml() {
   }
   var r = STRS.s; if (r.actif === false) return '';
   var box = function (c, bg, bd) { return '<div style="background:' + bg + ';border:1px solid ' + bd + ';border-radius:18px;padding:12px 14px;margin:0 0 12px">' + c + '</div>'; };
-  if (STRS.busy) return box('<b>⏳ Mise à jour des données Strator…</b><div class="mu" style="font-size:13px;margin-top:4px">Environ 30 secondes, vous pouvez attendre ici.</div>', '#FCF8F1', '#E3D3B8');
+  if (STRS.busy) return box('<b>⏳ Mise à jour des données Strator…</b><div class="mu" style="font-size:13px;margin-top:4px">Quelques secondes, vous pouvez attendre ici.</div>', '#FCF8F1', '#E3D3B8');
   if (STRS.msg) return box('<b>' + esc(STRS.msg) + '</b>', STRS.ok ? '#E8F5EA' : '#fbefd2', STRS.ok ? '#BFDCC4' : '#E8D39A');
-  var sy = r.sync, age = sy ? (Date.now() - sy.t) / 3600000 : 9999;
-  if (age <= 6) return '<div class="mu" style="font-size:12.5px;margin:0 0 10px">✅ Données Strator à jour (' + strAgo(sy.t) + ')</div>';
-  return box('<b>Mettre à jour les données Strator ?</b><div class="mu" style="font-size:13px;margin:4px 0 10px">' + (sy ? 'Dernière mise à jour ' + strAgo(sy.t) + '.' : 'Aucune mise à jour enregistrée.') + ' Les prix et les stocks du contrôle seront à jour.</div><div style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="strGo()">Mettre à jour</button><button class="btn" style="flex:1" onclick="STRS.skip=true;ctrlHub()">Plus tard</button></div>', '#FCF8F1', '#E3D3B8');
+  var gr = (B.gerants || []).indexOf(B.user.nom) >= 0, sy = r.sync, st = r.tabac, hr = function (x) { return x ? (Date.now() - x.t) / 3600000 : 9999; };
+  if (hr(sy) <= 6 && hr(st) <= 6) return '<div class="mu" style="font-size:12.5px;margin:0 0 10px">✅ Données Strator à jour (tabac ' + strAgo(st.t) + ', autres produits ' + strAgo(sy.t) + ')</div>';
+  var b = function (lib, pt) { return '<button class="btn" style="flex:1" onclick="strGo(\'' + pt + '\')">' + lib + '</button>'; };
+  return box('<b>Mettre à jour les données Strator ?</b><div class="mu" style="font-size:13px;margin:4px 0 10px">Choisissez ce que vous comptez : seule cette partie est mise à jour, c’est plus rapide.<br>Tabac : ' + (st ? strAgo(st.t) : 'jamais') + ' · Autres produits : ' + (sy ? strAgo(sy.t) : 'jamais') + '</div><div style="display:flex;gap:8px;flex-wrap:wrap">' + b('🚬 Tabac', 'tabac') + b('🛒 Autres produits', 'autres') + (gr ? b('Tout', 'tout') : '') + '<button class="btn" style="flex:1" onclick="STRS.skip=true;ctrlHub()">Plus tard</button></div>', '#FCF8F1', '#E3D3B8');
 }
 function strScript() { return 'javascript:' + STR_READER.replace('WEBURL', JSON.stringify(API_URL)).replace('KEYVAL', JSON.stringify(STR.d.cle)); }
 function strCopy() {
@@ -3793,7 +3794,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.79';
+var APP_VERSION = '4.80';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3818,6 +3819,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.80', d: '13 décembre 2026', t: ['Mise à jour Strator plus rapide : on choisit ce qu’on compte (tabac ou autres produits) et seule cette partie est mise à jour, environ 15 à 20 secondes au lieu de 40. La connexion à Strator est aussi gardée quelques minutes. Les gérants peuvent toujours tout mettre à jour.']},
   {v: '4.79', d: '13 décembre 2026', t: ['Abonnements Idelis : à chaque vente, on scanne le ticket du terminal (comme pour le ticket TPE). L’abonnement, le prix, le paiement et le n° de session sont lus automatiquement, la photo est conservée avec la vente, et les gérants voient les ventes sans ticket. Le ticket de fermeture de session se scanne aussi.']},
   {v: '4.77', d: '13 décembre 2026', t: ['Nouveau : Abonnements Idelis. Même principe que les invendus presse : un calendrier, on touche le jour pour enregistrer chaque vente faite sur le terminal Idelis (abonnement, prix, paiement, n° de session). Une erreur s’annule avec un motif, rien n’est supprimé. Le ticket de fermeture de session se recopie pour vérifier les montants, et les gérants ont la synthèse du mois.']},
   {v: '4.76', d: '12 décembre 2026', t: ['Rayon et réserve se comptent toujours dans l’unité du stock (pour les jeux FDJ : en tickets), sans carton ni livret : plus simple, car toutes les unités de commande ne sont pas renseignées.']},
