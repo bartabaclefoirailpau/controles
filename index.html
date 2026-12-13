@@ -792,13 +792,13 @@ function mtAchat() {
 }
 // ---------- Invendus Pyrénées Presse : calendrier, un clic sur le jour pour déclarer (v2.4)
 var PR = null, PRCOM = 0.14, VI_DEBUT = '2026-12-05';
-// Abonnements Idelis : ventes faites sur le terminal spécifique (hors caisse), avec traçabilité complète
+// Abonnements Idelis : ventes faites sur le terminal spécifique (hors caisse), avec traçabilité complète (photo du ticket obligatoire)
 var IDE = null;
 function ideErr(e) { return '<div class="msg" style="background:#f8d7da">' + esc(e.message || String(e)) + '</div>'; }
 function ideOk(t) { return '<div class="msg" style="background:#d4edda">' + t + '</div>'; }
 function ideStart() {
   ldRun('Chargement des abonnements Idelis…', ['Demande envoyée', 'Lecture des ventes']);
-  IDE = {types: [], mois: dpMoisNow(), jour: '', lignes: [], sess: [], gerant: false, msg: '', annul: '', lastSes: ''};
+  IDE = {types: [], mois: dpMoisNow(), jour: '', lignes: [], sess: [], gerant: false, msg: '', annul: '', lastSes: '', photo: '', pn: '', busy: false, f: null, tk: null, tkOpen: false, dmsg: ''};
   google.script.run.withSuccessHandler(function (t) {
     IDE.types = t.types || [];
     ideCharge(function () { ldDone(ideView); });
@@ -812,34 +812,87 @@ function ideCharge(cb) {
 function ideNav(s) {
   var y = Number(IDE.mois.slice(0, 4)), m = Number(IDE.mois.slice(5, 7)) + s; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
   var k = y + '-' + (m < 10 ? '0' : '') + m; if (k > dpMoisNow()) return;
-  IDE.mois = k; IDE.jour = ''; IDE.annul = ''; ldRun('Chargement…', ['Lecture']); ideCharge(function () { ldDone(ideView); });
+  IDE.mois = k; IDE.jour = ''; IDE.annul = ''; ideReset(); ldRun('Chargement…', ['Lecture']); ideCharge(function () { ldDone(ideView); });
 }
-function ideJour(iso) { IDE.annul = ''; IDE.jour = IDE.jour === iso ? '' : iso; ideView(); }
+function ideReset() { IDE.photo = ''; IDE.pn = ''; IDE.f = null; IDE.tk = null; IDE.tkOpen = false; IDE.dmsg = ''; IDE.busy = false; }
+function ideJour(iso) { IDE.annul = ''; ideReset(); IDE.jour = IDE.jour === iso ? '' : iso; ideView(); }
 function ideView() {
   var m = IDE.mois, y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)), nbj = new Date(y, mo, 0).getDate(), off = (new Date(y, mo - 1, 1).getDay() + 6) % 7, today = prIso(new Date());
-  var h = IDE.msg + '<p class="lg">Employé : <b>' + esc(B.user.aff) + '</b> · Touchez un jour pour enregistrer une vente d’abonnement ou le ticket de fermeture de session du terminal Idelis.</p>';
+  var h = IDE.msg + '<p class="lg">Employé : <b>' + esc(B.user.aff) + '</b> · Touchez un jour, puis scannez le ticket du terminal Idelis à chaque vente : la photo est lue, conservée avec la vente, et suivie ici.</p>';
   IDE.msg = '';
   h += '<div class="calh"><button class="nvb calb" onclick="ideNav(-1)" aria-label="Mois précédent">‹</button><b>' + esc(dpMoisLib(m)) + '</b><button class="nvb calb" onclick="ideNav(1)" aria-label="Mois suivant">›</button></div><div class="cal">' + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(function (x) { return '<span class="cdw">' + x + '</span>'; }).join('');
   for (var i = 0; i < off; i++) h += '<span class="cd e"></span>';
   for (var d = 1; d <= nbj; d++) {
     var iso = m + '-' + (d < 10 ? '0' : '') + d, fut = iso > today;
     var act = IDE.lignes.filter(function (l) { return l.d === iso && l.st !== 'Annulé'; });
-    var col = act.length ? (act.some(function (l) { return !l.ses; }) ? '#e08a00' : '#2e7d32') : '';
+    var col = act.length ? (act.some(function (l) { return !l.ses || l.ph === 'SANS TICKET'; }) ? '#e08a00' : '#2e7d32') : '';
     var dot = col ? '<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + col + '"></i>' : '';
     h += '<div class="cd' + (IDE.jour === iso ? ' sel' : '') + '" style="cursor:' + (fut ? 'default;opacity:.45' : 'pointer') + (iso === today ? ';background:#FFF4D6' : '') + '"' + (fut ? '' : ' onclick="ideJour(\'' + iso + '\')"') + '><b>' + d + '</b><span style="display:flex;justify-content:center;margin-top:2px;min-height:10px">' + dot + '</span></div>';
   }
-  h += '</div><div class="lg" style="display:flex;gap:14px;flex-wrap:wrap;margin:6px 0"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2e7d32"></i> Ventes saisies</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e08a00"></i> N° de session manquant</span></div>';
+  h += '</div><div class="lg" style="display:flex;gap:14px;flex-wrap:wrap;margin:6px 0"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2e7d32"></i> Ventes saisies avec ticket</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e08a00"></i> N° de session ou ticket manquant</span></div>';
   h += '<div id="ide_day"></div>' + (IDE.gerant ? ideSynthHtml() : '');
   $('view').innerHTML = h; ideDay();
 }
+function ideKeep() {
+  if (!$('ide_t')) return;
+  IDE.f = {t: $('ide_t').value, q: $('ide_q').value, p: $('ide_p').value, pay: $('ide_pay').value, s: $('ide_s').value, n: $('ide_n').value};
+  IDE.tk = {s: $('ide_ts') ? $('ide_ts').value : '', m: $('ide_tm') ? $('ide_tm').value : ''};
+}
+function ideScanHtml() {
+  if (IDE.busy) return '<p class="lg">Lecture du ticket en cours…</p>';
+  var h = '<label class="cam">' + CAMSVG + (IDE.photo ? 'Scanner un autre ticket' : 'Scanner le ticket du terminal') + '<input type="file" accept="image/*"' + capAttr() + ' onchange="ideScan(this)"></label>';
+  if (IDE.photo) h += '<div style="margin:6px 0"><img src="' + IDE.photo + '" alt="" style="max-width:100%;max-height:150px;border-radius:8px;border:1px solid #eadfcb"><br><small class="mu">✓ Ticket photographié : il sera conservé avec l’enregistrement.</small> <button type="button" class="x" onclick="ideNoPhoto()">Retirer</button></div>';
+  return h;
+}
+function ideNoPhoto() { ideKeep(); IDE.photo = ''; IDE.pn = ''; ideDay(); }
+function ideNorm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+function ideMatch(lib) {
+  var w = ideNorm(lib).split(/[^a-z0-9]+/).filter(Boolean), best = -1, sc = 0;
+  IDE.types.forEach(function (t, i) {
+    var tw = ideNorm(t.t).split(/[^a-z0-9]+/).filter(function (x) { return x.length > 1 || /\d/.test(x); }), n = 0;
+    tw.forEach(function (x) { if (w.indexOf(x) >= 0) n++; });
+    var s = tw.length ? n / tw.length : 0;
+    if (s > sc) { sc = s; best = i; }
+  });
+  return sc >= 0.75 ? best : -1;
+}
+function ideScan(inp) {
+  var f = inp.files && inp.files[0]; if (!f) return;
+  ideKeep(); IDE.busy = true; IDE.dmsg = ''; ideDay();
+  packImage(f, function (data) {
+    if (!data) { IDE.busy = false; IDE.dmsg = ideErr({message: 'Photo illisible : recommencez.'}); ideDay(); return; }
+    IDE.photo = data; IDE.pn = '';
+    google.script.run.withSuccessHandler(function (r) { IDE.busy = false; ideApplyScan(r); ideDay(); })
+      .withFailureHandler(function (e) { IDE.busy = false; IDE.dmsg = ideErr(e); ideDay(); }).ideScanner({employe: B.user.nom, pin: B.user.pin, image: data});
+  });
+}
+function ideApplyScan(r) {
+  if (!r || !r.ok) { IDE.dmsg = ideErr({message: (r && r.message) || 'Lecture impossible.'}) + '<p class="lg">La photo est conservée : saisissez la vente à la main.</p>'; return; }
+  IDE.pn = r.nature;
+  var jfr = IDE.jour.slice(8, 10) + '/' + IDE.jour.slice(5, 7), warn = '';
+  if (r.date && r.date !== IDE.jour) warn = '<p class="lg" style="color:#d32f2f">Attention : le ticket est daté du ' + esc(r.date.slice(8, 10) + '/' + r.date.slice(5, 7)) + ' et vous êtes sur le ' + jfr + '.</p>';
+  if (r.nature === 'fermeture') {
+    IDE.tk = {s: r.session || '', m: r.montant != null ? String(r.montant) : ''}; IDE.tkOpen = true;
+    IDE.dmsg = ideOk('Ticket de fermeture de session lu (session ' + esc(r.session || '?') + ', ' + (r.montant != null ? prEur(r.montant) : 'montant illisible') + '). Vérifiez dans « Ticket de fermeture de session » plus bas, puis enregistrez.') + warn; return;
+  }
+  var L = (r.lignes || [])[0];
+  if (r.nature !== 'vente' || !L) { IDE.dmsg = ideErr({message: 'Ticket non reconnu comme une vente Idelis.'}) + '<p class="lg">La photo est conservée : saisissez la vente à la main.</p>'; return; }
+  var i = ideMatch(L.l), q = L.q && L.q >= 1 ? L.q : 1, tot = L.m != null ? L.m : r.montant, f = IDE.f || {};
+  f.q = String(q); if (tot != null) f.p = String(Math.round(tot / q * 100) / 100);
+  if (i >= 0) f.t = String(i);
+  f.pay = r.paiement || f.pay || 'Carte'; if (r.session) f.s = r.session;
+  IDE.f = f;
+  IDE.dmsg = ideOk('Lu sur le ticket : ' + q + ' × ' + esc(L.l) + (tot != null ? ' · ' + prEur(tot) : '') + (r.paiement ? ' · ' + esc(r.paiement) : '') + (r.session ? ' · session ' + esc(r.session) : '') + '. Vérifiez puis enregistrez.') + (i < 0 ? '<p class="lg" style="color:#d32f2f">Abonnement « ' + esc(L.l) + ' » non reconnu : choisissez-le dans la liste.</p>' : '') + ((r.lignes || []).length > 1 ? '<p class="lg">Le ticket comporte ' + r.lignes.length + ' lignes : enregistrez-les une par une (scannez de nouveau).</p>' : '') + warn;
+}
 function ideDay() {
   var e = $('ide_day'); if (!e) return; if (!IDE.jour) { e.innerHTML = ''; return; }
-  var iso = IDE.jour, L = IDE.lignes.filter(function (l) { return l.d === iso; });
+  var iso = IDE.jour, L = IDE.lignes.filter(function (l) { return l.d === iso; }), F = IDE.f || {}, K = IDE.tk || {};
   var jl = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][new Date(iso + 'T12:00:00').getDay()];
   var h = '<div class="line"><b>' + jl + ' ' + esc(prFr(iso)) + '</b>', tot = 0, nb = 0;
   L.forEach(function (l) {
     var ann = l.st === 'Annulé'; if (!ann) { tot += l.q * l.p; nb += l.q; }
-    h += '<div style="margin:10px 0;padding-top:8px;border-top:1px solid #eadfcb' + (ann ? ';opacity:.6' : '') + '"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><span' + (ann ? ' style="text-decoration:line-through"' : '') + '><b>' + l.q + ' × ' + esc(l.t) + '</b><br><small class="mu">' + prEur(l.q * l.p) + ' · ' + esc(l.pay) + (l.ses ? ' · session ' + esc(l.ses) : ' · session non renseignée') + ' · saisi par ' + esc(l.emp) + ' le ' + esc(l.h) + (l.note ? ' · ' + esc(l.note) : '') + '</small></span>';
+    var tk = l.ph === 'SANS TICKET' ? ' · <b style="color:#d32f2f">sans ticket</b>' : (l.ph ? (IDE.gerant && /^https/.test(l.ph) ? ' · <a href="' + esc(l.ph.split(' ')[0]) + '" target="_blank" rel="noopener">📎 ticket</a>' : ' · 📎 ticket') : '');
+    h += '<div style="margin:10px 0;padding-top:8px;border-top:1px solid #eadfcb' + (ann ? ';opacity:.6' : '') + '"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><span' + (ann ? ' style="text-decoration:line-through"' : '') + '><b>' + l.q + ' × ' + esc(l.t) + '</b><br><small class="mu">' + prEur(l.q * l.p) + ' · ' + esc(l.pay) + (l.ses ? ' · session ' + esc(l.ses) : ' · session non renseignée') + ' · saisi par ' + esc(l.emp) + ' le ' + esc(l.h) + (l.note ? ' · ' + esc(l.note) : '') + tk + '</small></span>';
     if (!ann && (IDE.gerant || l.emp === B.user.nom)) h += '<button class="x" onclick="ideCancelAsk(\'' + l.id + '\')">Annuler</button>';
     h += '</div>';
     if (ann) h += '<small class="mu">Annulée par ' + esc(l.ap) + ' : ' + esc(l.motif) + '</small>';
@@ -848,53 +901,57 @@ function ideDay() {
   });
   if (!L.length) h += '<p class="lg">Aucune vente enregistrée ce jour-là.</p>';
   else h += '<p class="lg"><b>' + nb + '</b> abonnement(s) · <b>' + prEur(tot) + '</b></p>';
-  h += '<div id="ide_msg"></div><b>Nouvelle vente</b>';
-  h += '<label>Abonnement<select id="ide_t" onchange="ideType()">' + IDE.types.map(function (t, i) { return '<option value="' + i + '">' + esc(t.t) + (t.prix ? ' · ' + prEur(t.prix) : '') + '</option>'; }).join('') + '</select></label>';
-  h += '<label>Quantité<input id="ide_q" type="number" inputmode="numeric" min="1" max="99" step="1" value="1"></label>';
-  h += '<label>Prix unitaire encaissé (€)<input id="ide_p" type="number" inputmode="decimal" min="0" step="0.01" value="' + (IDE.types[0] ? IDE.types[0].prix : '') + '"></label>';
-  h += '<label>Paiement<select id="ide_pay"><option>Carte</option><option>Espèces</option><option>Chèque</option></select></label>';
-  h += '<label>N° de session du terminal<input id="ide_s" type="text" inputmode="numeric" maxlength="10" placeholder="ex. 650" value="' + esc(IDE.lastSes) + '"></label>';
-  h += '<label>Remarque (facultatif)<input id="ide_n" type="text" maxlength="120"></label>';
+  h += '<div id="ide_msg">' + IDE.dmsg + '</div><div style="margin:10px 0 2px"><b>Nouvelle vente</b></div>' + ideScanHtml();
+  h += '<label>Abonnement<select id="ide_t" onchange="ideType()">' + IDE.types.map(function (t, i) { return '<option value="' + i + '"' + (String(i) === String(F.t || 0) ? ' selected' : '') + '>' + esc(t.t) + (t.prix ? ' · ' + prEur(t.prix) : '') + '</option>'; }).join('') + '</select></label>';
+  h += '<label>Quantité<input id="ide_q" type="number" inputmode="numeric" min="1" max="99" step="1" value="' + esc(String(F.q || 1)) + '"></label>';
+  h += '<label>Prix unitaire encaissé (€)<input id="ide_p" type="number" inputmode="decimal" min="0" step="0.01" value="' + esc(String(F.p !== undefined ? F.p : (IDE.types[Number(F.t || 0)] ? IDE.types[Number(F.t || 0)].prix : ''))) + '"></label>';
+  h += '<label>Paiement<select id="ide_pay">' + ['Carte', 'Espèces', 'Chèque'].map(function (x) { return '<option' + ((F.pay || 'Carte') === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>';
+  h += '<label>N° de session du terminal<input id="ide_s" type="text" inputmode="numeric" maxlength="10" placeholder="ex. 650" value="' + esc(F.s !== undefined ? F.s : IDE.lastSes) + '"></label>';
+  h += '<label>Remarque (facultatif)<input id="ide_n" type="text" maxlength="120" value="' + esc(F.n || '') + '"></label>';
+  if (!IDE.photo) h += '<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input id="ide_np" type="checkbox" style="width:auto"> Pas de ticket (impossible à scanner : expliquez pourquoi dans la remarque)</label>';
   h += '<button id="ide_save" onclick="ideSave()">Enregistrer la vente</button>';
   var T = IDE.sess.filter(function (s) { return s.d === iso; });
-  h += '<details style="margin-top:14px"' + (T.length ? ' open' : '') + '><summary>Ticket de fermeture de session</summary><p class="lg">Recopiez le n° de session et le montant du ticket imprimé à la fermeture : il sert à vérifier que toutes les ventes ont bien été saisies.</p>';
-  T.forEach(function (s) { h += '<p class="mu" style="margin:4px 0">Session ' + esc(s.n) + ' · ' + prEur(s.m) + ' · saisi par ' + esc(s.emp) + ' le ' + esc(s.h) + '</p>'; });
-  h += '<label>N° de session<input id="ide_ts" type="text" inputmode="numeric" maxlength="10"></label><label>Montant du ticket (€)<input id="ide_tm" type="number" inputmode="decimal" min="0" step="0.01"></label><button onclick="ideTicket()">Enregistrer le ticket</button></details></div>';
+  h += '<details style="margin-top:14px"' + (T.length || IDE.tkOpen ? ' open' : '') + '><summary>Ticket de fermeture de session</summary><p class="lg">Scannez le ticket imprimé à la fermeture (ou recopiez-le) : il sert à vérifier que toutes les ventes ont bien été saisies.</p>';
+  T.forEach(function (s) { h += '<p class="mu" style="margin:4px 0">Session ' + esc(s.n) + ' · ' + prEur(s.m) + ' · saisi par ' + esc(s.emp) + ' le ' + esc(s.h) + (s.ph ? ' · 📎 ticket' : '') + '</p>'; });
+  h += '<label>N° de session<input id="ide_ts" type="text" inputmode="numeric" maxlength="10" value="' + esc(K.s || '') + '"></label><label>Montant du ticket (€)<input id="ide_tm" type="number" inputmode="decimal" min="0" step="0.01" value="' + esc(K.m || '') + '"></label><button onclick="ideTicket()">Enregistrer le ticket</button></details></div>';
   e.innerHTML = h;
 }
 function ideType() { var t = IDE.types[Number($('ide_t').value)]; if (t) $('ide_p').value = t.prix; }
-function ideMsg(h) { var m = $('ide_msg'); if (m) m.innerHTML = h; }
+function ideMsg(h) { IDE.dmsg = h; var m = $('ide_msg'); if (m) m.innerHTML = h; }
 function ideSave() {
-  var t = IDE.types[Number($('ide_t').value)], q = Number($('ide_q').value), p = Number(String($('ide_p').value).replace(',', '.')), s = $('ide_s').value.trim();
-  if (!t) { ideMsg(ideErr('Choisissez un abonnement.')); return; }
-  if (!(q >= 1) || Math.round(q) !== q) { ideMsg(ideErr('Indiquez une quantité (nombre entier).')); return; }
-  if (isNaN(p) || p < 0 || $('ide_p').value === '') { ideMsg(ideErr('Indiquez le prix encaissé.')); return; }
+  var t = IDE.types[Number($('ide_t').value)], q = Number($('ide_q').value), p = Number(String($('ide_p').value).replace(',', '.')), s = $('ide_s').value.trim(), np = $('ide_np') && $('ide_np').checked;
+  var photo = IDE.pn === 'fermeture' ? '' : IDE.photo;
+  if (!t) { ideMsg(ideErr({message: 'Choisissez un abonnement.'})); return; }
+  if (!(q >= 1) || Math.round(q) !== q) { ideMsg(ideErr({message: 'Indiquez une quantité (nombre entier).'})); return; }
+  if (isNaN(p) || p < 0 || $('ide_p').value === '') { ideMsg(ideErr({message: 'Indiquez le prix encaissé.'})); return; }
+  if (!photo && !np) { ideMsg(ideErr({message: 'Scannez le ticket du terminal avant d’enregistrer (ou cochez « Pas de ticket » et expliquez pourquoi dans la remarque).'})); return; }
+  if (!photo && $('ide_n').value.trim().length < 3) { ideMsg(ideErr({message: 'Expliquez dans la remarque pourquoi il n’y a pas de ticket.'})); return; }
   var b = $('ide_save'); b.disabled = true; b.textContent = 'Enregistrement…';
-  var arg = {employe: B.user.nom, pin: B.user.pin, date: IDE.jour, type: t.t, qte: q, prix: p, paiement: $('ide_pay').value, session: s, note: $('ide_n').value.trim()};
+  var arg = {employe: B.user.nom, pin: B.user.pin, date: IDE.jour, type: t.t, qte: q, prix: p, paiement: $('ide_pay').value, session: s, note: $('ide_n').value.trim(), photo: photo, sansPhoto: !photo};
   google.script.run.withSuccessHandler(function () {
-    IDE.lastSes = s;
+    IDE.lastSes = s; ideReset();
     ideCharge(function () { IDE.msg = ideOk('Vente enregistrée : ' + q + ' × ' + esc(t.t) + ' (' + prEur(q * p) + ').'); ideView(); window.scrollTo(0, 0); });
   }).withFailureHandler(function (e) { b.disabled = false; b.textContent = 'Enregistrer la vente'; ideMsg(ideErr(e)); }).ideSauver(arg);
 }
-function ideCancelAsk(id) { IDE.annul = IDE.annul === id ? '' : id; ideDay(); }
+function ideCancelAsk(id) { ideKeep(); IDE.annul = IDE.annul === id ? '' : id; ideDay(); }
 function ideCancel() {
-  var mo = ($('ide_mo').value || '').trim(); if (mo.length < 3) { ideMsg(ideErr('Indiquez le motif de l’annulation.')); return; }
+  var mo = ($('ide_mo').value || '').trim(); if (mo.length < 3) { ideMsg(ideErr({message: 'Indiquez le motif de l’annulation.'})); return; }
   var id = IDE.annul;
   google.script.run.withSuccessHandler(function () {
     IDE.annul = ''; ideCharge(function () { IDE.msg = ideOk('Vente annulée (elle reste visible dans l’historique).'); ideView(); window.scrollTo(0, 0); });
   }).withFailureHandler(function (e) { ideMsg(ideErr(e)); }).ideAnnuler({employe: B.user.nom, pin: B.user.pin, id: id, motif: mo});
 }
 function ideTicket() {
-  var n = $('ide_ts').value.trim(), m = Number(String($('ide_tm').value).replace(',', '.'));
-  if (!/^\d{1,10}$/.test(n)) { ideMsg(ideErr('Indiquez le n° de session (chiffres uniquement).')); return; }
-  if (isNaN(m) || m < 0 || $('ide_tm').value === '') { ideMsg(ideErr('Indiquez le montant du ticket.')); return; }
+  var n = $('ide_ts').value.trim(), m = Number(String($('ide_tm').value).replace(',', '.')), photo = IDE.pn === 'vente' ? '' : IDE.photo;
+  if (!/^\d{1,10}$/.test(n)) { ideMsg(ideErr({message: 'Indiquez le n° de session (chiffres uniquement).'})); return; }
+  if (isNaN(m) || m < 0 || $('ide_tm').value === '') { ideMsg(ideErr({message: 'Indiquez le montant du ticket.'})); return; }
   google.script.run.withSuccessHandler(function () {
-    ideCharge(function () { IDE.msg = ideOk('Ticket de la session ' + esc(n) + ' enregistré (' + prEur(m) + ').'); ideView(); window.scrollTo(0, 0); });
-  }).withFailureHandler(function (e) { ideMsg(ideErr(e)); }).ideSession({employe: B.user.nom, pin: B.user.pin, date: IDE.jour, session: n, montant: m});
+    ideReset(); ideCharge(function () { IDE.msg = ideOk('Ticket de la session ' + esc(n) + ' enregistré (' + prEur(m) + ').'); ideView(); window.scrollTo(0, 0); });
+  }).withFailureHandler(function (e) { ideMsg(ideErr(e)); }).ideSession({employe: B.user.nom, pin: B.user.pin, date: IDE.jour, session: n, montant: m, photo: photo});
 }
 function ideSynthHtml() {
   var A = IDE.lignes.filter(function (l) { return l.st !== 'Annulé'; }), N = IDE.lignes.filter(function (l) { return l.st === 'Annulé'; });
-  var par = {}, pay = {}, tq = 0, tv = 0, ses = {}, sans = 0;
+  var par = {}, pay = {}, tq = 0, tv = 0, ses = {}, sans = 0, sansT = A.filter(function (l) { return l.ph === 'SANS TICKET'; });
   A.forEach(function (l) {
     var v = l.q * l.p; (par[l.t] = par[l.t] || {q: 0, v: 0}); par[l.t].q += l.q; par[l.t].v += v; pay[l.pay] = (pay[l.pay] || 0) + v; tq += l.q; tv += v;
     if (l.ses) ses[l.ses] = (ses[l.ses] || 0) + v; else sans += l.q;
@@ -906,6 +963,10 @@ function ideSynthHtml() {
     Object.keys(par).sort().forEach(function (k) { h += '<div style="display:flex;gap:8px;padding:4px 0;border-top:1px solid #eadfcb"><span style="flex:1">' + esc(k) + '</span><span style="width:46px;text-align:right">' + par[k].q + '</span><span style="width:80px;text-align:right">' + prEur(par[k].v) + '</span></div>'; });
     h += '<div style="display:flex;gap:8px;padding:5px 0;border-top:2px solid #8A6440"><span style="flex:1"><b>Total</b></span><span style="width:46px;text-align:right"><b>' + tq + '</b></span><span style="width:80px;text-align:right"><b>' + prEur(tv) + '</b></span></div>';
     h += '<p class="lg">' + Object.keys(pay).sort().map(function (k) { return esc(k) + ' : <b>' + prEur(pay[k]) + '</b>'; }).join(' · ') + '</p>';
+  }
+  if (sansT.length) {
+    h += '<p style="margin:10px 0 4px;color:#d32f2f"><b>' + sansT.length + ' vente(s) enregistrée(s) sans ticket scanné</b></p>';
+    sansT.forEach(function (l) { h += '<div class="mu" style="font-size:13px;margin:3px 0">' + esc(prFr(l.d)) + ' · ' + l.q + ' × ' + esc(l.t) + ' · ' + prEur(l.q * l.p) + ' · ' + esc(l.emp) + ' : ' + esc(l.note) + '</div>'; });
   }
   var ks = Object.keys(ses).sort(function (a, b) { return Number(a) - Number(b); });
   if (ks.length || sans) {
@@ -3732,7 +3793,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.77';
+var APP_VERSION = '4.78';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3757,6 +3818,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.78', d: '13 décembre 2026', t: ['Abonnements Idelis : à chaque vente, on scanne le ticket du terminal (comme pour le ticket TPE). L’abonnement, le prix, le paiement et le n° de session sont lus automatiquement, la photo est conservée avec la vente, et les gérants voient les ventes sans ticket. Le ticket de fermeture de session se scanne aussi.']},
   {v: '4.77', d: '13 décembre 2026', t: ['Nouveau : Abonnements Idelis. Même principe que les invendus presse : un calendrier, on touche le jour pour enregistrer chaque vente faite sur le terminal Idelis (abonnement, prix, paiement, n° de session). Une erreur s’annule avec un motif, rien n’est supprimé. Le ticket de fermeture de session se recopie pour vérifier les montants, et les gérants ont la synthèse du mois.']},
   {v: '4.76', d: '12 décembre 2026', t: ['Rayon et réserve se comptent toujours dans l’unité du stock (pour les jeux FDJ : en tickets), sans carton ni livret : plus simple, car toutes les unités de commande ne sont pas renseignées.']},
   {v: '4.75', d: '12 décembre 2026', t: ['Contrôle des autres produits : les champs Rayon et Réserve sont maintenant proposés pour tous les articles (boissons, vape, CBD, articles fumeurs, confiserie, FDJ), pas seulement ceux qui ont déjà du stock en réserve dans Strator. Pour les jeux FDJ, la réserve se compte en livrets (nombre de tickets par livret du catalogue FDJ).']},
