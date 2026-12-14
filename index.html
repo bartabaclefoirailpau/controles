@@ -2730,7 +2730,7 @@ function docCard(id, titre, rappel, rows, manual, recap) {
   var st = CL.doc[id], busy = CL.busy === id, man = CL.man[id];
   var h = '<div class="doc" id="doc_' + id + '"><div class="dh"><b>' + titre + '</b><span class="ds ' + (st === 'lu' ? 'ok' : (st === 'echec' ? 'ko' : '')) + '">' + (st === 'lu' ? 'Lu ✓' : (st === 'echec' ? 'À reprendre' : 'À photographier')) + '</span></div><p class="rap">' + rappel + '</p>';
   if (busy) h += pgHtml(id);
-  else if (!man) h += '<label class="cam">' + CAMSVG + (CL.sm && CL.src === 'photos' ? (st ? 'Choisir une autre photo' : 'Choisir la photo') : (st ? 'Reprendre la photo' : 'Prendre la photo')) + '<input type="file" accept="image/*"' + capAttr() + ' onchange="clPhoto(this,\'' + id + '\')"></label>';
+  else if (!man) h += '<label class="cam">' + CAMSVG + (CL.sm && CL.src === 'photos' ? (st ? 'Choisir une autre photo' : 'Choisir la photo') : (st ? 'Reprendre la photo' : 'Prendre la photo')) + '<input type="file" accept="image/*"' + capAttr() + ' onchange="clPhoto(this,\'' + id + '\')"></label>' + (st === 'lu' && docType(id) === 'tpe' ? '<label class="cam sm" style="margin-top:6px">' + CAMSVG + '➕ Ajouter un 2ᵉ ticket de ce TPE (additionner)<input type="file" accept="image/*"' + capAttr() + ' onchange="clPhoto(this,\'' + id + '\',true)"></label>' : '');
   if (CL.err[id]) h += '<div class="msg" style="background:#f8d7da">' + esc(CL.err[id]) + '</div>';
   if (st === 'lu' && recap) h += recap;
   if (man) h += '<p class="lg">Saisie manuelle de secours : elle sera signalée au gérant.</p>' + manual + '<button class="nvb" style="margin-top:8px" onclick="clMan(\'' + id + '\',0)">Revenir à la photo</button>';
@@ -2757,18 +2757,18 @@ function packImage(file, cb) {
 }
 function clRedraw() { var y = window.pageYOffset || 0; clStep(); window.scrollTo(0, y); }
 
-function clPhoto(inp, id) {
+function clPhoto(inp, id, add) {
   var f = inp.files && inp.files[0]; if (!f) return;
   CL.busy = id; CL.err[id] = ''; pgStart(id); clRedraw();
   packImage(f, function (data) {
     if (!data) { pgStop(); CL.busy = ''; CL.err[id] = 'Photo illisible : recommencez.'; clRedraw(); return; }
     pgSet(26, 1); if (CL.pg) CL.pg.t0 = Date.now();
-    google.script.run.withSuccessHandler(function (r) { pgSet(100, 3); setTimeout(function () { pgStop(); clApply(id, r, data); }, 250); })
+    google.script.run.withSuccessHandler(function (r) { pgSet(100, 3); setTimeout(function () { pgStop(); clApply(id, r, data, add); }, 250); })
       .withFailureHandler(function (e) { pgStop(); CL.busy = ''; CL.err[id] = e.message; CL.fails[id] = (CL.fails[id] || 0) + 1; clRedraw(); })
       .lireTicket({employe: B.user.nom, pin: B.user.pin, extraNom: B.user.extra || '', type: docType(id), image: data});
   });
 }
-function clApply(id, r, data) {
+function clApply(id, r, data, add) {
   CL.busy = ''; CL.reads[CL.step] = (CL.reads[CL.step] || 0) + 1;
   if (!r || !r.ok) {
     CL.doc[id] = 'echec'; CL.fails[id] = (CL.fails[id] || 0) + 1;
@@ -2777,10 +2777,12 @@ function clApply(id, r, data) {
     var c = r.champs || {}, k = id.charAt(0), n = id.slice(1), S0 = function (x) { return String(x === undefined || x === null ? 0 : x); };
     if (k === 'x') { ['cb', 'cbn', 'esp', 'vir', 'tot', 'jeux', 'loto', 'rcb', 'dcb', 'dnk', 'rnk'].forEach(function (f) { CL.v['x' + n + f] = S0(c[f]); }); CL.v['x' + n + 'virok'] = ''; CL.v['x' + n + 'dates'] = (c.dates || []).join(','); CL.v['x' + n + 'edition'] = c.edition || ''; CL.rd[n] = Number(c.ccb) || 0; CL.v['x' + n + 'ccb'] = CL.rd[n] > 0 ? String(CL.rd[n]) : ''; }
     else if (k === 't' || k === 'u') {
-      var q = k + n;
+      var q = k + n, old = {};
+      if (add) ['a', 'an', 'b', 'bn', 'rc', 'rs'].forEach(function (f) { old[f] = Number(CL.v[q + f]) || 0; });
       if (c.contact) { CL.v[q + 'a'] = S0(c.contact.m); CL.v[q + 'an'] = S0(c.contact.n); CL.v[q + 'rc'] = S0(c.contact.r); }
       if (c.sans) { CL.v[q + 'b'] = S0(c.sans.m); CL.v[q + 'bn'] = S0(c.sans.n); CL.v[q + 'rs'] = S0(c.sans.r); }
       if (k === 'u') ['a', 'an', 'b', 'bn'].forEach(function (f) { if (!CL.v[q + f]) CL.v[q + f] = '0'; });
+      if (add) { var nw = {a: c.contact && c.contact.m, an: c.contact && c.contact.n, rc: c.contact && c.contact.r, b: c.sans && c.sans.m, bn: c.sans && c.sans.n, rs: c.sans && c.sans.r}; Object.keys(nw).forEach(function (f) { CL.v[q + f] = String(r2((old[f] || 0) + (Number(nw[f]) || 0))); }); }
       CL.v[q + 'r'] = String(r2(cz(q + 'rc') + cz(q + 'rs')));
     }
     else if (id === 'fj') CL.v.f_lots = S0(c.lots);
@@ -3783,7 +3785,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.81';
+var APP_VERSION = '4.82';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3808,6 +3810,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.82', d: '14 décembre 2026', t: ['Clôture : quand un TPE sort deux tickets, un bouton « Ajouter un 2ᵉ ticket de ce TPE » additionne les montants et les nombres de transactions du second ticket aux premiers, au lieu de les remplacer. « Reprendre la photo » remplace toujours le ticket lu, pour corriger une erreur de lecture.']},
   {v: '4.81', d: '13 décembre 2026', t: ['Abonnements Idelis : on enregistre chaque vente à la main, sans ticket, puis on scanne le ticket de fermeture du terminal en fin de journée. Le montant du ticket est comparé aux ventes saisies pour chaque session.']},
   {v: '4.80', d: '13 décembre 2026', t: ['Mise à jour Strator plus rapide : on choisit ce qu’on compte (tabac ou autres produits) et seule cette partie est mise à jour, environ 15 à 20 secondes au lieu de 40. La connexion à Strator est aussi gardée quelques minutes. Les gérants peuvent toujours tout mettre à jour.']},
   {v: '4.79', d: '13 décembre 2026', t: ['Abonnements Idelis : à chaque vente, on scanne le ticket du terminal (comme pour le ticket TPE). L’abonnement, le prix, le paiement et le n° de session sont lus automatiquement, la photo est conservée avec la vente, et les gérants voient les ventes sans ticket. Le ticket de fermeture de session se scanne aussi.']},
