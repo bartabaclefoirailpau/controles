@@ -2048,11 +2048,16 @@ function tcView() {
   h += '<div class="sec">Dernières apparues</div>' + (hist.length ? hist.map(function (i) { return '<div class="kv"><span>' + esc(tcLib(i)) + ' · apparue en banque</span><b style="font-weight:500">' + eur(TL.by[i].cb) + '</b></div>'; }).join('') : '<p class="lg">Aucune télécollecte apparue pour l’instant.</p>');
   $('view').innerHTML = h;
 }
+function tcDetHtml(j, q) {
+  var d = j.det && j.det[q]; if (!d) return '';
+  var l = function (t, m, n) { return '<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:5px"><span>' + t + ' <span style="color:#7a6850">(' + n + ' paiement' + (n > 1 ? 's' : '') + ')</span></span><b>' + eur(m) + '</b></div>'; };
+  return '<div style="border-top:1px solid #e3d3b8;margin-top:8px;padding-top:3px">' + l('Contact (classique)', d.a, d.an) + l('Sans contact', d.b, d.bn) + (d.r ? '<div style="font-size:11px;color:#a33;margin-top:4px">Dont remboursements : ' + eur(d.r) + '</div>' : '') + '</div>';
+}
 function tcTpeHtml(j) {
   var k = j && j.tpe ? Object.keys(j.tpe).sort() : []; if (!k.length) return '';
   return '<div style="display:grid;grid-template-columns:repeat(' + Math.min(k.length, 2) + ',1fr);gap:8px;margin:10px 0 2px">' + k.map(function (q) {
     var v = j.tpe[q], pc = j.cb > 0 ? Math.round(v / j.cb * 100) : 0, n = /^\d+$/.test(q) ? 'TPE ' + q + ' · caisse ' + q : 'TPE ' + q;
-    return '<div style="background:#F0E3CE;border-radius:12px;padding:10px"><div style="font-size:12px;color:#7a6850">' + esc(n) + '</div><div style="font-size:19px;font-weight:600">' + eur(v) + '</div><div style="height:5px;border-radius:3px;background:#e3d3b8;margin-top:6px"><div style="width:' + pc + '%;height:5px;border-radius:3px;background:#8A6440"></div></div></div>';
+    return '<div style="background:#F0E3CE;border-radius:12px;padding:10px"><div style="font-size:12px;color:#7a6850">' + esc(n) + '</div><div style="font-size:19px;font-weight:600">' + eur(v) + '</div><div style="height:5px;border-radius:3px;background:#e3d3b8;margin-top:6px"><div style="width:' + pc + '%;height:5px;border-radius:3px;background:#8A6440"></div></div>' + tcDetHtml(j, q) + '</div>';
   }).join('') + '</div>';
 }
 function tcBloc(iso, sel) {
@@ -3785,7 +3790,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.82';
+var APP_VERSION = '4.83';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3810,6 +3815,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.83', d: '14 décembre 2026', t: ['Télécollecte : pour chaque TPE (1 et 2), le détail des paiements en contact (classique) et en sans contact est affiché, avec le montant et le nombre de paiements, pour rapprocher plus facilement avec les relevés de la banque.']},
   {v: '4.82', d: '14 décembre 2026', t: ['Clôture : quand un TPE sort deux tickets, un bouton « Ajouter un 2ᵉ ticket de ce TPE » additionne les montants et les nombres de transactions du second ticket aux premiers, au lieu de les remplacer. « Reprendre la photo » remplace toujours le ticket lu, pour corriger une erreur de lecture.']},
   {v: '4.81', d: '13 décembre 2026', t: ['Abonnements Idelis : on enregistre chaque vente à la main, sans ticket, puis on scanne le ticket de fermeture du terminal en fin de journée. Le montant du ticket est comparé aux ventes saisies pour chaque session.']},
   {v: '4.80', d: '13 décembre 2026', t: ['Mise à jour Strator plus rapide : on choisit ce qu’on compte (tabac ou autres produits) et seule cette partie est mise à jour, environ 15 à 20 secondes au lieu de 40. La connexion à Strator est aussi gardée quelques minutes. Les gérants peuvent toujours tout mettre à jour.']},
