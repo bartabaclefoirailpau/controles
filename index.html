@@ -1588,26 +1588,20 @@ function ctrlHub() {
   L = []; done = false; window.okSave = false; chk = function () { return false; };
   var t = strCtrlHtml() + healthHtml(h); mgLoad();
   if (gr) t += '<button class="tile" onclick="ctrlValider()"><b>À valider' + (h.aValider ? ' (' + h.aValider + ')' : '') + '</b><span>Rapports envoyés par l’équipe, tableau de bord et suivi Strator.</span></button>';
-  t += '<div id="hm_enc"></div><h2>Quelle famille contrôlez-vous ?</h2><p class="lg">' + (((gr ? h.groupes : []) || []).length ? 'Sélectionnez une famille ci-dessous, ou cochez-en plusieurs pour les enchaîner l’une après l’autre.' : 'Sélectionnez la famille à contrôler : le contrôle s’ouvre directement.') + '</p>';
+  t += '<div id="hm_enc"></div><h2>Quelle famille contrôlez-vous ?</h2><p class="lg">' + 'Sélectionnez la famille à contrôler : le contrôle s’ouvre directement.' + '</p>';
   var tl = STK.last && STK.last['Contrôle tabac'], tp, now0 = new Date(), iso0 = plIso(new Date(now0.getFullYear(), now0.getMonth(), now0.getDate()));
   if (!STK.last) tp = '<span class="sb todo">…</span>'; else if (tl && tl.d === iso0) tp = '<span class="sb fait">Fait aujourd’hui</span>'; else if (!tl) tp = '<span class="sb todo">Jamais contrôlé</span>'; else tp = plChip('tabac', tl.d);
   t += '<div class="fm" id="hm_tab" style="cursor:pointer" onclick="go(\'tabac\')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center"><b>Tabac</b>' + tp + '</div><small class="mu">' + (STK.last ? (tl ? 'Dernier contrôle : ' + esc(plJourAff(tl.d)) + ' · ' + esc(tl.par) + (tl.st ? ' · ' + esc(tl.st) : '') : 'Aucun contrôle enregistré') + (tl ? couvTxt('tabac') : '') + '<br>' + plLigne('tabac', tl ? tl.d : '') : 'Lecture du dernier contrôle…') + '<br>Ouvre la saisie des écarts par référence (séparée des autres familles).</small></div><span style="font-size:22px;color:#8A6440;align-self:center">›</span></div>';
   t += '<div id="hm_oth"><button class="tile" onclick="go(\'autres\')"><b>Boissons, vape, CBD, fumeurs, jeux à gratter, confiserie</b><span>Lecture des familles…</span></button></div>';
-  (gr ? h.groupes : []).forEach(function (g) {
-    var d = STK.done.filter(function (x) { return x.groupe === g.id; })[0], p, last;
-    if (d) p = '<span class="sb cours">À envoyer · ' + stkEur(d.impact) + '</span>';
-    else if (g.faitAuj) p = '<span class="sb fait">Fait aujourd’hui</span>';
-    else if (!g.dernier) p = '<span class="sb todo">Jamais contrôlé</span>';
-    else p = plChip(g.id, g.dernier.jour);
-    last = (g.dernier ? 'Dernier contrôle : ' + esc(plJourAff(g.dernier.jour)) + ' · ' + esc(g.dernier.emp) + ' · <b class="cv' + st(g.dernier.impact, h.seuils.t1, h.seuils.t2)[0] + '">' + stkEur(g.dernier.impact) + '</b>' : 'Aucun contrôle enregistré') + (g.dernier ? couvTxt(g.id) : '') + '<br>' + plLigne(g.id, g.dernier ? g.dernier.jour : '');
-    var hs = g.hist || [], sp = '';
-    if (hs.length > 1) { var mx = Math.max.apply(null, hs.map(function (v) { return Math.abs(v); })) || 1; sp = '<div class="spk">' + hs.map(function (v, i) { return '<span><em>' + stkEur(v) + '</em><i' + (i === hs.length - 1 ? ' class="last"' : '') + ' style="height:' + Math.max(4, Math.round(Math.abs(v) / mx * 34)) + 'px"></i></span>'; }).join('') + '</div>'; }
-    t += '<label class="fm' + (STK.sel[g.id] && !d ? ' sel' : '') + '"><input type="checkbox" ' + (d ? 'disabled' : (STK.sel[g.id] ? 'checked' : '')) + ' onchange="ctrlSel(\'' + g.id + '\',this.checked)"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center"><b>' + esc(g.nom) + '</b>' + p + '</div><small class="mu">' + last + '</small>' + sp + '</div></label>';
-    if (STK.sel[g.id] && !d) ok++;
-  });
-  t += !((gr ? h.groupes : []) || []).length ? '' : '<button id="ct_go" ' + (ok ? '' : 'disabled') + ' onclick="ctrlGo()">' + (ok ? 'Commencer · ' + ok + (ok > 1 ? ' familles' : ' famille') : 'Sélectionnez au moins une famille') + '</button>';
   if (STK.done.length) t += '<button class="bs2" onclick="ctrlTerminer()">Terminer et envoyer le rapport · ' + STK.done.length + (STK.done.length > 1 ? ' familles' : ' famille') + '</button>';
   $('view').innerHTML = t; drSave(true); ctrlEnc();
+}
+function ctrlGrp(nom) {
+  var h = STK.hub, g = h && (h.groupes || []).filter(function (x) { return x.nom === nom; })[0]; if (!g) return null;
+  var gr = (B.gerants || []).indexOf(B.user.nom) >= 0, chip;
+  if (g.faitAuj) chip = '<span class="sb fait">Fait aujourd’hui</span>'; else if (!g.dernier) chip = '<span class="sb todo">Jamais contrôlé</span>'; else chip = plChip(g.id, g.dernier.jour);
+  var last = g.dernier ? 'Dernier contrôle : ' + esc(plJourAff(g.dernier.jour)) + ' · ' + esc(g.dernier.emp) + (gr ? ' · <b class="cv' + st(g.dernier.impact, h.seuils.t1, h.seuils.t2)[0] + '">' + stkEur(g.dernier.impact) + '</b>' : '') + couvTxt(g.id) : 'Aucun contrôle enregistré';
+  return {chip: chip, txt: '<br>' + last + '<br>' + plLigne(g.id, g.dernier ? g.dernier.jour : '')};
 }
 var ENCL = [];
 function ctrlEncData(cb) {
@@ -1640,8 +1634,8 @@ function ctrlEnc() {
           if (f.statut === 'Terminée' && !f.rapporte) {
             h += '<div class="line" style="border-color:#8A6440;margin-bottom:10px;cursor:pointer;display:flex;gap:10px;align-items:center" onclick="ctrlOuvre(' + k + ')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(f.nom) + '</b><span class="sb cours">Terminée</span></div><div class="mu" style="font-size:14px;margin-top:4px">Rapport pas encore envoyé aux gérants</div><div style="font-size:13px;color:#b26a00;margin-top:4px">⏳ Touchez pour envoyer le rapport</div></div><span style="font-size:22px;color:#8A6440">›</span></div>';
           } else {
-            var chip = f.statut === 'Terminée' ? (f.vld === 'att' ? '<span class="sb cours">En attente de validation</span>' : '<span class="sb fait">Fait</span>') : '<span class="sb todo">À faire</span>';
-            oth += '<div class="fm" style="cursor:pointer" onclick="ctrlOuvre(' + k + ')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center"><b>' + esc(f.nom) + '</b>' + chip + '</div><small class="mu">' + (f.statut === 'Terminée' ? 'Terminée par ' + esc(f.finPar || '') + ', ' + tcHeure(f.fin) : f.n + ' articles · ' + eur(f.val || 0) + ' de stock théorique') + '</small></div><span style="font-size:22px;color:#8A6440;align-self:center">›</span></div>';
+            var gp = ctrlGrp(f.nom), chip = f.statut === 'Terminée' ? (f.vld === 'att' ? '<span class="sb cours">En attente de validation</span>' : '<span class="sb fait">Fait</span>') : (gp ? gp.chip : '<span class="sb todo">À faire</span>');
+            oth += '<div class="fm" style="cursor:pointer" onclick="ctrlOuvre(' + k + ')"><div style="flex:1"><div style="display:flex;gap:8px;align-items:center"><b>' + esc(f.nom) + '</b>' + chip + '</div><small class="mu">' + (f.statut === 'Terminée' ? 'Terminée par ' + esc(f.finPar || '') + ', ' + tcHeure(f.fin) : f.n + ' articles · ' + eur(f.val || 0) + ' de stock théorique') + (gp ? gp.txt : '') + '</small></div><span style="font-size:22px;color:#8A6440;align-self:center">›</span></div>';
           }
         }
       });
@@ -3790,7 +3784,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.83';
+var APP_VERSION = '4.84';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3815,6 +3809,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.84', d: '18 décembre 2026', t: ['Contrôle de stock : mise en forme homogène pour toutes les familles. L’ancienne liste à cocher (Boissons, Vape, CBD, Articles fumeurs, FDJ, Confiserie) qui ouvrait un ancien écran de comptage est supprimée. Toutes les familles s’ouvrent maintenant comme le tabac : article par article, avec barre de progression, stock théorique et reprise possible. Les tuiles gardent le dernier contrôle, le prochain contrôle prévu et les retards.']},
   {v: '4.83', d: '14 décembre 2026', t: ['Télécollecte : pour chaque TPE (1 et 2), le détail des paiements en contact (classique) et en sans contact est affiché, avec le montant et le nombre de paiements, pour rapprocher plus facilement avec les relevés de la banque.']},
   {v: '4.82', d: '14 décembre 2026', t: ['Clôture : quand un TPE sort deux tickets, un bouton « Ajouter un 2ᵉ ticket de ce TPE » additionne les montants et les nombres de transactions du second ticket aux premiers, au lieu de les remplacer. « Reprendre la photo » remplace toujours le ticket lu, pour corriger une erreur de lecture.']},
   {v: '4.81', d: '13 décembre 2026', t: ['Abonnements Idelis : on enregistre chaque vente à la main, sans ticket, puis on scanne le ticket de fermeture du terminal en fin de journée. Le montant du ticket est comparé aux ventes saisies pour chaque session.']},
