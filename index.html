@@ -1704,7 +1704,7 @@ function tcPre() {
   if (i < 0) return;
   var x = TC.e.fams[i];
   if (x.statut === 'En cours') tcTap(i);
-  else if (x.statut === 'À faire') { TC.sel = {}; TC.sel[f] = true; tcDemarrer(); }
+  else if (x.statut === 'À faire') { TC.sel = {}; TC.sel[f] = true; tcHome(); }
 }
 function ctrlSel(id, v) { STK.sel[id] = v; ctrlHub(); }
 function ctrlGo() {
@@ -3564,6 +3564,8 @@ function tcHome() {
   if (e.camp) h += '<div class="tcs"><b>' + e.compte + ' sur ' + e.total + ' comptés</b> · ' + pct + ' %' + (e.debutPar ? ' · lancé par ' + esc(e.debutPar) + ', ' + tcHeure(e.debut) : '') + '</div><div class="tcb"><i style="width:' + pct + '%"></i></div>';
   else h += '<div class="tcs">Choisissez la ou les familles à contrôler. Vous pouvez en faire une aujourd’hui et le reste un autre jour : l’avancement est gardé jusqu’à la fin.</div>';
   h += '</div>';
+  var ns0 = Object.keys(TC.sel).filter(function (k) { return TC.sel[k]; });
+  if (ns0.length && aFaire.length) h += '<button class="tcg" style="margin-bottom:10px" onclick="tcDemarrer()">Commencer : ' + esc(ns0.join(', ')) + '</button>';
   if (aFaire.length) h += '<div class="tcc" id="tc_sy">' + tcSyncInner() + '</div>';
   fams.forEach(function (f, i) {
     var p = f.n ? Math.round(f.compte * 100 / f.n) : 0, cl = f.statut === 'Terminée' ? 'ok' : (f.statut === 'En cours' ? 'en' : (TC.sel[f.nom] ? 'sel' : ''));
@@ -3586,9 +3588,9 @@ function tcHome() {
 }
 function tcTap(i) {
   var f = TC.e.fams[i];
-  if (f.statut === 'À faire') { TC.sel = {}; TC.sel[f.nom] = true; tcDemarrer(); } else tcOpen(f.nom);
+  if (f.statut === 'À faire') { var nb = Object.keys(TC.sel).filter(function (k) { return TC.sel[k]; }).length; TC.sel[f.nom] = TC.sel[f.nom] && nb > 1 ? false : true; tcHome(); } else tcOpen(f.nom);
 }
-function tcToutes() { var all = TC.e.fams.filter(function (f) { return f.statut === 'À faire'; }); if (!all.length) return; if (!confirm('Démarrer le contrôle de toutes les familles restantes (' + all.length + ') ?')) return; TC.sel = {}; all.forEach(function (f) { TC.sel[f.nom] = true; }); tcDemarrer(); }
+function tcToutes() { var all = TC.e.fams.filter(function (f) { return f.statut === 'À faire'; }); var on = all.some(function (f) { return !TC.sel[f.nom]; }); all.forEach(function (f) { TC.sel[f.nom] = on; }); tcHome(); }
 function tcDemarrer() {
   var ns = Object.keys(TC.sel).filter(function (k) { return TC.sel[k]; }); if (!ns.length || TC.busy) return;
   if (TC.syBusy || (!TC.sy && (TC.sw = (TC.sw || 0) + 1) < 8)) { if (!$('tc_wait')) $('view').insertAdjacentHTML('afterbegin', '<div class="msg" id="tc_wait" style="background:#F3E9D8">Synchronisation de Strator en cours : le contrôle démarre juste après…</div>'); setTimeout(tcDemarrer, 1500); return; }
@@ -3829,7 +3831,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.89';
+var APP_VERSION = '4.90';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3854,6 +3856,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.90', d: '18 décembre 2026', t: ['Contrôle de stock : la validation « Commencer » est conservée. Quand on choisit une famille depuis le menu, elle est déjà sélectionnée : il n’y a plus besoin de la toucher une seconde fois (un toucher sur la seule famille sélectionnée ne la désélectionne plus). Le bouton « Commencer » est aussi affiché en haut de la liste, sans avoir à défiler. Si Strator se synchronise encore, le contrôle démarre dès que c’est terminé.']},
   {v: '4.89', d: '18 décembre 2026', t: ['Contrôle de stock : une étape en moins. Toucher une famille la démarre directement (plus de sélection puis « Commencer »), que ce soit depuis le menu ou depuis la liste des familles. Si Strator se synchronise encore, le contrôle démarre automatiquement dès que c’est terminé. « Tout contrôler » demande une confirmation.']},
   {v: '4.88', d: '18 décembre 2026', t: ['Notifications : le test indique maintenant clairement si le téléphone a refusé l’envoi.']},
   {v: '4.87', d: '18 décembre 2026', t: ['Notifications : elles viennent maintenant directement de l’application Le Foirail (plus besoin d’une autre appli). Menu « 🔔 Notifications » : un bouton « Activer les notifications » sur chaque téléphone, à faire une seule fois, application ouverte depuis l’icône de l’écran d’accueil. Les gérants sont prévenus quand un contrôle est terminé ; l’équipe quand une mise à jour Strator est à faire ou qu’un recomptage est demandé.']},
