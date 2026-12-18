@@ -347,7 +347,7 @@ function ntfActiver() {
 }
 function ntfTest() {
   ntfMsg('Envoi du test…');
-  ntfCall('pushTest', {}).then(function (r) { ntfMsg(r && r.nb ? 'Test envoyé : la notification arrive dans quelques secondes.' : 'Aucun téléphone enregistré pour vous. Touchez « Désactiver » puis « Activer les notifications ».'); }).catch(function (e) { ntfMsg('Erreur : ' + e.message); });
+  ntfCall('pushTest', {}).then(function (r) { ntfMsg(r && r.nb ? 'Test envoyé : la notification arrive dans quelques secondes.' : (r && r.codes && r.codes.length ? 'Le service de notification du téléphone a refusé l’envoi (code ' + r.codes.join(', ') + '). Touchez « Désactiver » puis « Activer les notifications ».' : 'Aucun téléphone enregistré pour vous. Touchez « Désactiver » puis « Activer les notifications ».')); }).catch(function (e) { ntfMsg('Erreur : ' + e.message); });
 }
 function ntfStop() {
   ntfSw().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) { if (!sub) return; var ep = sub.endpoint; return sub.unsubscribe().then(function () { return ntfCall('pushDesabonner', {ep: ep}); }); }).then(function () { ntfEtat(false); ntfMsg('Notifications désactivées sur ce téléphone.'); }).catch(function (e) { ntfMsg('Erreur : ' + e.message); });
@@ -3828,7 +3828,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.87';
+var APP_VERSION = '4.88';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3853,6 +3853,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.88', d: '18 décembre 2026', t: ['Notifications : le test indique maintenant clairement si le téléphone a refusé l’envoi.']},
   {v: '4.87', d: '18 décembre 2026', t: ['Notifications : elles viennent maintenant directement de l’application Le Foirail (plus besoin d’une autre appli). Menu « 🔔 Notifications » : un bouton « Activer les notifications » sur chaque téléphone, à faire une seule fois, application ouverte depuis l’icône de l’écran d’accueil. Les gérants sont prévenus quand un contrôle est terminé ; l’équipe quand une mise à jour Strator est à faire ou qu’un recomptage est demandé.']},
   {v: '4.86', d: '18 décembre 2026', t: ['Notifications téléphone (appli gratuite ntfy, remplacée par la v4.87) : les gérants sont prévenus dès qu’un contrôle de stock est terminé, et toute l’équipe dès qu’un gérant valide un contrôle (mise à jour à saisir dans Strator) ou demande un recomptage. Menu « Notifications » pour activer le canal sur chaque téléphone. Les notifications ne contiennent aucun montant.']},
   {v: '4.85', d: '18 décembre 2026', t: ['Mise en forme : les compteurs avec boutons − et + (viennoiseries, magazines) et les champs Rayon / Réserve sont maintenant alignés, même quand un libellé passe sur deux lignes.']},
