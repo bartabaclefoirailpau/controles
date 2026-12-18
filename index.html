@@ -3868,7 +3868,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.92';
+var APP_VERSION = '4.93';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3879,7 +3879,7 @@ function majChk() {
       if (!m || m[1] === APP_VERSION) return;
       var go = function () { location.replace(location.pathname + '?v=' + m[1] + '&t=' + Date.now()); };
       var occ = false; try { occ = !!((window.CL && CL.v) || (window.L && L.length) || (window.PG && PG.counted)); } catch (e) {}
-      if (!occ) { var k = 'foirail_reload_' + m[1]; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); go(); } return; }
+      /* Jamais de rechargement automatique : l'appli ne se ferme plus toute seule, la mise à jour se fait via le bandeau. */
       if (document.getElementById('majbar')) return;
       var b = document.createElement('div'); b.id = 'majbar';
       b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#2E2E2E;color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;font-size:14px';
@@ -3893,6 +3893,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.93', d: '18 décembre 2026', t: ['Mises à jour : l’appli ne se recharge plus jamais toute seule (même sans saisie en cours). Un bandeau « Une nouvelle version est disponible » apparaît en bas, et la mise à jour se fait quand on touche « Mettre à jour ».']},
   {v: '4.92', d: '18 décembre 2026', t: ['Cadre « Théorique » : le bouton ↻ de synchronisation devient une pastille posée sur le coin du cadre, et la ligne d’état (à jour, était n) peut passer sur deux lignes sans masquer le chiffre.']},
   {v: '4.91', d: '18 décembre 2026', t: ['Contrôle de stock : le stock théorique est maintenant lu en direct dans Strator à l’ouverture de chaque article (tabac, FDJ, boissons, vape, CBD, confiserie, fumeurs), pour tenir compte des ventes pendant le comptage. Un bouton ↻ dans le cadre « Théorique » force une nouvelle lecture, et une ligne indique l’heure de la dernière mise à jour. Si le stock a bougé, le cadre passe en jaune avec l’ancien chiffre.']},
   {v: '4.90', d: '18 décembre 2026', t: ['Contrôle de stock : la validation « Commencer » est conservée. Quand on choisit une famille depuis le menu, elle est déjà sélectionnée : il n’y a plus besoin de la toucher une seconde fois (un toucher sur la seule famille sélectionnée ne la désélectionne plus). Le bouton « Commencer » est aussi affiché en haut de la liste, sans avoir à défiler. Si Strator se synchronise encore, le contrôle démarre dès que c’est terminé.']},
