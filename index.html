@@ -130,7 +130,7 @@ button.bs2{background:#FCF8F1;color:#3d2b1c;border:1.5px solid #8A6440;margin-to
 .tcp{display:inline-block;background:#EADFCB;color:#5a4630;border-radius:20px;padding:5px 14px;font-size:15px}.tcp.rd{background:#f8d7da;color:#c62828}.tcp.aj{background:#fff3cd;color:#8a6d00;margin-left:6px}
 .tcx{display:flex;gap:8px;margin:8px 0 2px}.tcx>div{flex:1;border-radius:12px;padding:6px 8px;text-align:center}
 .tcx.sp .cp{justify-content:flex-end}.tcx.sp .cp label{min-height:3.6em;display:flex;align-items:flex-end;justify-content:center}.tcx .th{background:#F3E9D8;border:2px solid transparent}.tcx>div{display:flex;flex-direction:column;justify-content:center}.tcx .cp{background:#fff;border:2px dashed #D9C7AA}.tcx .cp.v{border:2px solid #2e7d32}.tcx .cp.r{border:2px solid #c62828}
-.tcx label{display:block;font-size:13px;color:#6b5842}.tcx .big{font-size:40px;font-weight:500;line-height:52px;height:52px}.tcx .big.neg{color:#c62828}.tcx .th{position:relative}.tcx .fr{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:50%;background:#fff;border:1px solid #D9C7AA;color:#8A6440;font-size:17px;line-height:1;padding:0;margin:0;display:flex;align-items:center;justify-content:center;cursor:pointer}.tcx .fr.on{animation:frs 1s linear infinite}@keyframes frs{to{transform:rotate(360deg)}}.tcx .th.mv{border-color:#e0a800}.tcx.tcf>div{padding-bottom:20px;position:relative}.tcx.tcf .frt{position:absolute;left:0;right:0;bottom:3px;font-size:11px;color:#6b5842}.tcx .frt.v{color:#2e7d32}.tcx .frt.w{color:#7a5a00}
+.tcx label{display:block;font-size:13px;color:#6b5842}.tcx .big{font-size:40px;font-weight:500;line-height:52px;height:52px}.tcx .big.neg{color:#c62828}.tcx .th{position:relative}.tcx .fr{position:absolute;top:-8px;right:-8px;z-index:2;width:28px;height:28px;border-radius:50%;background:#fff;border:1px solid #D9C7AA;color:#8A6440;font-size:16px;line-height:1;padding:0;margin:0;display:flex;align-items:center;justify-content:center;cursor:pointer}.tcx .fr.on{animation:frs 1s linear infinite}@keyframes frs{to{transform:rotate(360deg)}}.tcx .th.mv{border-color:#e0a800}.tcx.tcf>div{padding-bottom:30px;position:relative}.tcx.tcf .frt{position:absolute;left:2px;right:2px;bottom:3px;font-size:10.5px;line-height:1.15;color:#6b5842}.tcx .frt.v{color:#2e7d32}.tcx .frt.w{color:#7a5a00}
 .tcs2{display:flex;align-items:center;justify-content:center;gap:6px}.tcs2 button{width:46px;height:52px;border-radius:12px;border:1.5px solid #D9C7AA;background:#FCF8F1;font-size:28px;color:#8A6440;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;padding:0;line-height:1}
 .tcs2 input{width:84px;height:52px;text-align:center;font:500 40px/52px 'Jost',Arial,sans-serif;border:0;background:transparent;padding:0;color:#1F1B18}
 .tcm .rw{display:flex;gap:10px;margin-top:10px}
@@ -3868,7 +3868,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.91';
+var APP_VERSION = '4.92';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3893,6 +3893,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.92', d: '18 décembre 2026', t: ['Cadre « Théorique » : le bouton ↻ de synchronisation devient une pastille posée sur le coin du cadre, et la ligne d’état (à jour, était n) peut passer sur deux lignes sans masquer le chiffre.']},
   {v: '4.91', d: '18 décembre 2026', t: ['Contrôle de stock : le stock théorique est maintenant lu en direct dans Strator à l’ouverture de chaque article (tabac, FDJ, boissons, vape, CBD, confiserie, fumeurs), pour tenir compte des ventes pendant le comptage. Un bouton ↻ dans le cadre « Théorique » force une nouvelle lecture, et une ligne indique l’heure de la dernière mise à jour. Si le stock a bougé, le cadre passe en jaune avec l’ancien chiffre.']},
   {v: '4.90', d: '18 décembre 2026', t: ['Contrôle de stock : la validation « Commencer » est conservée. Quand on choisit une famille depuis le menu, elle est déjà sélectionnée : il n’y a plus besoin de la toucher une seconde fois (un toucher sur la seule famille sélectionnée ne la désélectionne plus). Le bouton « Commencer » est aussi affiché en haut de la liste, sans avoir à défiler. Si Strator se synchronise encore, le contrôle démarre dès que c’est terminé.']},
   {v: '4.89', d: '18 décembre 2026', t: ['Contrôle de stock : une étape en moins. Toucher une famille la démarre directement (plus de sélection puis « Commencer »), que ce soit depuis le menu ou depuis la liste des familles. Si Strator se synchronise encore, le contrôle démarre automatiquement dès que c’est terminé. « Tout contrôler » demande une confirmation.']},
