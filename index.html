@@ -130,7 +130,7 @@ button.bs2{background:#FCF8F1;color:#3d2b1c;border:1.5px solid #8A6440;margin-to
 .tcp{display:inline-block;background:#EADFCB;color:#5a4630;border-radius:20px;padding:5px 14px;font-size:15px}.tcp.rd{background:#f8d7da;color:#c62828}.tcp.aj{background:#fff3cd;color:#8a6d00;margin-left:6px}
 .tcx{display:flex;gap:8px;margin:8px 0 2px}.tcx>div{flex:1;border-radius:12px;padding:6px 8px;text-align:center}
 .tcx.sp .cp{justify-content:flex-end}.tcx.sp .cp label{min-height:3.6em;display:flex;align-items:flex-end;justify-content:center}.tcx .th{background:#F3E9D8;border:2px solid transparent}.tcx>div{display:flex;flex-direction:column;justify-content:center}.tcx .cp{background:#fff;border:2px dashed #D9C7AA}.tcx .cp.v{border:2px solid #2e7d32}.tcx .cp.r{border:2px solid #c62828}
-.tcx label{display:block;font-size:13px;color:#6b5842}.tcx .big{font-size:40px;font-weight:500;line-height:52px;height:52px}.tcx .big.neg{color:#c62828}
+.tcx label{display:block;font-size:13px;color:#6b5842}.tcx .big{font-size:40px;font-weight:500;line-height:52px;height:52px}.tcx .big.neg{color:#c62828}.tcx .th{position:relative}.tcx .fr{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:50%;background:#fff;border:1px solid #D9C7AA;color:#8A6440;font-size:17px;line-height:1;padding:0;margin:0;display:flex;align-items:center;justify-content:center;cursor:pointer}.tcx .fr.on{animation:frs 1s linear infinite}@keyframes frs{to{transform:rotate(360deg)}}.tcx .th.mv{border-color:#e0a800}.tcx.tcf>div{padding-bottom:20px;position:relative}.tcx.tcf .frt{position:absolute;left:0;right:0;bottom:3px;font-size:11px;color:#6b5842}.tcx .frt.v{color:#2e7d32}.tcx .frt.w{color:#7a5a00}
 .tcs2{display:flex;align-items:center;justify-content:center;gap:6px}.tcs2 button{width:46px;height:52px;border-radius:12px;border:1.5px solid #D9C7AA;background:#FCF8F1;font-size:28px;color:#8A6440;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;padding:0;line-height:1}
 .tcs2 input{width:84px;height:52px;text-align:center;font:500 40px/52px 'Jost',Arial,sans-serif;border:0;background:transparent;padding:0;color:#1F1B18}
 .tcm .rw{display:flex;gap:10px;margin-top:10px}
@@ -3681,7 +3681,7 @@ function tcCard() {
   var x = TC.it[TC.i]; if (!x) { m.innerHTML = '<div class="tcs">Aucun article dans cette famille.</div>'; return; }
   TC.v = x.c !== null ? x.c : x.theo;
   var h2 = '<div style="display:flex;justify-content:space-between"><span class="tcs" style="color:#8A6440">' + esc(TC.r.famille) + '</span><span class="tcs">Article ' + (TC.i + 1) + ' sur ' + n + '</span></div><div class="tcn">' + esc(tcNm(x.nom)) + '</div>' + tcPill(x);
-  h2 += '<div class="tcx"><div class="th"><label>Théorique</label><div class="big' + (x.theo < 0 ? ' neg' : '') + '">' + x.theo + '</div></div><div class="cp" id="tc_cp"><label>Compté</label><div class="tcs2"><button onclick="tcStep(-1)" ' + (TC.ro ? 'disabled' : '') + '>−</button><input id="tc_v" type="number" inputmode="numeric" value="' + TC.v + '" onkeydown="if(event.key===\'+\'||event.key===\'e\'||event.key===\'.\'||event.key===\',\')event.preventDefault()" oninput="tcUpd()" ' + (TC.ro ? 'disabled' : '') + '><button onclick="tcStep(1)" ' + (TC.ro ? 'disabled' : '') + '>+</button></div></div></div>' + (x.theo < 0 ? '<div class="tcy">Le stock Strator de cet article est négatif (ventes enregistrées avant l’entrée en stock). Comptez ce qu’il y a réellement : l’écart est calculé par rapport à ce solde.</div>' : '');
+  h2 += '<div class="tcx tcf"><div class="th" id="tc_th"><label>Théorique</label>' + (TC.ro || x.ajout ? '' : '<button type="button" class="fr" id="tc_fr" onclick="tcFrais(true)" aria-label="Synchroniser ce stock avec Strator">↻</button>') + '<div class="big' + (x.theo < 0 ? ' neg' : '') + '">' + x.theo + '</div><div class="frt" id="tc_frt"></div></div><div class="cp" id="tc_cp"><label>Compté</label><div class="tcs2"><button onclick="tcStep(-1)" ' + (TC.ro ? 'disabled' : '') + '>−</button><input id="tc_v" type="number" inputmode="numeric" value="' + TC.v + '" onkeydown="if(event.key===\'+\'||event.key===\'e\'||event.key===\'.\'||event.key===\',\')event.preventDefault()" oninput="tcUpd()" ' + (TC.ro ? 'disabled' : '') + '><button onclick="tcStep(1)" ' + (TC.ro ? 'disabled' : '') + '>+</button></div></div></div>' + (x.theo < 0 ? '<div class="tcy">Le stock Strator de cet article est négatif (ventes enregistrées avant l’entrée en stock). Comptez ce qu’il y a réellement : l’écart est calculé par rapport à ce solde.</div>' : '');
   h2 += tcSplitHtml(x);
   if (offOn(x)) h2 += '<div class="tcx"><div class="cp" style="width:100%"><label>Jeux offerts (promo FDJ)</label><div class="tcs2"><button onclick="tcOf(-1)" ' + (TC.ro ? 'disabled' : '') + '>−</button><input id="tc_of" type="number" inputmode="numeric" min="0" value="' + (x.of || 0) + '" oninput="tcUpd()" ' + (TC.ro ? 'disabled' : '') + '><button onclick="tcOf(1)" ' + (TC.ro ? 'disabled' : '') + '>+</button></div></div></div>';
   if (!TC.ro) h2 += '<button class="tcg" id="tc_ok" onclick="tcValide()"></button>';
@@ -3690,7 +3690,44 @@ function tcCard() {
   if (x.c !== null) h2 += '<div class="tcy">Compté par <b>' + esc(x.par || '') + '</b>' + (x.q ? ', ' + tcHeure(x.q) : '') + (x.hist && x.hist.length > 1 ? ' · avant : ' + esc(String(x.hist[x.hist.length - 2].v)) + ' (' + esc(x.hist[x.hist.length - 2].par || '') + ')' : '') + '</div>';
   var rest = TC.it.filter(function (y) { return y.c === null; }).length;
   if (!TC.ro && rest > 1) h2 += '<button class="tcg2" style="width:100%;margin-top:10px" onclick="tcTout()">Tout conforme pour les ' + rest + ' articles restants</button>';
-  m.innerHTML = h2; tcUpd();
+  m.innerHTML = h2; tcUpd(); tcFrShow(); setTimeout(tcFrais, 0);
+}
+// Stock Strator en direct : à l'ouverture de chaque article et à la demande (bouton ↻)
+function tcFrTxt(x) {
+  var f = x.fr; if (!f || TC.ro || x.ajout) return null;
+  if (f.st === 'load') return ['', 'mise à jour…'];
+  if (f.st === 'err') return ['w', 'Strator injoignable'];
+  if (f.st === 'occ') return ['w', 'synchro en cours, réessayez'];
+  var s = Math.max(0, Math.round((Date.now() - f.t) / 1000)), a = s < 5 ? 'à l’instant' : (s < 60 ? 'il y a ' + s + ' s' : 'il y a ' + Math.round(s / 60) + ' min');
+  return f.was !== null && f.was !== x.theo ? ['w', 'était ' + f.was + ' · ' + a] : ['v', 'à jour · ' + a];
+}
+function tcFrShow() {
+  var x = TC.it[TC.i], e = $('tc_frt'); if (!x || !e) return;
+  var t = tcFrTxt(x), b = $('tc_fr'), th = $('tc_th'); e.className = 'frt ' + (t ? t[0] : ''); e.textContent = t ? t[1] : '';
+  if (b) b.className = 'fr' + (x.fr && x.fr.st === 'load' ? ' on' : '');
+  if (th) th.className = 'th' + (x.fr && x.fr.st === 'ok' && x.fr.was !== null && x.fr.was !== x.theo ? ' mv' : '');
+}
+function tcFrais(force) {
+  var x = TC.it[TC.i]; if (!x || TC.ro || x.ajout || TC.end) return;
+  if (!TC.frT) TC.frT = setInterval(tcFrShow, 5000);
+  if (x.fr && x.fr.st === 'load') return;
+  if (!force && (x.c !== null || (x.fr && x.fr.st === 'ok' && Date.now() - x.fr.t < 20000))) { tcFrShow(); return; }
+  var pw = x.fr ? x.fr.was : null; x.fr = {st: 'load', t: x.fr ? x.fr.t : 0, was: pw}; tcFrShow();
+  tcCall('tabacCtrlFrais', {famille: TC.r.famille, ref: x.ref || '', nom: x.nom}, function (r) {
+    if (!r || !r.ok) { x.fr = {st: 'err', t: 0, was: pw}; tcFrShow(); return; }
+    if (r.occupe) { x.fr = {st: 'occ', t: 0, was: pw}; tcFrShow(); return; }
+    var old = x.theo, chg = typeof r.theo === 'number' && r.theo !== old, cur = TC.it[TC.i] === x, wasC = x.c !== null;
+    var v = cur ? tcVal() : null, typed = cur && !wasC && v !== null && v !== old;
+    x.fr = {st: 'ok', t: r.t || Date.now(), was: chg ? old : (pw !== null && pw !== x.theo ? pw : null)};
+    if (chg) {
+      x.theo = r.theo; if (x.res !== undefined) x.ray = x.theo - x.res;
+      if (wasC) { x.c = null; TC.notice = (TC.notice || []).concat([{nom: x.nom, ref: x.ref, avant: old, apres: r.theo}]); }
+      if (!cur || wasC) { tcCount(); return; }
+      tcCard(); if (typed && $('tc_v')) { $('tc_v').value = v; tcUpd(); }
+      return;
+    }
+    tcFrShow();
+  }, function () { x.fr = {st: 'err', t: 0, was: pw}; tcFrShow(); });
 }
 function tcDernier(x) { return !TC.it.some(function (y) { return y !== x && y.c === null; }); }
 function tcRetirer() {
@@ -3831,7 +3868,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.90';
+var APP_VERSION = '4.91';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3856,6 +3893,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.91', d: '18 décembre 2026', t: ['Contrôle de stock : le stock théorique est maintenant lu en direct dans Strator à l’ouverture de chaque article (tabac, FDJ, boissons, vape, CBD, confiserie, fumeurs), pour tenir compte des ventes pendant le comptage. Un bouton ↻ dans le cadre « Théorique » force une nouvelle lecture, et une ligne indique l’heure de la dernière mise à jour. Si le stock a bougé, le cadre passe en jaune avec l’ancien chiffre.']},
   {v: '4.90', d: '18 décembre 2026', t: ['Contrôle de stock : la validation « Commencer » est conservée. Quand on choisit une famille depuis le menu, elle est déjà sélectionnée : il n’y a plus besoin de la toucher une seconde fois (un toucher sur la seule famille sélectionnée ne la désélectionne plus). Le bouton « Commencer » est aussi affiché en haut de la liste, sans avoir à défiler. Si Strator se synchronise encore, le contrôle démarre dès que c’est terminé.']},
   {v: '4.89', d: '18 décembre 2026', t: ['Contrôle de stock : une étape en moins. Toucher une famille la démarre directement (plus de sélection puis « Commencer »), que ce soit depuis le menu ou depuis la liste des familles. Si Strator se synchronise encore, le contrôle démarre automatiquement dès que c’est terminé. « Tout contrôler » demande une confirmation.']},
   {v: '4.88', d: '18 décembre 2026', t: ['Notifications : le test indique maintenant clairement si le téléphone a refusé l’envoi.']},
