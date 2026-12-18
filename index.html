@@ -129,7 +129,7 @@ button.bs2{background:#FCF8F1;color:#3d2b1c;border:1.5px solid #8A6440;margin-to
 .tcn{font-size:20px;font-weight:600;line-height:1.15;margin:3px 0 6px}.tcsv{font-size:13px;color:#6b5842;margin:0 2px 8px}
 .tcp{display:inline-block;background:#EADFCB;color:#5a4630;border-radius:20px;padding:5px 14px;font-size:15px}.tcp.rd{background:#f8d7da;color:#c62828}.tcp.aj{background:#fff3cd;color:#8a6d00;margin-left:6px}
 .tcx{display:flex;gap:8px;margin:8px 0 2px}.tcx>div{flex:1;border-radius:12px;padding:6px 8px;text-align:center}
-.tcx .th{background:#F3E9D8;border:2px solid transparent}.tcx>div{display:flex;flex-direction:column;justify-content:center}.tcx .cp{background:#fff;border:2px dashed #D9C7AA}.tcx .cp.v{border:2px solid #2e7d32}.tcx .cp.r{border:2px solid #c62828}
+.tcx.sp .cp{justify-content:flex-end}.tcx.sp .cp label{min-height:3.6em;display:flex;align-items:flex-end;justify-content:center}.tcx .th{background:#F3E9D8;border:2px solid transparent}.tcx>div{display:flex;flex-direction:column;justify-content:center}.tcx .cp{background:#fff;border:2px dashed #D9C7AA}.tcx .cp.v{border:2px solid #2e7d32}.tcx .cp.r{border:2px solid #c62828}
 .tcx label{display:block;font-size:13px;color:#6b5842}.tcx .big{font-size:40px;font-weight:500;line-height:52px;height:52px}.tcx .big.neg{color:#c62828}
 .tcs2{display:flex;align-items:center;justify-content:center;gap:6px}.tcs2 button{width:46px;height:52px;border-radius:12px;border:1.5px solid #D9C7AA;background:#FCF8F1;font-size:28px;color:#8A6440;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;padding:0;line-height:1}
 .tcs2 input{width:84px;height:52px;text-align:center;font:500 40px/52px 'Jost',Arial,sans-serif;border:0;background:transparent;padding:0;color:#1F1B18}
@@ -1048,7 +1048,7 @@ function prTabsHtml() {
 }
 function stpHtml(id, icon, label, val, fn, ph) {
   var b = 'width:42px;height:42px;border-radius:21px;margin:0;padding:0;font-size:26px;line-height:1;flex:none';
-  return '<div style="flex:1;text-align:center">' + (icon ? '<div style="font-size:28px;line-height:1">' + icon + '</div>' : '') + '<div style="font-weight:bold;font-size:13px;margin:4px 0 8px">' + label + '</div><div style="display:flex;align-items:center;justify-content:center;gap:5px"><button type="button" style="' + b + '" onclick="stpStep(\'' + id + '\',-1,\'' + fn + '\')">−</button><input id="' + id + '" type="number" inputmode="numeric" min="0" step="1" value="' + (val === '' || val == null ? '' : val) + '" placeholder="' + (ph || '') + '" oninput="' + fn + '()" style="width:56px;min-width:0;margin:0;text-align:center;font-size:22px;font-weight:bold;padding:8px 2px"><button type="button" style="' + b + '" onclick="stpStep(\'' + id + '\',1,\'' + fn + '\')">+</button></div></div>';
+  return '<div style="flex:1;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;min-width:0">' + (icon ? '<div style="font-size:28px;line-height:1">' + icon + '</div>' : '') + '<div style="font-weight:bold;font-size:13px;line-height:1.25;margin:4px 0 8px;min-height:2.5em;display:flex;align-items:flex-end;justify-content:center"><span>' + label + '</span></div><div style="display:flex;align-items:center;justify-content:center;gap:5px"><button type="button" style="' + b + '" onclick="stpStep(\'' + id + '\',-1,\'' + fn + '\')">−</button><input id="' + id + '" type="number" inputmode="numeric" min="0" step="1" value="' + (val === '' || val == null ? '' : val) + '" placeholder="' + (ph || '') + '" oninput="' + fn + '()" style="width:56px;min-width:0;margin:0;text-align:center;font-size:22px;font-weight:bold;padding:8px 2px"><button type="button" style="' + b + '" onclick="stpStep(\'' + id + '\',1,\'' + fn + '\')">+</button></div></div>';
 }
 function stpStep(id, d, fn) { var e = $(id), v = e.value === '' ? null : Number(e.value); v = v === null ? (d > 0 ? 1 : 0) : Math.min(999, Math.max(0, Math.round(v + d))); e.value = v; window[fn](); }
 function magChk() {}
@@ -3679,7 +3679,7 @@ function tcSplitHtml(x) {
   if (x.res === undefined) x.res = 0; if (x.ray === undefined) x.ray = x.theo;
   if (!(x.res > 0) && !tcFdj()) return '';
   var u = tcUcE(x), rs0 = x.res / u, ray0 = TC.v === x.theo ? x.ray : Math.max(0, TC.v - x.res), dis = TC.ro ? ' disabled' : '';
-  return '<div class="tcx" style="flex-wrap:wrap;gap:8px"><div class="cp" style="width:48%"><label>Rayon (unités) · théorique ' + x.ray + '</label><input id="tc_ray" type="number" inputmode="numeric" min="0" value="' + ray0 + '" oninput="tcSplit()"' + dis + '></div><div class="cp" style="width:48%"><label>Réserve (' + (u > 1 ? 'UC de ' + u : 'unités') + ') · théorique ' + rs0 + '</label><input id="tc_res" type="number" inputmode="numeric" min="0" value="' + rs0 + '" oninput="tcSplit()"' + dis + '></div><div class="tcs" id="tc_sp" style="width:100%">' + tcSpText(x, ray0, rs0) + '</div></div>';
+  return '<div class="tcx sp" style="flex-wrap:wrap;gap:8px"><div class="cp" style="width:48%"><label>Rayon (unités) · théorique ' + x.ray + '</label><input id="tc_ray" type="number" inputmode="numeric" min="0" value="' + ray0 + '" oninput="tcSplit()"' + dis + '></div><div class="cp" style="width:48%"><label>Réserve (' + (u > 1 ? 'UC de ' + u : 'unités') + ') · théorique ' + rs0 + '</label><input id="tc_res" type="number" inputmode="numeric" min="0" value="' + rs0 + '" oninput="tcSplit()"' + dis + '></div><div class="tcs" id="tc_sp" style="width:100%">' + tcSpText(x, ray0, rs0) + '</div></div>';
 }
 function tcStep(d) { var v = tcVal(); v = (v === null ? 0 : v) + d; $('tc_v').value = v; tcSyncSplit(v); tcUpd(); tcVib(8); }
 function tcUpd() {
@@ -3784,7 +3784,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.84';
+var APP_VERSION = '4.85';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3809,6 +3809,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.85', d: '18 décembre 2026', t: ['Mise en forme : les compteurs avec boutons − et + (viennoiseries, magazines) et les champs Rayon / Réserve sont maintenant alignés, même quand un libellé passe sur deux lignes.']},
   {v: '4.84', d: '18 décembre 2026', t: ['Contrôle de stock : mise en forme homogène pour toutes les familles. L’ancienne liste à cocher (Boissons, Vape, CBD, Articles fumeurs, FDJ, Confiserie) qui ouvrait un ancien écran de comptage est supprimée. Toutes les familles s’ouvrent maintenant comme le tabac : article par article, avec barre de progression, stock théorique et reprise possible. Les tuiles gardent le dernier contrôle, le prochain contrôle prévu et les retards.']},
   {v: '4.83', d: '14 décembre 2026', t: ['Télécollecte : pour chaque TPE (1 et 2), le détail des paiements en contact (classique) et en sans contact est affiché, avec le montant et le nombre de paiements, pour rapprocher plus facilement avec les relevés de la banque.']},
   {v: '4.82', d: '14 décembre 2026', t: ['Clôture : quand un TPE sort deux tickets, un bouton « Ajouter un 2ᵉ ticket de ce TPE » additionne les montants et les nombres de transactions du second ticket aux premiers, au lieu de les remplacer. « Reprendre la photo » remplace toujours le ticket lu, pour corriger une erreur de lecture.']},
