@@ -225,6 +225,7 @@ var INFO = {
   tabac: ['Contrôle tabac · Strator', 'Synchronisez Strator, choisissez les familles, puis comptez article par article en comparant au stock théorique affiché. Vous pouvez continuer un autre jour : l’avancement est gardé.'],
   autres: ['Contrôle des autres produits (Strator)', 'Boissons, vape, CBD, articles fumeurs, jeux à gratter, confiserie : comptez chaque article face au stock théorique de Strator. Avant de terminer une famille, le stock est revérifié.'],
   tabacold: ['Contrôle tabac · écarts de stock (ancien écran)', 'Déclarez seulement les références dont le stock réel ne correspond pas au stock théorique de Strator (maximum 20).'],
+  notif: ['Notifications téléphone', 'Recevez une notification sur votre téléphone : les gérants quand un contrôle est terminé, toute l’équipe quand une mise à jour Strator est à faire.'],
   corriger: ['À corriger en priorité', 'Détecté automatiquement à chaque synchro Strator (Autres et Logista) : stocks négatifs, prix d’achat à corriger, fiches à contrôler.']
 };
 function check() { drSave(); var b = $('save'); if (b) b.disabled = done || !chk(); }
@@ -242,7 +243,7 @@ function go(v) {
   $('sub').textContent = i ? i[0] : 'Choisissez le contrôle à effectuer';
   $('info').style.display = i ? 'block' : 'none'; $('info').textContent = i ? i[1] : '';
   $('back').style.display = i && (v === 'stock' || v === 'tabac' || v === 'autres' || v === 'ctrl' || v === 'cloture') ? 'block' : 'none'; $('back2').style.display = i ? 'block' : 'none';
-  if (v === 'stock') stockView(); else if (v === 'tabac') { TC.mode = 'tabac'; tcStart(); } else if (v === 'autres') { TC.mode = 'autres'; tcStart(); } else if (v === 'tabacold') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'idelis') ideStart(); else if (v === 'metro') metroStart(); else if (v === 'demandes') demStart(); else if (v === 'cmds') cmStart(); else if (v === 'strator') stStart(); else if (v === 'corriger') corStart(); else if (v === 'rep') repStart(); else if (v === 'mesctrl') mcStart(); else home();
+  if (v === 'notif') ntfStart(); else if (v === 'stock') stockView(); else if (v === 'tabac') { TC.mode = 'tabac'; tcStart(); } else if (v === 'autres') { TC.mode = 'autres'; tcStart(); } else if (v === 'tabacold') tabacStart(); else if (v === 'ctrl') ctrlStart(); else if (v === 'cloture') clotureStart(); else if (v === 'depots') depotsStart(); else if (v === 'prix') prixStart(); else if (v === 'hist') histStart(); else if (v === 'presse') presseStart(); else if (v === 'idelis') ideStart(); else if (v === 'metro') metroStart(); else if (v === 'demandes') demStart(); else if (v === 'cmds') cmStart(); else if (v === 'strator') stStart(); else if (v === 'corriger') corStart(); else if (v === 'rep') repStart(); else if (v === 'mesctrl') mcStart(); else home();
   window.scrollTo(0, 0);
 }
 
@@ -310,6 +311,28 @@ function mcDetail(id) {
   $('view').innerHTML = h;
   if (r.pdf) hiPdfLoad(r, 'mc_pdf');
 }
+function ntfStart() {
+  $('view').innerHTML = '<div class="msg" style="background:#F3E9D8">Chargement…</div>';
+  google.script.run.withSuccessHandler(function (r) { ntfView(r); }).withFailureHandler(stkErr).ntfyInfo({employe: B.user.nom, pin: B.user.pin});
+}
+function ntfView(r) {
+  var h = '<div class="tcc"><div class="tct">Activer les notifications</div><div class="tcs">Les notifications passent par l’application gratuite <b>ntfy</b>. À faire une seule fois sur chaque téléphone :</div>' +
+    '<ol style="font-size:14px;line-height:1.5;padding-left:20px;margin:8px 0"><li>Installez <b>ntfy</b> : <a href="https://ntfy.sh/app" target="_blank" rel="noopener" style="color:#8A6440">ntfy.sh/app</a> (iPhone et Android).</li><li>Ouvrez ntfy, touchez <b>+</b>, collez le nom du canal ci-dessous, laissez le serveur par défaut, puis <b>S’abonner</b>.</li><li>Autorisez les notifications quand le téléphone le demande.</li><li>Touchez « Envoyer un test » : la notification doit arriver en quelques secondes.</li></ol></div>';
+  (r.canaux || []).forEach(function (c, i) {
+    h += '<div class="tcc" style="margin-top:10px"><div class="tct" style="font-size:16px">' + esc(c.nom) + '</div><div style="font-family:monospace;font-size:15px;background:#F3E9D8;border-radius:10px;padding:10px;margin:8px 0;word-break:break-all" id="ntf_t' + i + '">' + esc(c.topic) + '</div>' +
+      '<div class="rw" style="display:flex;gap:10px"><button class="tcg2" onclick="ntfCopie(' + i + ')">Copier le nom</button><button class="tcg2" onclick="ntfTest(\'' + c.canal + '\',' + i + ')">Envoyer un test</button></div><div class="tcs" id="ntf_m' + i + '" style="margin-top:6px"></div></div>';
+  });
+  h += '<p class="lg" style="margin-top:12px">Ne partagez pas ces noms en dehors de l’équipe : toute personne qui les connaît peut recevoir les notifications. Elles ne contiennent jamais de montant.</p>' + (r.gerant ? '<p class="lg">Gérants : abonnez-vous aux deux canaux pour voir aussi ce que reçoit l’équipe.</p>' : '');
+  $('view').innerHTML = h;
+}
+function ntfCopie(i) {
+  var t = $('ntf_t' + i).textContent, ok = function () { $('ntf_m' + i).textContent = 'Nom copié.'; };
+  try { navigator.clipboard.writeText(t).then(ok, function () { $('ntf_m' + i).textContent = 'Copie impossible : sélectionnez le nom à la main.'; }); } catch (e) { $('ntf_m' + i).textContent = 'Copie impossible : sélectionnez le nom à la main.'; }
+}
+function ntfTest(c, i) {
+  $('ntf_m' + i).textContent = 'Envoi du test…';
+  google.script.run.withSuccessHandler(function () { $('ntf_m' + i).textContent = 'Test envoyé. Rien reçu ? Vérifiez l’abonnement dans ntfy et les autorisations du téléphone.'; }).withFailureHandler(function (e) { $('ntf_m' + i).textContent = 'Erreur : ' + e.message; }).ntfyTest({employe: B.user.nom, pin: B.user.pin, canal: c});
+}
 function home() {
   var gr = (B.gerants || []).indexOf(B.user.nom) >= 0, x = B.user.nom === 'Extra';
   var t = '<button class="tile" onclick="go(\'cloture\')"><b>Contrôle de caisse</b><span>Changement d’équipe ou clôture du soir : ticket X, TPE, FDJ, cash back, Nickel puis comptage. Le calcul se fait tout seul.</span></button>';
@@ -317,6 +340,7 @@ function home() {
     '<button class="tile" onclick="go(\'idelis\')"><b>Abonnements Idelis</b><span>Ventes faites sur le terminal Idelis (hors caisse) : saisie, annulation avec motif et suivi.</span></button>' +
     '<button class="tile" onclick="go(\'ctrl\')"><b>Contrôle de stock</b><span id="ct_sub">Tabac, boissons, vape, CBD, articles fumeurs, FDJ, confiserie : écarts entre Strator et le comptage, rapport et validation.</span></button>' +
     '<button class="tile" onclick="go(\'stock\')"><b>Stock fin de mois</b><span>Fûts, café, sucres et déca : saisir les quantités du dernier jour du mois.</span></button>' +
+    '<button class="tile" onclick="go(\'notif\')"><b>🔔 Notifications</b><span>Activer les notifications sur votre téléphone (contrôle terminé, mise à jour Strator à faire).</span></button>' +
     '<button class="tile" onclick="go(\'mesctrl\')"><b>Mes contrôles</b><span>Suivi de vos contrôles : en cours, enregistré, validé, clôturé. Rapports et écarts de l’équipe.</span></button>' +
     '<button class="tile" onclick="go(\'hist\')"><b>Contrôles de l’équipe</b><span>Retrouver tous les contrôles faits et validés par l’équipe, par date et par type, avec leur rapport.</span></button>';
   if (!x) t += '<button class="tile" disabled style="opacity:.55;cursor:default"><b>Planning</b><span>Projet à venir : les plannings de l’équipe.</span></button>';
@@ -3784,7 +3808,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.85';
+var APP_VERSION = '4.86';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3809,6 +3833,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.86', d: '18 décembre 2026', t: ['Notifications téléphone (appli gratuite ntfy) : les gérants sont prévenus dès qu’un contrôle de stock est terminé, et toute l’équipe dès qu’un gérant valide un contrôle (mise à jour à saisir dans Strator) ou demande un recomptage. Menu « Notifications » pour activer le canal sur chaque téléphone. Les notifications ne contiennent aucun montant.']},
   {v: '4.85', d: '18 décembre 2026', t: ['Mise en forme : les compteurs avec boutons − et + (viennoiseries, magazines) et les champs Rayon / Réserve sont maintenant alignés, même quand un libellé passe sur deux lignes.']},
   {v: '4.84', d: '18 décembre 2026', t: ['Contrôle de stock : mise en forme homogène pour toutes les familles. L’ancienne liste à cocher (Boissons, Vape, CBD, Articles fumeurs, FDJ, Confiserie) qui ouvrait un ancien écran de comptage est supprimée. Toutes les familles s’ouvrent maintenant comme le tabac : article par article, avec barre de progression, stock théorique et reprise possible. Les tuiles gardent le dernier contrôle, le prochain contrôle prévu et les retards.']},
   {v: '4.83', d: '14 décembre 2026', t: ['Télécollecte : pour chaque TPE (1 et 2), le détail des paiements en contact (classique) et en sans contact est affiché, avec le montant et le nombre de paiements, pour rapprocher plus facilement avec les relevés de la banque.']},
