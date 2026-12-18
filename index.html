@@ -225,7 +225,7 @@ var INFO = {
   tabac: ['Contrôle tabac · Strator', 'Synchronisez Strator, choisissez les familles, puis comptez article par article en comparant au stock théorique affiché. Vous pouvez continuer un autre jour : l’avancement est gardé.'],
   autres: ['Contrôle des autres produits (Strator)', 'Boissons, vape, CBD, articles fumeurs, jeux à gratter, confiserie : comptez chaque article face au stock théorique de Strator. Avant de terminer une famille, le stock est revérifié.'],
   tabacold: ['Contrôle tabac · écarts de stock (ancien écran)', 'Déclarez seulement les références dont le stock réel ne correspond pas au stock théorique de Strator (maximum 20).'],
-  notif: ['Notifications téléphone', 'Recevez une notification sur votre téléphone : les gérants quand un contrôle est terminé, toute l’équipe quand une mise à jour Strator est à faire.'],
+  notif: ['Notifications téléphone', 'Activez les notifications de l’application sur ce téléphone : les gérants quand un contrôle est terminé, toute l’équipe quand une mise à jour Strator est à faire.'],
   corriger: ['À corriger en priorité', 'Détecté automatiquement à chaque synchro Strator (Autres et Logista) : stocks négatifs, prix d’achat à corriger, fiches à contrôler.']
 };
 function check() { drSave(); var b = $('save'); if (b) b.disabled = done || !chk(); }
@@ -311,36 +311,56 @@ function mcDetail(id) {
   $('view').innerHTML = h;
   if (r.pdf) hiPdfLoad(r, 'mc_pdf');
 }
+var NTF = {sync: false};
+function pushOk() { return !!(window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window); }
+function pushKey(b64) { var p = '='.repeat((4 - b64.length % 4) % 4), r = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(r.length), i; for (i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+function ntfCall(fn, p) { return new Promise(function (ok, ko) { p.employe = B.user.nom; p.pin = B.user.pin; google.script.run.withSuccessHandler(ok).withFailureHandler(ko)[fn](p); }); }
+function ntfSw() { return navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }); }
+// Au démarrage : si les notifications sont déjà autorisées, on réenregistre ce téléphone pour la personne connectée
+function ntfSync() {
+  if (NTF.sync || !pushOk() || Notification.permission !== 'granted') return; NTF.sync = true;
+  ntfSw().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) { if (sub) return ntfCall('pushAbonner', {ep: sub.endpoint}); }).catch(function () {});
+}
 function ntfStart() {
-  $('view').innerHTML = '<div class="msg" style="background:#F3E9D8">Chargement…</div>';
-  google.script.run.withSuccessHandler(function (r) { ntfView(r); }).withFailureHandler(stkErr).ntfyInfo({employe: B.user.nom, pin: B.user.pin});
+  $('view').innerHTML = '<div class="tcc"><div class="tct">Notifications sur ce téléphone</div><div class="tcs">Les gérants sont prévenus dès qu’un contrôle est terminé. Toute l’équipe est prévenue quand une mise à jour Strator est à faire ou quand un recomptage est demandé. Aucune notification ne contient de montant.</div></div><div id="ntf_b" style="margin-top:10px"></div><div class="tcs" id="ntf_m" style="margin-top:8px"></div>';
+  if (!pushOk()) { $('ntf_b').innerHTML = '<div class="msg" style="background:#f8d7da">Les notifications ne sont pas disponibles ici. Ouvrez l’application depuis son icône sur l’écran d’accueil du téléphone (iPhone : iOS 16.4 ou plus récent), pas depuis le navigateur.</div>'; return; }
+  ntfSw().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) { ntfEtat(!!sub); }).catch(function () { ntfEtat(false); });
 }
-function ntfView(r) {
-  var h = '<div class="tcc"><div class="tct">Activer les notifications</div><div class="tcs">Les notifications passent par l’application gratuite <b>ntfy</b>. À faire une seule fois sur chaque téléphone :</div>' +
-    '<ol style="font-size:14px;line-height:1.5;padding-left:20px;margin:8px 0"><li>Installez <b>ntfy</b> : <a href="https://ntfy.sh/app" target="_blank" rel="noopener" style="color:#8A6440">ntfy.sh/app</a> (iPhone et Android).</li><li>Ouvrez ntfy, touchez <b>+</b>, collez le nom du canal ci-dessous, laissez le serveur par défaut, puis <b>S’abonner</b>.</li><li>Autorisez les notifications quand le téléphone le demande.</li><li>Touchez « Envoyer un test » : la notification doit arriver en quelques secondes.</li></ol></div>';
-  (r.canaux || []).forEach(function (c, i) {
-    h += '<div class="tcc" style="margin-top:10px"><div class="tct" style="font-size:16px">' + esc(c.nom) + '</div><div style="font-family:monospace;font-size:15px;background:#F3E9D8;border-radius:10px;padding:10px;margin:8px 0;word-break:break-all" id="ntf_t' + i + '">' + esc(c.topic) + '</div>' +
-      '<div class="rw" style="display:flex;gap:10px"><button class="tcg2" onclick="ntfCopie(' + i + ')">Copier le nom</button><button class="tcg2" onclick="ntfTest(\'' + c.canal + '\',' + i + ')">Envoyer un test</button></div><div class="tcs" id="ntf_m' + i + '" style="margin-top:6px"></div></div>';
-  });
-  h += '<p class="lg" style="margin-top:12px">Ne partagez pas ces noms en dehors de l’équipe : toute personne qui les connaît peut recevoir les notifications. Elles ne contiennent jamais de montant.</p>' + (r.gerant ? '<p class="lg">Gérants : abonnez-vous aux deux canaux pour voir aussi ce que reçoit l’équipe.</p>' : '');
-  $('view').innerHTML = h;
+function ntfEtat(sub) {
+  var el = $('ntf_b'); if (!el) return;
+  var perm = Notification.permission;
+  if (perm === 'denied') el.innerHTML = '<div class="msg" style="background:#f8d7da">Les notifications sont bloquées pour cette application. Sur iPhone : Réglages › Notifications › Le Foirail › Autoriser les notifications. Puis rouvrez cet écran.</div>';
+  else if (perm === 'granted' && sub) el.innerHTML = '<div class="msg" style="background:#d4edda">✓ Notifications activées sur ce téléphone.</div><div class="rw" style="display:flex;gap:10px;margin-top:8px"><button class="tcg2" onclick="ntfTest()">Envoyer un test</button><button class="tcg2" onclick="ntfStop()">Désactiver</button></div>';
+  else el.innerHTML = '<button class="tcg" onclick="ntfActiver()">Activer les notifications</button>';
 }
-function ntfCopie(i) {
-  var t = $('ntf_t' + i).textContent, ok = function () { $('ntf_m' + i).textContent = 'Nom copié.'; };
-  try { navigator.clipboard.writeText(t).then(ok, function () { $('ntf_m' + i).textContent = 'Copie impossible : sélectionnez le nom à la main.'; }); } catch (e) { $('ntf_m' + i).textContent = 'Copie impossible : sélectionnez le nom à la main.'; }
+function ntfMsg(t) { var m = $('ntf_m'); if (m) m.textContent = t; }
+function ntfActiver() {
+  ntfMsg('Activation…');
+  var pr = Notification.requestPermission();
+  Promise.resolve(pr).then(function (perm) {
+    if (perm !== 'granted') { ntfEtat(false); ntfMsg('Autorisation refusée : les notifications ne peuvent pas être activées.'); return; }
+    return Promise.all([ntfSw(), ntfCall('pushInfo', {})]).then(function (r) {
+      var reg = r[0], opt = {userVisibleOnly: true, applicationServerKey: pushKey(r[1].cle)};
+      return reg.pushManager.getSubscription().then(function (old) { return old ? old.unsubscribe() : true; }).then(function () { return reg.pushManager.subscribe(opt); });
+    }).then(function (sub) { return ntfCall('pushAbonner', {ep: sub.endpoint}); }).then(function () { ntfEtat(true); ntfMsg('Notifications activées. Touchez « Envoyer un test » pour vérifier.'); });
+  }).catch(function (e) { ntfEtat(false); ntfMsg('Impossible d’activer : ' + (e && e.message ? e.message : e)); });
 }
-function ntfTest(c, i) {
-  $('ntf_m' + i).textContent = 'Envoi du test…';
-  google.script.run.withSuccessHandler(function () { $('ntf_m' + i).textContent = 'Test envoyé. Rien reçu ? Vérifiez l’abonnement dans ntfy et les autorisations du téléphone.'; }).withFailureHandler(function (e) { $('ntf_m' + i).textContent = 'Erreur : ' + e.message; }).ntfyTest({employe: B.user.nom, pin: B.user.pin, canal: c});
+function ntfTest() {
+  ntfMsg('Envoi du test…');
+  ntfCall('pushTest', {}).then(function (r) { ntfMsg(r && r.nb ? 'Test envoyé : la notification arrive dans quelques secondes.' : 'Aucun téléphone enregistré pour vous. Touchez « Désactiver » puis « Activer les notifications ».'); }).catch(function (e) { ntfMsg('Erreur : ' + e.message); });
+}
+function ntfStop() {
+  ntfSw().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) { if (!sub) return; var ep = sub.endpoint; return sub.unsubscribe().then(function () { return ntfCall('pushDesabonner', {ep: ep}); }); }).then(function () { ntfEtat(false); ntfMsg('Notifications désactivées sur ce téléphone.'); }).catch(function (e) { ntfMsg('Erreur : ' + e.message); });
 }
 function home() {
+  ntfSync();
   var gr = (B.gerants || []).indexOf(B.user.nom) >= 0, x = B.user.nom === 'Extra';
   var t = '<button class="tile" onclick="go(\'cloture\')"><b>Contrôle de caisse</b><span>Changement d’équipe ou clôture du soir : ticket X, TPE, FDJ, cash back, Nickel puis comptage. Le calcul se fait tout seul.</span></button>';
   if (!x) t += '<button class="tile" onclick="go(\'presse\')"><b>Invendus : presse et viennoiseries</b><span>Invendus Pyrénées Presse et magazines, viennoiseries consommées ou jetées.</span></button>' +
     '<button class="tile" onclick="go(\'idelis\')"><b>Abonnements Idelis</b><span>Ventes faites sur le terminal Idelis (hors caisse) : saisie, annulation avec motif et suivi.</span></button>' +
     '<button class="tile" onclick="go(\'ctrl\')"><b>Contrôle de stock</b><span id="ct_sub">Tabac, boissons, vape, CBD, articles fumeurs, FDJ, confiserie : écarts entre Strator et le comptage, rapport et validation.</span></button>' +
     '<button class="tile" onclick="go(\'stock\')"><b>Stock fin de mois</b><span>Fûts, café, sucres et déca : saisir les quantités du dernier jour du mois.</span></button>' +
-    '<button class="tile" onclick="go(\'notif\')"><b>🔔 Notifications</b><span>Activer les notifications sur votre téléphone (contrôle terminé, mise à jour Strator à faire).</span></button>' +
+    '<button class="tile" onclick="go(\'notif\')"><b>🔔 Notifications</b><span>Activer les notifications de l’application sur ce téléphone.</span></button>' +
     '<button class="tile" onclick="go(\'mesctrl\')"><b>Mes contrôles</b><span>Suivi de vos contrôles : en cours, enregistré, validé, clôturé. Rapports et écarts de l’équipe.</span></button>' +
     '<button class="tile" onclick="go(\'hist\')"><b>Contrôles de l’équipe</b><span>Retrouver tous les contrôles faits et validés par l’équipe, par date et par type, avec leur rapport.</span></button>';
   if (!x) t += '<button class="tile" disabled style="opacity:.55;cursor:default"><b>Planning</b><span>Projet à venir : les plannings de l’équipe.</span></button>';
@@ -3808,7 +3828,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.86';
+var APP_VERSION = '4.87';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3833,7 +3853,8 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
-  {v: '4.86', d: '18 décembre 2026', t: ['Notifications téléphone (appli gratuite ntfy) : les gérants sont prévenus dès qu’un contrôle de stock est terminé, et toute l’équipe dès qu’un gérant valide un contrôle (mise à jour à saisir dans Strator) ou demande un recomptage. Menu « Notifications » pour activer le canal sur chaque téléphone. Les notifications ne contiennent aucun montant.']},
+  {v: '4.87', d: '18 décembre 2026', t: ['Notifications : elles viennent maintenant directement de l’application Le Foirail (plus besoin d’une autre appli). Menu « 🔔 Notifications » : un bouton « Activer les notifications » sur chaque téléphone, à faire une seule fois, application ouverte depuis l’icône de l’écran d’accueil. Les gérants sont prévenus quand un contrôle est terminé ; l’équipe quand une mise à jour Strator est à faire ou qu’un recomptage est demandé.']},
+  {v: '4.86', d: '18 décembre 2026', t: ['Notifications téléphone (appli gratuite ntfy, remplacée par la v4.87) : les gérants sont prévenus dès qu’un contrôle de stock est terminé, et toute l’équipe dès qu’un gérant valide un contrôle (mise à jour à saisir dans Strator) ou demande un recomptage. Menu « Notifications » pour activer le canal sur chaque téléphone. Les notifications ne contiennent aucun montant.']},
   {v: '4.85', d: '18 décembre 2026', t: ['Mise en forme : les compteurs avec boutons − et + (viennoiseries, magazines) et les champs Rayon / Réserve sont maintenant alignés, même quand un libellé passe sur deux lignes.']},
   {v: '4.84', d: '18 décembre 2026', t: ['Contrôle de stock : mise en forme homogène pour toutes les familles. L’ancienne liste à cocher (Boissons, Vape, CBD, Articles fumeurs, FDJ, Confiserie) qui ouvrait un ancien écran de comptage est supprimée. Toutes les familles s’ouvrent maintenant comme le tabac : article par article, avec barre de progression, stock théorique et reprise possible. Les tuiles gardent le dernier contrôle, le prochain contrôle prévu et les retards.']},
   {v: '4.83', d: '14 décembre 2026', t: ['Télécollecte : pour chaque TPE (1 et 2), le détail des paiements en contact (classique) et en sans contact est affiché, avec le montant et le nombre de paiements, pour rapprocher plus facilement avec les relevés de la banque.']},
