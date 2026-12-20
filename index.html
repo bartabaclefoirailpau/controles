@@ -3007,6 +3007,7 @@ function misSoFar(n) {
 function clS5() {
   var h = '<div class="stk" id="stk"></div>' + (CL.v.cl_mode === 'reprise' && !CL.sm ? '<div class="line"><label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:24px;height:24px;flex:0 0 auto"' + (clNod() ? ' checked' : '') + ' onchange="clNodSet(this.checked)"><span><b>Je n’ai pas le détail des billets</b><br><small>Je connais seulement le total compté : je saisis le montant, sans billets ni pièces.</small></span></label></div>' : '') + '<div class="line"><b>' + (CL.sm ? 'Comptez tout le tiroir' : 'Comptez uniquement la recette') + '</b><p class="lg">' + (CL.sm ? 'Le fond de caisse fait partie du tiroir : comptez-le avec le reste.' + (CL.src === 'photos' ? ' Comptage annoncé par l’employé : il sera noté « non vérifié sur place ».' : '') : 'Le fond de caisse reste dans le tiroir : ne le comptez pas.') + ' Le bandeau en haut reste affiché : il montre ce qui est mis et ce qui reste.</p></div>';
   CL.c.forEach(function (n) {
+    if (!CL.sm && clRes(n).att === 0 && CL.v['k' + n + '_pieces'] === undefined) CL.v['k' + n + '_pieces'] = '0';
     var pv = CL.v['k' + n + '_pieces'] === undefined ? '' : CL.v['k' + n + '_pieces'];
     h += '<div class="line"><b>Caisse ' + n + '</b><div class="rc">' + (CL.sm ? '<div class="kv"><span>Fond de caisse</span><b>' + eur(CL.info.fonds[n]) + '</b></div>' + kv('Espèces du ticket ' + TX() + '', 'x' + n + 'esp') + '<div class="kv"><span><b>À trouver dans le tiroir</b></span><b>' + (clRes(n).att === null ? '–' : eur(clRes(n).att)) + '</b></div>' : kv('Espèces du ticket ' + TX() + ' (à trouver)', 'x' + n + 'esp')) + '</div>' + (clNod() ? '<div style="margin:10px 0 4px"><label class="fl" for="k' + n + '_tot">Total compté de la caisse ' + n + ' (€)</label><input id="k' + n + '_tot" style="width:100%;box-sizing:border-box;font-size:20px" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(CL.v['k' + n + '_tot'] === undefined ? '' : CL.v['k' + n + '_tot']) + '" placeholder="recette en €" oninput="clIn(this,0)"></div>' : '<div class="sec">Billets : nombre de chaque sorte</div>' + DEN_B.map(function (d) { return brow(n, d); }).join('') +
       '<div class="brow"><span class="bl">Pièces</span><span class="bx"></span><input id="k' + n + '_pieces" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(pv) + '" placeholder="total en €" oninput="clIn(this,0)"><span class="bt">0 si aucune</span></div>') +
@@ -3969,7 +3970,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.98';
+var APP_VERSION = '4.99';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3994,6 +3995,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.99', d: '21 décembre 2026', t: ['Clôture : une caisse qui n’a encaissé que par carte (aucune ligne ESPÈCES sur le ticket) est maintenant lue correctement, avec 0 € d’espèces attendu, au lieu d’être refusée comme lecture incomplète.']},
   {v: '4.98', d: '21 décembre 2026', t: ['Toutes les clôtures (aujourd’hui comme reprises) sont maintenant à valider par l’autre gérant, avec notification. Le changement d’équipe reste un simple contrôle, sans validation.']},
   {v: '4.97', d: '21 décembre 2026', t: ['Reprise de clôture : une fois la reprise terminée, un autre gérant la valide (ou demande une correction avec une remarque) depuis un encadré dans l’appli ; l’employé est prévenu. Rappel au bout de 24 h. Le simple contrôle au changement d’équipe n’est pas concerné.']},
   {v: '4.96', d: '21 décembre 2026', t: ['Reprise de clôture : l’employé demande l’autorisation d’un gérant. Les gérants reçoivent une notification et touchent Autoriser ou Refuser dans l’appli (le code gérant reste possible en secours).', 'Notifications aux gérants à la fin de chaque clôture, de chaque contrôle de stock (tabac, FDJ, autres produits) et de chaque contrôle surprise.']},
