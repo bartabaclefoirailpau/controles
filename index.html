@@ -353,7 +353,7 @@ function ntfStop() {
   ntfSw().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) { if (!sub) return; var ep = sub.endpoint; return sub.unsubscribe().then(function () { return ntfCall('pushDesabonner', {ep: ep}); }); }).then(function () { ntfEtat(false); ntfMsg('Notifications désactivées sur ce téléphone.'); }).catch(function (e) { ntfMsg('Erreur : ' + e.message); });
 }
 function home() {
-  ntfSync();
+  ntfSync(); repCheck();
   var gr = (B.gerants || []).indexOf(B.user.nom) >= 0, x = B.user.nom === 'Extra';
   var t = '<button class="tile" onclick="go(\'cloture\')"><b>Contrôle de caisse</b><span>Changement d’équipe ou clôture du soir : ticket X, TPE, FDJ, cash back, Nickel puis comptage. Le calcul se fait tout seul.</span></button>';
   if (!x) t += '<button class="tile" onclick="go(\'presse\')"><b>Invendus : presse et viennoiseries</b><span>Invendus Pyrénées Presse et magazines, viennoiseries consommées ou jetées.</span></button>' +
@@ -2677,14 +2677,14 @@ function fr(d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice
 function clModeHtml() {
   if (B.user.nom === 'Extra') return '';
   var m = CL.v.cl_mode, I = CL.info, possible = I.hier >= I.debut, g = (B.gerants || []).indexOf(B.user.nom) >= 0;
-  var rapp = (I.hierFait === 0 && possible && m !== 'reprise' && m !== 'surprise' && !CL.hideRapp) ? '<div class="msg" style="background:#fff3cd;color:#664d03;margin-bottom:10px"><b>La clôture d’hier (' + fr(I.hier) + ') n’a pas été enregistrée.</b><br>Vous pouvez la reprendre maintenant : un gérant devra valider avec son code.<br><button type="button" style="margin-top:8px" onclick="clRepHier()">Reprendre la clôture d’hier</button> <button type="button" class="nvb" onclick="CL.hideRapp=1;clModeDraw()">Plus tard</button></div>' : '';
+  var rapp = (I.hierFait === 0 && possible && m !== 'reprise' && m !== 'surprise' && !CL.hideRapp) ? '<div class="msg" style="background:#fff3cd;color:#664d03;margin-bottom:10px"><b>La clôture d’hier (' + fr(I.hier) + ') n’a pas été enregistrée.</b><br>Vous pouvez la reprendre maintenant : un gérant devra autoriser la reprise (notification).<br><button type="button" style="margin-top:8px" onclick="clRepHier()">Reprendre la clôture d’hier</button> <button type="button" class="nvb" onclick="CL.hideRapp=1;clModeDraw()">Plus tard</button></div>' : '';
   var h = rapp + '<div class="line"><b>Cette clôture concerne</b><div class="bgrid bg2" style="margin-top:8px">' +
     '<div class="bigb' + (m === 'direct' ? ' on' : '') + '" onclick="clMode(\'direct\')"><b>Aujourd’hui</b><span>en temps réel</span></div>' +
     '<div class="bigb' + (m === 'reprise' ? ' on' : '') + '" onclick="clMode(\'reprise\')"' + (possible ? '' : ' style="opacity:.4"') + '><b>Reprise</b><span>d’une journée passée</span></div>' +
     (g ? '<div class="bigb wide' + (m === 'surprise' ? ' on' : '') + '" onclick="clMode(\'surprise\')"><b>Contrôle surprise</b><span>gérants · sur place ou photos reçues</span></div>' : '') + '</div>';
   if (m === 'reprise') {
     h += '<label class="fl" for="cl_date">Date de la journée à reprendre<small>Seul l’exercice en cours est accepté : du ' + fr(I.debut) + ' à hier (' + fr(I.hier) + ').</small></label><input id="cl_date" type="date" min="' + I.debut + '" max="' + I.hier + '" value="' + esc(CL.v.cl_date || '') + '" onchange="clDate(this.value)"><div id="dt_msg"></div>';
-    h += CL.rep ? '<div class="msg" style="background:#d4edda">Reprise validée par ' + esc(CL.rep.nom) + '.</div>' : '<p class="lg" style="margin-top:10px">Une reprise doit être validée par un gérant.</p><select id="rp_nom">' + opts(B.gerants || [], 'Gérant') + '</select><input id="rp_pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Code du gérant" style="margin-top:6px"><button id="rp_go" style="margin-top:8px" onclick="clRep()">Valider la reprise</button><div id="rp_msg"></div>';
+    h += CL.rep ? '<div class="msg" style="background:#d4edda">Reprise validée par ' + esc(CL.rep.nom) + '.</div>' : clRepUi() + '<details style="margin-top:10px"><summary class="lg">Ou valider avec le code d’un gérant</summary><select id="rp_nom">' + opts(B.gerants || [], 'Gérant') + '</select><input id="rp_pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Code du gérant" style="margin-top:6px"><button id="rp_go" style="margin-top:8px" onclick="clRep()">Valider la reprise</button><div id="rp_msg"></div></details>';
   } else if (m === 'surprise') h += clSrcInner();
   else if (!possible) h += '<p class="lg">Aucune journée à reprendre pour l’instant : l’exercice vient de commencer.</p>';
   return h + '</div>';
@@ -2699,12 +2699,13 @@ function clMode(m) {
   if (m === 'reprise' && CL.info.hier < CL.info.debut) return;
   if (m === 'surprise' && (B.gerants || []).indexOf(B.user.nom) < 0) return;
   CL.v.cl_mode = m; CL.sm = (m === 'surprise');
-  if (m !== 'reprise') { CL.v.cl_date = ''; CL.rep = null; clCumul(''); }
+  if (m !== 'reprise') { CL.v.cl_date = ''; CL.rep = null; CL.repReq = null; clearTimeout(CL.repT); clCumul(''); }
   clStep();
 }
 function clRepHier() { clMode('reprise'); CL.v.cl_date = CL.info.hier; clCumul(CL.info.hier); clModeDraw(); }
 function clDate(v) {
   if (!v || v < CL.info.debut || v > CL.info.hier) { CL.v.cl_date = ''; if ($('dt_msg')) $('dt_msg').innerHTML = '<div class="msg" style="background:#f8d7da">Date refusée : elle doit être comprise entre le ' + fr(CL.info.debut) + ' et hier (' + fr(CL.info.hier) + ').</div>'; clCheck(); return; }
+  if (CL.repReq && CL.repReq.date !== v) { CL.repReq = null; clearTimeout(CL.repT); if (CL.rep && CL.rep.id) CL.rep = null; clModeDraw(); }
   CL.v.cl_date = v; if ($('dt_msg')) $('dt_msg').innerHTML = ''; clCumul(v); clCheck();
 }
 function clRep() {
@@ -2716,6 +2717,48 @@ function clRep() {
   }).withFailureHandler(function (e) { $('rp_go').disabled = false; $('rp_msg').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; })
   .verifierGerant({employe: B.user.nom, pin: B.user.pin, extraNom: B.user.extra || '', gerant: nom, gpin: pin});
 }
+function clRepUi() {
+  var q = CL.repReq, ko = function (t) { return '<div class="msg" style="background:#f8d7da;margin-top:8px">' + t + '</div>'; };
+  if (q && q.st === 'attente') return '<div class="msg" style="background:#fff3cd;color:#664d03;margin-top:10px"><b>Demande envoyée aux gérants.</b><br>En attente de leur confirmation… Cette page se met à jour toute seule.</div>';
+  var h = '';
+  if (q && q.st === 'refus') h += ko('La reprise a été refusée par un gérant.');
+  else if (q && (q.st === 'expire' || q.st === 'utilisee')) h += ko('L’autorisation a expiré. Refaites une demande.');
+  return h + '<p class="lg" style="margin-top:10px">Une reprise doit être autorisée par un gérant : il reçoit une notification et la valide dans l’appli.</p><button id="rd_go" type="button" onclick="clRepDem()">Demander l’autorisation d’un gérant</button><div id="rd_msg"></div>';
+}
+function clRepDem() {
+  if (!CL.v.cl_date) { $('rd_msg').innerHTML = '<div class="msg" style="background:#f8d7da;margin-top:8px">Choisissez d’abord la date à reprendre.</div>'; return; }
+  $('rd_go').disabled = true;
+  ntfCall('repDemander', {date: CL.v.cl_date}).then(function (r) {
+    CL.repReq = {id: r.id, date: CL.v.cl_date, st: 'attente'}; clModeDraw(); clRepPoll();
+  }).catch(function (e) { $('rd_go').disabled = false; $('rd_msg').innerHTML = '<div class="msg" style="background:#f8d7da;margin-top:8px">' + esc(e.message || 'Erreur') + '</div>'; });
+}
+function clRepPoll() {
+  clearTimeout(CL.repT);
+  if (!CL.repReq || CL.repReq.st !== 'attente') return;
+  var id = CL.repReq.id;
+  ntfCall('repStatut', {id: id}).then(function (r) {
+    if (!CL.repReq || CL.repReq.id !== id) return;
+    if (r.st === 'ok') { CL.repReq.st = 'ok'; CL.rep = {nom: r.par || 'un gérant', pin: '', id: id}; clModeDraw(); }
+    else if (r.st === 'attente') CL.repT = setTimeout(clRepPoll, 4000);
+    else { CL.repReq.st = r.st; clModeDraw(); }
+  }).catch(function () { CL.repT = setTimeout(clRepPoll, 6000); });
+}
+function repCheck() {
+  if (!window.B || !B.user || (B.gerants || []).indexOf(B.user.nom) < 0 || document.hidden) return;
+  ntfCall('repListe', {}).then(function (r) { repAff((r && r.liste) || []); }).catch(function () {});
+}
+function repAff(l) {
+  var o = $('repov');
+  if (!l.length) { if (o) o.remove(); return; }
+  var x = l[0];
+  if (!o) { o = document.createElement('div'); o.id = 'repov'; o.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#fff3cd;color:#664d03;padding:12px 14px;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.3)'; document.body.appendChild(o); }
+  o.innerHTML = '<b>Demande de reprise de clôture</b><br>' + esc(x.emp) + ' demande à reprendre la clôture du ' + fr(x.date) + (l.length > 1 ? ' (+' + (l.length - 1) + ' autre(s))' : '') + '.<br><button type="button" style="margin-top:8px" onclick="repDec(\'' + x.id + '\',true)">Autoriser</button> <button type="button" class="nvb" onclick="repDec(\'' + x.id + '\',false)">Refuser</button><div id="repm"></div>';
+}
+function repDec(id, ok) {
+  ntfCall('repDecider', {id: id, accepte: ok}).then(function (r) { if (r && r.ok === false && $('repm')) $('repm').textContent = r.message || 'Erreur'; repCheck(); }).catch(function (e) { if ($('repm')) $('repm').textContent = e.message || 'Erreur'; });
+}
+setInterval(repCheck, 20000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) repCheck(); });
 function clEnt() {
   var w = $('entwrap'); if (!w) return;
   if (CL.v.cl_type === "Changement d'équipe") {
@@ -3162,7 +3205,7 @@ function clSave() {
     $('msg').innerHTML = '<div class="msg" style="background:#d4edda">Clôture enregistrée : ' + r.nb + ' caisse(s), recette totale ' + eur(r.recette) + ', écart total ' + eur(r.ecart) + ' · ' + r.statut + (r.photos ? ', ' + r.photos + ' photo(s) rangée(s).' : '.') + '</div>' +
       mailMsg(r) + (r.alertes.length ? '<div class="msg" style="background:#f8d7da">Alertes notées : ' + esc(r.alertes.join(' ; ')) + '</div>' : '') + '<button onclick="go(\'home\')">Retour au menu</button>';
   }).withFailureHandler(function (e) { b.textContent = 'Enregistrer la clôture'; check(); $('msg').innerHTML = '<div class="msg" style="background:#f8d7da">' + esc(e.message) + '</div>'; })
-  .enregistrerCloture({employe: B.user.nom, pin: B.user.pin, extraNom: B.user.extra || '', mode: CL.v.cl_mode || 'direct', date: CL.v.cl_date || '', repGerant: CL.rep ? {nom: CL.rep.nom, pin: CL.rep.pin} : null, entrant: g('cl_ent'), type: g('cl_type'), creneau: g('cl_cre'), commentaire: comTxt(g('cl_com')), caisses: caisses,
+  .enregistrerCloture({employe: B.user.nom, pin: B.user.pin, extraNom: B.user.extra || '', mode: CL.v.cl_mode || 'direct', date: CL.v.cl_date || '', repGerant: CL.rep ? {nom: CL.rep.nom, pin: CL.rep.pin || ''} : null, repId: (CL.rep && CL.rep.id) || '', entrant: g('cl_ent'), type: g('cl_type'), creneau: g('cl_cre'), commentaire: comTxt(g('cl_com')), caisses: caisses,
     fdj: {lots: g('f_lots'), paie: g('f_paie'), ann: g('f_ann'), am: g('f_am')}, nickel: {dep: g('n_dep'), ret: g('n_ret'), com: g('n_com')},
     photos: Object.keys(CL.pics).map(function (k) { return CL.pics[k]; }).concat(CL.photos).slice(-10),
     validations: Object.keys(CL.ov).filter(function (k) { return CL.ov[k]; }).map(function (k) { return {etape: CL_STEPS[k], gerant: CL.ov[k], gpin: CL.ovpin[k]}; }),
@@ -3906,7 +3949,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.95';
+var APP_VERSION = '4.96';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3931,6 +3974,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.96', d: '21 décembre 2026', t: ['Reprise de clôture : l’employé demande l’autorisation d’un gérant. Les gérants reçoivent une notification et touchent Autoriser ou Refuser dans l’appli (le code gérant reste possible en secours).', 'Notifications aux gérants à la fin de chaque clôture, de chaque contrôle de stock (tabac, FDJ, autres produits) et de chaque contrôle surprise.']},
   {v: '4.95', d: '21 décembre 2026', t: ['Clôture de caisse : un rappel s’affiche quand la clôture de la veille n’a pas été enregistrée, avec un bouton pour la reprendre (validation par un gérant). Nouveau ticket à photographier à l’étape FDJ : le rapport « Encaissement DGFIP » (amendes payées sur le terminal Neptune), même s’il est à 0. Le montant est réparti entre espèces (ajoutées au tiroir attendu) et carte (ajoutées au rapprochement du TPE).']},
   {v: '4.94', d: '20 décembre 2026', t: ['Contrôle de stock : la lecture directe du stock Strator identifie maintenant chaque article par son code (deux jeux portant le même nom ne sont plus confondus), elle est aussi relancée quand on recompte un article déjà compté, et en cas d’échec elle est retentée automatiquement deux fois avant d’afficher « non vérifié ».']},
   {v: '4.93', d: '18 décembre 2026', t: ['Mises à jour : l’appli ne se recharge plus jamais toute seule (même sans saisie en cours). Un bandeau « Une nouvelle version est disponible » apparaît en bas, et la mise à jour se fait quand on touche « Mettre à jour ».']},
