@@ -2762,10 +2762,10 @@ function valAff(r) {
   if ($('valrem') && $('valrem').value) return;
   if (!o) { o = document.createElement('div'); o.id = 'valov'; o.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:9998;max-height:60vh;overflow:auto;background:#e7f1ff;color:#0c2d57;padding:12px 14px;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.3)'; document.body.appendChild(o); }
   var h = '';
-  c.forEach(function (x) { h += '<div style="margin-bottom:10px"><b>Correction demandée</b> sur votre reprise du ' + fr(x.date) + ' par ' + esc(x.par || 'un gérant') + ' :<br>' + esc(x.rem || '') + '<br><button type="button" style="margin-top:6px" onclick="valAct(\'' + x.id + '\',\'vu\')">Compris</button></div>'; });
+  c.forEach(function (x) { h += '<div style="margin-bottom:10px"><b>Correction demandée</b> sur votre clôture du ' + fr(x.date) + ' par ' + esc(x.par || 'un gérant') + ' :<br>' + esc(x.rem || '') + '<br><button type="button" style="margin-top:6px" onclick="valAct(\'' + x.id + '\',\'vu\')">Compris</button></div>'; });
   if (a.length) {
     var x = a[0];
-    h += '<div><b>Reprise à valider</b>' + (a.length > 1 ? ' (+' + (a.length - 1) + ' autre(s))' : '') + '<br>' + esc(x.emp) + ' · clôture du ' + fr(x.date) + ' (' + esc(x.type) + ')<br>Recette ' + valEur(x.recette) + ' · écart ' + valEur(x.ecart) + ' · ' + (x.nal || 0) + ' alerte(s)' + ((x.al || []).length ? '<br><small>' + x.al.map(esc).join('<br>') + '</small>' : '') + '<br><button type="button" style="margin-top:8px" onclick="valAct(\'' + x.id + '\',\'valider\')">Valider</button> <button type="button" class="nvb" onclick="valCorr(\'' + x.id + '\')">Demander une correction</button><div id="valrm"></div></div>';
+    h += '<div><b>' + (x.rep ? 'Reprise' : 'Clôture') + ' à valider</b>' + (a.length > 1 ? ' (+' + (a.length - 1) + ' autre(s))' : '') + '<br>' + esc(x.emp) + ' · clôture du ' + fr(x.date) + ' (' + esc(x.type) + ')<br>Recette ' + valEur(x.recette) + ' · écart ' + valEur(x.ecart) + ' · ' + (x.nal || 0) + ' alerte(s)' + ((x.al || []).length ? '<br><small>' + x.al.map(esc).join('<br>') + '</small>' : '') + '<br><button type="button" style="margin-top:8px" onclick="valAct(\'' + x.id + '\',\'valider\')">Valider</button> <button type="button" class="nvb" onclick="valCorr(\'' + x.id + '\')">Demander une correction</button><div id="valrm"></div></div>';
   }
   o.innerHTML = h + '<div id="valm"></div>';
 }
@@ -3969,7 +3969,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.97';
+var APP_VERSION = '4.98';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3994,6 +3994,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.98', d: '21 décembre 2026', t: ['Toutes les clôtures (aujourd’hui comme reprises) sont maintenant à valider par l’autre gérant, avec notification. Le changement d’équipe reste un simple contrôle, sans validation.']},
   {v: '4.97', d: '21 décembre 2026', t: ['Reprise de clôture : une fois la reprise terminée, un autre gérant la valide (ou demande une correction avec une remarque) depuis un encadré dans l’appli ; l’employé est prévenu. Rappel au bout de 24 h. Le simple contrôle au changement d’équipe n’est pas concerné.']},
   {v: '4.96', d: '21 décembre 2026', t: ['Reprise de clôture : l’employé demande l’autorisation d’un gérant. Les gérants reçoivent une notification et touchent Autoriser ou Refuser dans l’appli (le code gérant reste possible en secours).', 'Notifications aux gérants à la fin de chaque clôture, de chaque contrôle de stock (tabac, FDJ, autres produits) et de chaque contrôle surprise.']},
   {v: '4.95', d: '21 décembre 2026', t: ['Clôture de caisse : un rappel s’affiche quand la clôture de la veille n’a pas été enregistrée, avec un bouton pour la reprendre (validation par un gérant). Nouveau ticket à photographier à l’étape FDJ : le rapport « Encaissement DGFIP » (amendes payées sur le terminal Neptune), même s’il est à 0. Le montant est réparti entre espèces (ajoutées au tiroir attendu) et carte (ajoutées au rapprochement du TPE).']},
