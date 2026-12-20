@@ -3696,7 +3696,7 @@ function tcCard() {
 function tcFrTxt(x) {
   var f = x.fr; if (!f || TC.ro || x.ajout) return null;
   if (f.st === 'load') return ['', 'mise à jour…'];
-  if (f.st === 'err') return ['w', 'Strator injoignable'];
+  if (f.st === 'err') return ['w', 'non vérifié · touchez ↻'];
   if (f.st === 'occ') return ['w', 'synchro en cours, réessayez'];
   var s = Math.max(0, Math.round((Date.now() - f.t) / 1000)), a = s < 5 ? 'à l’instant' : (s < 60 ? 'il y a ' + s + ' s' : 'il y a ' + Math.round(s / 60) + ' min');
   return f.was !== null && f.was !== x.theo ? ['w', 'était ' + f.was + ' · ' + a] : ['v', 'à jour · ' + a];
@@ -3711,10 +3711,12 @@ function tcFrais(force) {
   var x = TC.it[TC.i]; if (!x || TC.ro || x.ajout || TC.end) return;
   if (!TC.frT) TC.frT = setInterval(tcFrShow, 5000);
   if (x.fr && x.fr.st === 'load') return;
-  if (!force && (x.c !== null || (x.fr && x.fr.st === 'ok' && Date.now() - x.fr.t < 20000))) { tcFrShow(); return; }
+  if (!force && x.fr && x.fr.st === 'ok' && Date.now() - x.fr.t < 20000) { tcFrShow(); return; }
   var pw = x.fr ? x.fr.was : null; x.fr = {st: 'load', t: x.fr ? x.fr.t : 0, was: pw}; tcFrShow();
-  tcCall('tabacCtrlFrais', {famille: TC.r.famille, ref: x.ref || '', nom: x.nom}, function (r) {
-    if (!r || !r.ok) { x.fr = {st: 'err', t: 0, was: pw}; tcFrShow(); return; }
+  var frErr = function () { x.fr = {st: 'err', t: 0, was: pw}; tcFrShow(); if ((x.frn || 0) < 2) { x.frn = (x.frn || 0) + 1; setTimeout(function () { if (TC.it[TC.i] === x && x.fr && x.fr.st === 'err') tcFrais(true); }, 2500); } else x.frn = 0; };
+  tcCall('tabacCtrlFrais', {famille: TC.r.famille, ref: x.ref || '', id: x.id || '', nom: x.nom}, function (r) {
+    if (!r || !r.ok) { frErr(); return; }
+    x.frn = 0;
     if (r.occupe) { x.fr = {st: 'occ', t: 0, was: pw}; tcFrShow(); return; }
     var old = x.theo, chg = typeof r.theo === 'number' && r.theo !== old, cur = TC.it[TC.i] === x, wasC = x.c !== null;
     var v = cur ? tcVal() : null, typed = cur && !wasC && v !== null && v !== old;
@@ -3727,7 +3729,7 @@ function tcFrais(force) {
       return;
     }
     tcFrShow();
-  }, function () { x.fr = {st: 'err', t: 0, was: pw}; tcFrShow(); });
+  }, frErr);
 }
 function tcDernier(x) { return !TC.it.some(function (y) { return y !== x && y.c === null; }); }
 function tcRetirer() {
@@ -3868,7 +3870,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.93';
+var APP_VERSION = '4.94';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3893,6 +3895,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.94', d: '20 décembre 2026', t: ['Contrôle de stock : la lecture directe du stock Strator identifie maintenant chaque article par son code (deux jeux portant le même nom ne sont plus confondus), elle est aussi relancée quand on recompte un article déjà compté, et en cas d’échec elle est retentée automatiquement deux fois avant d’afficher « non vérifié ».']},
   {v: '4.93', d: '18 décembre 2026', t: ['Mises à jour : l’appli ne se recharge plus jamais toute seule (même sans saisie en cours). Un bandeau « Une nouvelle version est disponible » apparaît en bas, et la mise à jour se fait quand on touche « Mettre à jour ».']},
   {v: '4.92', d: '18 décembre 2026', t: ['Cadre « Théorique » : le bouton ↻ de synchronisation devient une pastille posée sur le coin du cadre, et la ligne d’état (à jour, était n) peut passer sur deux lignes sans masquer le chiffre.']},
   {v: '4.91', d: '18 décembre 2026', t: ['Contrôle de stock : le stock théorique est maintenant lu en direct dans Strator à l’ouverture de chaque article (tabac, FDJ, boissons, vape, CBD, confiserie, fumeurs), pour tenir compte des ventes pendant le comptage. Un bouton ↻ dans le cadre « Théorique » force une nouvelle lecture, et une ligne indique l’heure de la dernière mise à jour. Si le stock a bougé, le cadre passe en jaune avec l’ancien chiffre.']},
