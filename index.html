@@ -3080,6 +3080,7 @@ function clChecks() {
     if (at !== null) {
       add(2, 'Amendes DGFIP : rapport = ligne « Paiement de proximité » des tickets ' + TX(), at, r2(px), 'relisez le rapport « Encaissement DGFIP » et la ligne « Paiement de proximité » de l’analyse par famille du ticket ' + TX(), '€', CL.info.cumul.n ? 'Une clôture a déjà été enregistrée aujourd’hui : les rapports peuvent cumuler la journée' : '');
       if (CL.info.cumul.n) out[out.length - 1].soft = true;
+      if (at > 0) { var no = cv('f_amn') || 0; out.push({step: 2, label: 'Amendes DGFIP : au plus 375 € par règlement (' + eur(at) + ' pour ' + no + ' opération' + (no > 1 ? 's' : '') + ')', a: eur(at), b: 'max ' + eur(375 * no), unit: 't', hint: 'un règlement d’amende est limité à 375 €, espèces ou carte : relisez le total et le nombre d’opérations du rapport DGFIP', note: '', ok: no >= 1 && at <= 375 * no + 0.005, go: 'fa'}); }
       if (at > 0) { add(2, 'Amendes DGFIP : nombre d’opérations = quantité « Paiement de proximité »', cv('f_amn'), pxn, 'relisez le nombre d’opérations du rapport DGFIP et la quantité du ticket ' + TX(), 'n'); if (CL.info.cumul.n) out[out.length - 1].soft = true; }
     }
   }
@@ -3967,7 +3968,7 @@ function tcCreer() {
   tcInsere({k: 'x' + Date.now(), ref: c, nom: n, pv: 0, theo: 0, c: null, par: '', q: '', ajout: true, hist: []});
 }
 
-var APP_VERSION = '4.101';
+var APP_VERSION = '4.102';
 // Mise à jour automatique : si une version plus récente existe en ligne, la page se recharge (au démarrage, au retour dans l'appli, puis toutes les 5 minutes).
 // Si une saisie est en cours, un bandeau propose la mise à jour au lieu de recharger, pour ne rien perdre.
 function majChk() {
@@ -3992,6 +3993,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 setInterval(majChk, 300000);
 var APP_DATE = '9 décembre 2026';
 var APP_NOTES = [
+  {v: '4.102', d: '21 décembre 2026', t: ['Amendes DGFIP : contrôle de la limite de 375 € par règlement (espèces ou carte) : le total du rapport ne peut pas dépasser 375 € multiplié par le nombre d’opérations.']},
   {v: '4.101', d: '21 décembre 2026', t: ['Amendes DGFIP : le paiement doit avoir transité par la caisse (espèces ou TPE du bar). Le rapprochement carte du ticket X avec les tickets TPE redevient strict, sans tolérance : le ticket DGFIP reste le garde-fou face à la ligne « Paiement de proximité ».']},
   {v: '4.100', d: '21 décembre 2026', t: ['Amendes DGFIP : plus besoin d’indiquer espèces ou carte. Le montant du rapport « Encaissement DGFIP » doit correspondre à la ligne « Paiement de proximité » de l’analyse par famille des tickets X/Z (montant et nombre d’opérations). Les paiements d’amendes par carte au terminal FDJ ne faussent plus le rapprochement avec le TPE du bar.']},
   {v: '4.99', d: '21 décembre 2026', t: ['Clôture : une caisse qui n’a encaissé que par carte (aucune ligne ESPÈCES sur le ticket) est maintenant lue correctement, avec 0 € d’espèces attendu, au lieu d’être refusée comme lecture incomplète.']},
